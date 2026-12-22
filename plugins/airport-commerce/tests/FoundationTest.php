@@ -28,7 +28,9 @@ final class FoundationTest extends TestCase {
 		self::assertSame( 7, $product->meta[ ProductMetadata::SITE_META ] );
 		self::assertSame( 'Retail Ops', $product->meta[ ProductMetadata::OWNER_META ] );
 		self::assertSame( 'gate-a_2', $product->meta[ ProductMetadata::PICKUP_META ] );
-		self::assertSame( 'product_metadata_updated', $GLOBALS['wpdb']->inserted[1]['event'] );
+		self::assertSame( array(), $GLOBALS['wpdb']->inserted );
+		self::assertTrue( ( new ProductMetadata() )->after_save( 42, $product ) );
+		self::assertSame( 'product_saved', $GLOBALS['wpdb']->inserted[1]['event'] );
 	}
 
 	public function test_invalid_pickup_reference_is_rejected_before_product_changes() {
@@ -38,6 +40,15 @@ final class FoundationTest extends TestCase {
 
 		$this->expectException( RuntimeException::class );
 		( new ProductMetadata() )->save( $product );
+	}
+
+	public function test_after_save_ignores_invalid_product_ids() {
+		$product_metadata = new ProductMetadata();
+		$product = new WC_Product();
+
+		self::assertFalse( $product_metadata->after_save( 0, $product ) );
+		self::assertFalse( $product_metadata->after_save( 41, $product ) );
+		self::assertSame( array(), $GLOBALS['wpdb']->inserted );
 	}
 
 	public function test_malformed_nonce_and_missing_edit_capability_fail_closed() {
@@ -66,7 +77,7 @@ final class FoundationTest extends TestCase {
 	}
 
 	public function test_audit_events_store_only_scoped_identifiers() {
-		self::assertTrue( ( new AuditLogger() )->record( 'product_metadata_updated', 'product', 91 ) );
+		self::assertTrue( ( new AuditLogger() )->record( 'product_saved', 'product', 91 ) );
 		list( $table, $data ) = $GLOBALS['wpdb']->inserted;
 		self::assertSame( 'wp_7_airport_commerce_audit', $table );
 		self::assertSame( 7, $data['site_id'] );

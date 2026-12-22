@@ -2,7 +2,7 @@
 namespace AirportCommerce;
 
 final class AuditLogger {
-	const ALLOWED_EVENTS = array( 'product_metadata_updated' );
+	const ALLOWED_EVENTS = array( 'product_saved' );
 
 	public function record( $event, $object_type = '', $object_id = 0 ) {
 		if ( ! is_string( $event ) || ! in_array( $event, self::ALLOWED_EVENTS, true ) || 'product' !== $object_type ) {

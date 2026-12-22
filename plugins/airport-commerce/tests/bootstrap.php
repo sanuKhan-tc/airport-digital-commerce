@@ -19,6 +19,7 @@ class WC_Product {
 	public function get_id() { return $this->id; }
 	public function update_meta_data( $key, $value ) { $this->meta[ $key ] = $value; }
 	public function delete_meta_data( $key ) { unset( $this->meta[ $key ] ); }
+	public function save_meta_data() {}
 }
 class AirportCommerceTestDatabase {
 	public $prefix = 'wp_7_';

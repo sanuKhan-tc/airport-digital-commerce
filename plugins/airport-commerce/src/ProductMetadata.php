@@ -15,6 +15,8 @@ final class ProductMetadata {
 	public function register() {
 		add_action( 'woocommerce_product_options_general_product_data', array( $this, 'fields' ) );
 		add_action( 'woocommerce_admin_process_product_object', array( $this, 'save' ) );
+		add_action( 'woocommerce_new_product', array( $this, 'after_save' ), 10, 2 );
+		add_action( 'woocommerce_update_product', array( $this, 'after_save' ), 10, 2 );
 	}
 
 	public function fields() {
@@ -62,7 +64,17 @@ final class ProductMetadata {
 		$product->update_meta_data( self::SITE_META, (int) get_current_blog_id() );
 		$this->set_or_delete( $product, self::OWNER_META, $owner );
 		$this->set_or_delete( $product, self::PICKUP_META, $pickup );
-		$this->audit_logger->record( 'product_metadata_updated', 'product', $product->get_id() );
+	}
+
+	public function after_save( $product_id, $product ) {
+		$product_id = (int) $product_id;
+		if ( ! is_a( $product, 'WC_Product' ) || $product_id < 1 || $product_id !== (int) $product->get_id() ) {
+			return false;
+		}
+
+		$product->update_meta_data( self::SITE_META, (int) get_current_blog_id() );
+		$product->save_meta_data();
+		return $this->audit_logger->record( 'product_saved', 'product', $product_id );
 	}
 
 	private function posted_text( $raw, $maximum ) {
