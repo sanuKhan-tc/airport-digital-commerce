@@ -10,6 +10,13 @@ import {
   getProductBySlug,
   queryCatalog,
 } from '../apps/storefront/src/lib/adapters/catalog-adapter.ts';
+import {
+  createPublicCatalogAdapter,
+  MockPublicCatalogAdapter,
+  PendingGraphQLCatalogAdapter,
+  resolveCatalogAdapterMode,
+  withCatalogTimeout,
+} from '../apps/storefront/src/lib/adapters/public-catalog.ts';
 import { primaryNavigation, footerLegalLinks } from '../apps/storefront/src/data/navigation.ts';
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url));
@@ -182,4 +189,82 @@ test('storefront source preserves Pages Router, no hardcoded production canonica
   );
   assert.ok(searchSource.includes('useFocusTrap'), 'SiteSearchOverlay must use useFocusTrap');
   assert.ok(mobileSource.includes('useFocusTrap'), 'MobileMenu must use useFocusTrap');
+
+  // FE-003 guard: do not invent GraphQL product queries while possibleTypes.json is empty
+  const adapterSource = readFileSync(
+    join(storefrontSrc, 'lib', 'adapters', 'public-catalog.ts'),
+    'utf8',
+  );
+  assert.equal(adapterSource.includes('gql`'), false, 'Do not invent GraphQL queries before schema verification');
+});
+
+test('FE-003 PublicCatalogAdapter mock mode returns authoritative price and availability snapshots', async () => {
+  const adapter = createPublicCatalogAdapter('mock');
+  assert.equal(adapter.mode, 'mock');
+  assert.equal(resolveCatalogAdapterMode(undefined), 'mock');
+  assert.equal(resolveCatalogAdapterMode('live'), 'live');
+  assert.equal(resolveCatalogAdapterMode('unknown'), 'mock');
+
+  for (const locale of ['en', 'ar']) {
+    const listRes = await adapter.listProducts(locale, { page: 1, pageSize: 6 });
+    assert.equal(listRes.ok, true);
+    assert.equal(listRes.source, 'mock');
+    assert.equal(listRes.isMockData, true);
+    assert.equal(listRes.data.items.length, 6);
+
+    for (const item of listRes.data.items) {
+      assert.equal(item.priceSnapshot.currency, 'AED');
+      assert.ok(item.priceSnapshot.current > 0);
+      assert.ok(item.priceSnapshot.regular >= item.priceSnapshot.current);
+      if (item.priceSnapshot.sale != null) {
+        assert.equal(item.priceSnapshot.sale, item.priceSnapshot.current);
+      }
+      assert.equal(item.availability.purchasable, item.availability.status !== 'out_of_stock');
+    }
+
+    const pdpRes = await adapter.getProductBySlug(locale, 'montblanc-star-oud');
+    assert.equal(pdpRes.ok, true);
+    assert.ok(pdpRes.data);
+    assert.equal(pdpRes.data.slug, 'montblanc-star-oud');
+
+    const missingRes = await adapter.getProductBySlug(locale, 'does-not-exist');
+    assert.equal(missingRes.ok, true);
+    assert.equal(missingRes.data, null);
+
+    const catsRes = await adapter.listCategories(locale);
+    assert.equal(catsRes.ok, true);
+    assert.equal(catsRes.data.length, 2);
+
+    const brandsRes = await adapter.listBrands(locale);
+    assert.equal(brandsRes.ok, true);
+    assert.ok(brandsRes.data.length >= 6);
+  }
+});
+
+test('FE-003 PublicCatalogAdapter live mode fails closed and timeout/error states return typed results', async () => {
+  const liveAdapter = createPublicCatalogAdapter('live');
+  assert.ok(liveAdapter instanceof PendingGraphQLCatalogAdapter);
+  const liveList = await liveAdapter.listProducts('en');
+  assert.equal(liveList.ok, false);
+  assert.equal(liveList.source, 'live');
+  assert.equal(liveList.isMockData, false);
+  assert.equal(liveList.error.code, 'SCHEMA_NOT_VERIFIED');
+  assert.equal(liveList.error.retryable, false);
+
+  const slowAdapter = new MockPublicCatalogAdapter({ simulatedDelayMs: 80 });
+  const timeoutRes = await slowAdapter.listProducts('en', {}, { timeoutMs: 15 });
+  assert.equal(timeoutRes.ok, false);
+  assert.equal(timeoutRes.error.code, 'TIMEOUT');
+  assert.equal(timeoutRes.error.retryable, true);
+
+  const failingAdapter = new MockPublicCatalogAdapter({ simulateError: 'UNAVAILABLE' });
+  const unavailableRes = await failingAdapter.getProductBySlug('en', 'montblanc-star-oud');
+  assert.equal(unavailableRes.ok, false);
+  assert.equal(unavailableRes.error.code, 'UNAVAILABLE');
+  assert.equal(unavailableRes.error.retryable, true);
+
+  await assert.rejects(
+    () => withCatalogTimeout(() => new Promise((r) => setTimeout(r, 60)), 10),
+    (err) => err && err.code === 'TIMEOUT',
+  );
 });

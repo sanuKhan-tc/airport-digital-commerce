@@ -149,3 +149,14 @@ The local WordPress core lives under `C:\xampp\htdocs\airport-commerce-test` and
 | Collection authorization and scale | Verified by unit test — each candidate order is checked with `edit_shop_order`; unauthorized orders are omitted and excluded from `total` / `totalPages`. The current exact-total contract requires scanning every matching order in 100-order batches on each request, so authorization work and query count grow linearly with the matching order set. This is unsuitable for high-volume sites. |
 | Pagination follow-up | Before high-volume rollout, coordinate a versioned contract change with the admin client to use an opaque cursor and `hasMore` instead of exact `total` / `totalPages`. The server can then scan ordered candidate batches only until it has enough authorized orders for the requested page, while retaining per-order `edit_shop_order` checks. Validate cursor stability and behavior under concurrent order changes with HPOS integration tests. |
 | Live WordPress/WooCommerce order integration | Pending — unauthenticated XAMPP REST probe timed out without a response; no staging endpoint is configured. Live HPOS behavior still needs request verification. |
+
+## FE-003 — Public Catalog Integration Preparation (`feature/fe-003-live-catalog-adapter`)
+
+| Check | Result |
+| --- | --- |
+| WPGraphQL / WooGraphQL schema evidence | Verified `apps/storefront/possibleTypes.json` is `{}` and `docs/contracts/catalog-v1.yaml` / `ADR 0004` confirm neither WPGraphQL nor WooGraphQL is installed in the local test environment. No GraphQL queries or field names were invented; live mode (`PendingGraphQLCatalogAdapter`) fails closed with `SCHEMA_NOT_VERIFIED` and integration plan is documented in `docs/contracts/public-catalog-graphql-plan.md` |
+| `npm run typecheck -w @airport/storefront` | Pass — 0 TypeScript errors |
+| `npm run build -w @airport/storefront` | Pass — `next build --webpack` compiled in 23.1s, 24/24 static Pages Router pages generated |
+| `npm test` | Pass — 21/21 Node tests (`scripts/airport.test.mjs`, `scripts/admin.test.mjs`, `scripts/storefront.test.mjs`), including FE-003 `MockPublicCatalogAdapter` authoritative price/availability contract tests, `PendingGraphQLCatalogAdapter` fail-closed tests, `withCatalogTimeout` timeout tests, and `UNAVAILABLE` error state tests |
+| `node scripts/verify-storefront-browser.mjs` | Pass — Verified live headless Edge CDP regression suite across homepage, `/shopping`, `/shopping/product/[slug]`, HTTP 404 on unknown slugs, `/ar/shopping` RTL, EN→AR client switch, focus traps, and 390px mobile layout |
+| Boundary compliance | Pages Router + FaustWP + Apollo Client 3 preserved; mock pages remain `noindex, nofollow`; no cart, checkout, payments, reservations, unapproved alcohol rules, Angular, or WordPress plugin modifications |
