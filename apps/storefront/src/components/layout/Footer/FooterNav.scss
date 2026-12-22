@@ -1,0 +1,147 @@
+@use '../../../styles/mixins' as *;
+
+// Footer sitemap columns: always expanded on desktop, CSS accordion under 768px.
+.footer-nav {
+  &__grid {
+    display: grid;
+    gap: 2rem;
+  }
+
+  &__column {
+    min-width: 0;
+  }
+
+  &__trigger {
+    display: none;
+  }
+
+  &__heading {
+    display: block;
+    font-weight: 500;
+    color: #fff;
+    text-decoration: none;
+
+    &:hover {
+      text-decoration: underline;
+    }
+  }
+
+  &__chevron {
+    flex-shrink: 0;
+    transition: transform 0.2s ease;
+  }
+
+  &__panel {
+    margin: 1rem 0 0;
+  }
+
+  &__panel-inner {
+    min-height: 0;
+  }
+
+  &__links {
+    display: flex;
+    flex-direction: column;
+    gap: 0.625rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  &__link {
+    display: inline-block;
+    color: #fff;
+    text-decoration: none;
+
+    &:hover {
+      opacity: 0.85;
+    }
+  }
+
+  @media (max-width: 768px) {
+    &__grid {
+      gap: 0;
+    }
+
+    &__column {
+      border-bottom: 1px solid rgb(255 255 255 / 0.12);
+    }
+
+    &__heading {
+      @include visually-hidden;
+    }
+
+    &__trigger {
+      display: flex;
+      width: 100%;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.75rem;
+      padding: 0.875rem 0;
+      margin: 0;
+      border: 0;
+      background: transparent;
+      color: #fff;
+      cursor: pointer;
+      text-align: start;
+    }
+
+    &__title {
+      font-size: 0.875rem;
+      font-weight: 500;
+    }
+
+    &__panel {
+      display: grid;
+      grid-template-rows: 0fr;
+      margin: 0;
+      transition: grid-template-rows 0.25s ease;
+    }
+
+    &__panel-inner {
+      overflow: hidden;
+    }
+
+    &__links {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.5rem 1rem;
+      padding: 0 0 1rem;
+    }
+
+    &__column.is-open {
+      .footer-nav__panel {
+        grid-template-rows: 1fr;
+      }
+
+      .footer-nav__chevron {
+        transform: rotate(180deg);
+      }
+    }
+
+    &__link {
+      display: inline-block;
+      font-size: 0.75rem;
+      line-height: 1.35;
+    }
+  }
+
+  @media (min-width: 769px) {
+    &__grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+
+  @media (min-width: 1024px) {
+    &__grid {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    &__panel,
+    &__chevron {
+      transition: none;
+    }
+  }
+}

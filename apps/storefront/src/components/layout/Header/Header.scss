@@ -1,0 +1,556 @@
+// Dark brand header with the white curved logo plate (Figma / live site).
+// Dark wordmark sits on the white curve; nav/actions stay white on teal.
+// Sticky solid mode only on reverse (up) scroll; hides while scrolling down.
+
+.site-header {
+  position: fixed;
+  inset-inline: 0;
+  top: 0;
+  z-index: 99;
+  width: 100%;
+  height: 4rem;
+  transform: translate3d(0, 0, 0);
+  transition:
+    background-color 0.15s linear,
+    box-shadow 0.15s linear,
+    color 0.15s linear,
+    transform 0.28s ease;
+
+  @media (min-width: 768px) {
+    height: 5rem;
+  }
+
+  &--hidden {
+    transform: translate3d(0, -100%, 0);
+    pointer-events: none;
+  }
+
+  &--dark {
+    background: var(--color-brand-950, #002a26);
+    box-shadow: none;
+    color: #fff;
+
+    .site-header__curve {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  &--solid {
+    background: #fff;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+    color: var(--color-ink-900);
+
+    .site-header__curve {
+      opacity: 0;
+      transform: scale(0);
+      pointer-events: none;
+    }
+  }
+
+  &__curve {
+    position: absolute;
+    inset-inline-start: 0;
+    top: 0;
+    bottom: 0;
+    z-index: 1;
+    width: min(24rem, 60vw);
+    color: #fff;
+    line-height: 0;
+    pointer-events: none;
+    transform-origin: top left;
+    transition: opacity 0.15s linear, transform 0.15s linear;
+    overflow: hidden;
+    
+    @media (max-width: 768px) {
+      width: min(14rem, 55vw);
+    }
+    svg {
+      display: block;
+      width: 100%;
+      height: 100%;
+      max-width: none;
+      margin-left: -1.5rem;
+      @media (max-width: 768px) {
+        width: calc(100% + 30px);
+      }
+    }
+
+    @media (min-width: 768px) {
+      width: 18rem;
+    }
+
+    @media (min-width: 1024px) {
+      width: 18.5rem;
+    }
+
+    @media (min-width: 1440px) {
+      width: 22.5rem;
+    }
+  }
+
+  &__inner {
+    position: relative;
+    z-index: 2;
+    display: flex;
+    width: 100%;
+    height: 3.75rem;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.35rem;
+    padding-inline: 0.75rem 0.35rem;
+    min-width: 0;
+    overflow: visible;
+
+    @media (min-width: 768px) {
+      height: 5rem;
+      gap: 0.5rem;
+      padding-inline: 1.5rem;
+    }
+
+    @media (min-width: 1024px) {
+      // Header stays full-bleed (logo curve is viewport-edge). Extra start
+      // inset for zoomed laptops so the mark clears the viewport edge.
+      padding-inline: var(--page-gutter, 1.5rem);
+      padding-inline-start: max(var(--page-gutter, 1.5rem), 1.85rem);
+    }
+
+    @media (min-width: 1440px) {
+      padding-inline: var(--page-gutter, 2rem);
+    }
+  }
+
+  &__logo {
+    position: relative;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    // padding: 0.45rem 0.4rem 0.35rem 0.65rem;
+    padding: 0.45rem 0.5rem 0.35rem 0.2rem;
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: visible;
+    // Reserve room for search + accessibility + cart + user + menu.
+    max-width: calc(100% - 12.5rem);
+
+    .site-logo-mark {
+      height: 2rem;
+      width: auto;
+      max-width: 7.75rem;
+      @media (max-width: 1199px) {
+        min-width: 6.875rem;
+        height: auto!important;
+      }
+    }
+
+    @media (min-width: 768px) {
+      padding: 0.5rem 0.55rem 0.4rem 0.75rem;
+      max-width: calc(100% - 14rem);
+
+      .site-logo-mark {
+        height: 2.25rem;
+        max-width: 11rem;
+      }
+    }
+
+    // Zoomed laptops (~1024–1439 CSS px @ 125–150%). Tailwind `xl` is 1280px,
+    // so size must be owned here — not via xl: utilities — or the mark jumps
+    // back to 45px and kisses the white plate edge.
+    @media (min-width: 1024px) and (max-width: 1439px) {
+      padding: .7rem .25rem .55rem 0.15rem;
+      transform: translate(2px, 3px);
+
+      .site-logo-mark {
+        height: 2.75rem; // 34px — sits inside the white curve with clear margin
+        max-width: none;
+      }
+    }
+
+    @media (min-width: 1280px) {
+      padding-inline-end: 1rem;
+      flex: 0 0 auto;
+      max-width: none;
+    }
+
+    @media (min-width: 1440px) {
+      padding: 0.45rem 2rem 0.35rem 0.45rem;
+      transform: none;
+
+      .site-logo-mark {
+        height: 3.5rem; // 45px — Figma desktop
+        max-width: none;
+      }
+    }
+
+    svg {
+      overflow: visible;
+    }
+  }
+
+  &__nav {
+    display: none;
+    flex: 1;
+    align-items: stretch;
+    justify-content: center;
+    align-self: stretch;
+    gap: 0;
+    min-width: 0;
+
+    // The full label set ("Shop, Dine & Experience", etc.) fits comfortably
+    // from 1280px up with scaled laptop padding/font-size.
+    @media (min-width: 1280px) {
+      display: flex;
+    }
+  }
+
+  &__nav-item {
+    display: flex;
+    align-items: center;
+    height: 100%;
+  }
+
+  &__nav-link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    height: 100%;
+    // Tighter at the 1280px floor (zoomed laptops), roomier once there's space.
+    padding-inline: 0.45rem;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+    white-space: nowrap;
+    text-decoration: none;
+    transition: color 0.15s ease, opacity 0.15s ease;
+
+    @media (min-width: 1440px) {
+      padding-inline: 0.85rem;
+      font-size: var(--fs-nav-link);
+      gap: 0.3rem;
+    }
+
+    @media (min-width: 1680px) {
+      padding-inline: 1rem;
+    }
+
+    &:hover {
+      opacity: 0.85;
+    }
+
+    &.is-active {
+      opacity: 1;
+    }
+  }
+
+  &__nav-chevron {
+    opacity: 0.85;
+  }
+
+  // Figma: no hard pipe rules — soft spacing only.
+  &__nav-sep {
+    display: none;
+  }
+
+  &__actions {
+    position: relative;
+    z-index: 3;
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.15rem;
+    flex: 0 0 auto;
+    margin-inline-start: auto;
+    min-width: 0;
+
+    @media (min-width: 768px) {
+      gap: 0.35rem;
+    }
+
+    @media (min-width: 1280px) {
+      gap: 0.5rem;
+    }
+
+    @media (min-width: 1440px) {
+      gap: 0.85rem;
+    }
+  }
+
+  &__actions-sep {
+    display: none;
+    width: 0;
+    height: 1rem;
+    border-inline-end: 1px solid currentColor;
+    opacity: 0.55;
+
+    @media (min-width: 1280px) {
+      display: block;
+    }
+  }
+
+  &__icon-group {
+    display: flex;
+    align-items: center;
+    gap: 0.05rem;
+
+    @media (min-width: 768px) {
+      gap: 0.15rem;
+    }
+
+    @media (min-width: 1280px) {
+      gap: 0.2rem;
+    }
+  }
+
+  &__lang {
+    border: 0;
+    background: transparent;
+    padding: 0;
+    color: inherit;
+    font-size: 0.875rem;
+    font-weight: 500;
+    line-height: 1;
+    cursor: pointer;
+    font-family: inherit;
+
+    @media (max-width: 1279px) {
+      display: none;
+    }
+  }
+
+  &__icon-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 auto;
+    width: 2rem;
+    height: 2rem;
+    border: 0;
+    border-radius: 999px;
+    background: transparent;
+    color: inherit;
+    text-decoration: none;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+
+    svg {
+      display: block;
+      flex-shrink: 0;
+      width: 1.05rem;
+      height: auto;
+      max-width: none;
+      max-height: 1.2rem;
+    }
+
+    @media (min-width: 768px) {
+      width: 2.5rem;
+      height: 2.5rem;
+
+      svg {
+        width: 1.25rem;
+        max-height: 1.4rem;
+      }
+    }
+
+    &:hover {
+      background: rgb(255 255 255 / 0.12);
+    }
+  }
+
+  &__cart-btn {
+    position: relative;
+    text-decoration: none;
+    color: inherit;
+
+    &.is-cart-bump {
+      animation: cart-target-bump 0.55s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+  }
+
+  &__cart-badge {
+    position: absolute;
+    top: 0.1rem;
+    right: 0.05rem;
+    z-index: 1;
+    min-width: 1rem;
+    height: 1rem;
+    padding: 0 0.22rem;
+    border-radius: 999px;
+    background: #e53935;
+    color: #fff;
+    font-size: 0.64rem;
+    font-weight: 400;
+    line-height: 1rem;
+    text-align: center;
+    pointer-events: none;
+  }
+
+  &--solid &__icon-btn:hover {
+    background: var(--color-brand-50);
+  }
+
+  &__menu-btn {
+    @media (min-width: 1280px) {
+      display: none;
+    }
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Mega menu — hover panel with slide/fade entrance + staggered link reveals
+// ---------------------------------------------------------------------------
+
+.mega-menu {
+  position: absolute;
+  inset-inline: 0;
+  top: 100%;
+  z-index: 40;
+  overflow: hidden;
+  border-top: 1px solid var(--color-line-200);
+  background: var(--color-surface);
+  box-shadow: 0 18px 40px rgb(16 28 27 / 0.14);
+  transform-origin: top center;
+  animation: mega-menu-in 320ms cubic-bezier(0.22, 1, 0.36, 1) both;
+
+  &__inner {
+    width: 100%;
+    padding: 1.5rem var(--page-gutter, 1rem) 1.75rem;
+
+    @media (min-width: 640px) {
+      padding-inline: 1.5rem;
+    }
+
+    @media (min-width: 1024px) {
+      padding-inline: var(--page-gutter, 2rem);
+    }
+  }
+
+  &__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 0.75rem;
+    border-bottom: 1px solid var(--color-line-200);
+    animation: mega-menu-rise 380ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+
+  &__title {
+    margin: 0;
+    color: var(--color-ink-900);
+    font-size: 0.875rem;
+    font-weight: 700;
+  }
+
+  &__view-all {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    color: var(--color-brand-700);
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: color 0.15s ease, gap 0.2s ease;
+
+    &:hover {
+      gap: 0.4rem;
+      color: var(--color-brand-800);
+    }
+  }
+
+  &__grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0.75rem 2rem;
+    margin: 1rem 0 0;
+    padding: 0;
+    list-style: none;
+
+    @media (min-width: 640px) {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    @media (min-width: 1024px) {
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+  }
+
+  &__item {
+    animation: mega-menu-rise 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: calc(60ms + var(--mega-i, 0) * 28ms);
+  }
+
+  &__link {
+    display: inline-block;
+    color: var(--color-ink-700);
+    font-size: 0.875rem;
+    text-decoration: none;
+    transition: color 0.15s ease, transform 0.2s ease;
+
+    &:hover {
+      color: var(--color-brand-700);
+      transform: translateX(3px);
+    }
+  }
+}
+
+@keyframes mega-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scaleY(0.94);
+    clip-path: inset(0 0 100% 0);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0) scaleY(1);
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes mega-menu-rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes cart-target-bump {
+  0% {
+    transform: scale(1);
+  }
+
+  35% {
+    transform: scale(1.18);
+  }
+
+  70% {
+    transform: scale(0.94);
+  }
+
+  100% {
+    transform: scale(1);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mega-menu,
+  .mega-menu__header,
+  .mega-menu__item {
+    animation: none;
+  }
+
+  .mega-menu__link:hover {
+    transform: none;
+  }
+
+  .site-header__cart-btn.is-cart-bump {
+    animation: none;
+  }
+}

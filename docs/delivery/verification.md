@@ -30,3 +30,16 @@ No live WordPress, payment, booking or production deployment was tested.
 | Headless Chrome visual & route verification | Pass — Verified rendered production bundle across `/app/staff/`, `/app/staff/orders`, `/app/staff/management/user`, `/app/staff/shuttle/routes`, and 390px mobile viewport against Evaly Figma layout |
 | Security boundary check | Verified no `localStorage`/`sessionStorage` usage, WP REST nonce header boundary preserved, and synthetic-only mock datasets |
 | Review fix regression suite (`npm test` + `npm run test:admin:browser`) | Pass — Verified mobile RTL drawer open/close geometry, `inert` closed drawer + Tab skip, modal focus trapping + inert background while open, Escape focus restoration, RTL Preview labeling (`lang="en"` preserved), and retail/shuttle-only mock scope; `test:admin:browser` runs explicitly after `npm run build` in CI without skipping |
+
+## FE-001 — Storefront Design System and Homepage (`feature/fe-001-storefront-homepage`)
+
+| Check | Result |
+| --- | --- |
+| Architecture compliance | Preserved Next.js Pages Router, `@faustwp/core` 4.1.2, and `@apollo/client` v3; removed conflicting App Router (`src/app/`), Apollo 4, checkout/account routes, and stray lockfiles |
+| `npm run typecheck -w @airport/storefront` | Pass — 0 TypeScript errors |
+| `npm run build -w @airport/storefront` | Pass — `next build --webpack` compiled in 4.6s, 6/6 static pages generated (`/`, `/[...wordpressNode]`, `/404`, `/api/faust/[[...route]]`) |
+| `npm test` | Pass — 10/10 Node tests (`scripts/airport.test.mjs`, `scripts/admin.test.mjs`, `scripts/storefront.test.mjs`), verifying bilingual mock adapter, local `/assets/` disk presence, zero temporary Figma URLs, zero `next/navigation`, and zero browser storage |
+| Production HTTP smoke (`next start -p 3101`) | Pass — `/` returned HTTP 200 (`dir="ltr"`, EN title) and `/ar` returned HTTP 200 (`dir="rtl"`, AR title) |
+| Headless Edge visual verification | Pass — Captured and inspected desktop EN (`1440×1200`), desktop AR/RTL (`1440×1200`), and mobile EN (`390×900`) screenshots; added `<meta name="viewport">` in `_app.tsx` and `min-width: 0` grid guard after mobile inspection |
+| Headless browser regression suite (`node scripts/verify-storefront-browser.mjs`) | Pass — Verified in live headless Edge (CDP) against production build: `noindex, nofollow` with no hardcoded canonical in mock mode, zero unimplemented internal links (all hash targets verified in DOM), search dialog `Tab`/`Shift+Tab` focus trap and `Escape` focus restoration, client-side `العربية` switch updating `html[dir="rtl"]`/`html[lang="ar"]` and localized Arabic services/pillars, and 390px mobile menu focus trap and restoration |
+| Figma MCP live inspection | Blocked by Starter-plan monthly tool-call quota on `mW08CjFVgPzMLOBagV3Xpg`; sourced approved Zayed V2 tokens, fonts, and imagery from the user-extracted package |

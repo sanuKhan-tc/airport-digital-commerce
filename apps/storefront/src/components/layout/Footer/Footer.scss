@@ -1,0 +1,389 @@
+.site-footer {
+  position: relative;
+  overflow: hidden;
+  padding-top: 3rem;
+  background: var(--color-brand-700);
+  color: #fff;
+}
+
+.footer-bottom {
+  position: relative;
+  padding: 3.25rem 0 1.75rem;
+
+  &__top {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(26rem, 1fr);
+    gap: 0rem;
+    align-items: start;
+  }
+
+  &__socials {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.9rem;
+  }
+
+  &__social-link {
+    display: inline-flex;
+    width: 2.5rem;
+    height: 2.5rem;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
+    background: #fff;
+    color: var(--color-brand-700);
+    transition:
+      transform 180ms ease,
+      background-color 180ms ease;
+
+    &:hover {
+      transform: translateY(-2px);
+      background: var(--color-brand-50);
+    }
+    svg {
+      path {
+        fill: var(--color-secondary, #746661);
+      }
+      circle, rect {
+        stroke: var(--color-secondary, #746661);
+      }
+      circle{
+        fill: var(--color-secondary, #746661);
+      }
+    }
+  }
+
+  &__utility {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 1.25rem 0.5rem;
+  }
+
+  &__utility-link {
+    display: inline-flex;
+    min-width: 0;
+    align-items: center;
+    gap: 0.45rem;
+    color: #fff;
+    text-decoration: none;
+
+    &:nth-child(4) {
+      grid-column: 2;
+    }
+
+    &:hover {
+      text-decoration: underline;
+      text-underline-offset: 3px;
+    }
+  }
+
+  &__divider {
+    height: 1px;
+    margin: 2.5rem 0 2rem;
+    background: rgb(255 255 255 / 0.18);
+  }
+
+  &__main {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(20rem, 24rem);
+    gap: 4rem;
+    align-items: start;
+  }
+
+  &__details {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  &__legal {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem 2rem;
+
+    a {
+      color: rgb(255 255 255 / 1);
+      font-size: 1.125rem;
+      text-decoration: none;
+      font-weight: 400;
+
+      &:hover {
+        color: #fff;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+    }
+  }
+
+  &__copyright {
+    margin: 1rem 0 2.5rem;
+    color: rgb(255 255 255 / 0.88);
+    font-size: 0.875rem;
+  }
+}
+
+// Full-bleed strip — Arabic left; white elliptical logo plate right (Figma).
+// Uses the same brand swoosh SVG as the header, rotated 180° for bottom-right.
+.footer-bar {
+  position: relative;
+  width: 100%;
+  min-height: 7rem;
+  overflow: hidden;
+
+  &__inner {
+    position: relative;
+    z-index: 1;
+    display: flex;
+    height: 5.75rem;
+    align-items: center;
+    padding-inline: clamp(1rem, 4vw, 3rem);
+  }
+
+  &__arabic {
+    margin: 0;
+    color: #fff;
+    font-size: 0.9375rem;
+    font-weight: 500;
+  }
+
+  // White elliptical plate — mirror of `.site-header__curve`.
+  &__curve {
+    position: absolute;
+    inset-inline-end: 0;
+    bottom: 0;
+    z-index: 1;
+    color: #fff;
+    line-height: 0;
+    pointer-events: none;
+
+    svg {
+      display: block;
+      width: min(300px, 58vw);
+      height: 92px;
+      transform: rotate(180deg);
+    }
+
+    @media (min-width: 768px) {
+      svg {
+        width: 340px;
+        height: 100px;
+      }
+    }
+
+    @media (min-width: 1024px) {
+      svg {
+        width: 360px;
+        height: 104px;
+      }
+    }
+  }
+
+  // Dark brand mark sits on the white plate (same treatment as header logo).
+  &__logo {
+    position: absolute;
+    z-index: 2;
+    inset-inline-end: clamp(1.25rem, 3vw, 2.5rem);
+    bottom: clamp(1.35rem, 2.5vw, 2rem);
+    display: inline-flex;
+    align-items: center;
+  }
+
+  &__plate-logo {
+    display: inline-flex;
+
+    svg {
+      width: auto !important;
+      height: 2.25rem !important;
+    }
+
+    @media (min-width: 768px) {
+      svg {
+        height: 2.5rem !important;
+      }
+    }
+
+    @media (min-width: 1024px) {
+      svg {
+        height: 2.75rem !important;
+      }
+    }
+  }
+}
+
+.footer-status {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 1.25rem;
+
+  &__prayer {
+    padding: 1.25rem 1.5rem;
+    border-radius: 0.75rem;
+    background: var(--color-brand-800);
+  }
+
+  &__heading {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    margin-bottom: 0.75rem;
+    color: #fff;
+    font-size: 1rem;
+    font-weight: 500;
+  }
+
+  &__prayer-details {
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    gap: 1rem;
+    color: rgb(255 255 255 / 0.72);
+
+    div {
+      display: flex;
+      flex-direction: column;
+    }
+
+    strong {
+      color: #fff;
+      font-weight: 500;
+    }
+  }
+
+  &__prayer-time {
+    align-items: flex-end;
+    text-align: right;
+  }
+
+  &__weather {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 0.75rem;
+    color: #fff;
+
+    svg {
+      color: #fff;
+    }
+
+    span {
+      font-size: 2rem;
+      font-weight: 300;
+      line-height: 1;
+    }
+  }
+}
+
+@media (max-width: 900px) {
+  .footer-bottom {
+    &__top,
+    &__main {
+      grid-template-columns: 1fr;
+      gap: 2rem;
+    }
+
+    &__utility {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+
+      &-link:nth-child(4) {
+        grid-column: auto;
+      }
+    }
+
+  }
+}
+
+@media (max-width: 768px) {
+  .site-footer {
+    padding-top: 2rem;
+  }
+
+  .footer-bottom {
+    padding: 2rem 0 1rem;
+
+    &__top,
+    &__main {
+      gap: 1.5rem;
+    }
+
+    &__utility {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 0.75rem 1rem;
+    }
+
+    &__utility-link {
+      font-size: 0.75rem;
+    }
+
+    &__divider {
+      margin: 1.5rem 0;
+    }
+
+    &__legal {
+      gap: 0.5rem 1rem;
+
+      a {
+        font-size: 0.875rem;
+      }
+    }
+
+    &__copyright {
+      margin: 0.75rem 0 1.5rem;
+      font-size: 0.7rem;
+    }
+  }
+
+  .footer-status {
+    gap: 0.75rem;
+
+    &__prayer {
+      padding: 1rem;
+    }
+
+    &__heading {
+      font-size: 0.875rem;
+    }
+
+    &__weather {
+      justify-content: flex-start;
+
+      span {
+        font-size: 1.5rem;
+      }
+    }
+  }
+}
+
+@media (max-width: 560px) {
+  .footer-bottom {
+    &__main {
+      grid-template-columns: minmax(0, 1fr);
+    }
+
+    &__legal {
+      gap: 0.75rem 1.25rem;
+    }
+  }
+
+  .footer-bar {
+    min-height: 4.75rem;
+
+    &__inner {
+      height: 4.75rem;
+    }
+
+    &__curve svg {
+      width: min(240px, 70vw);
+      height: 76px;
+    }
+
+    &__plate-logo svg {
+      height: 1.75rem !important;
+    }
+  }
+
+  .footer-status {
+    max-width: 100%;
+  }
+}

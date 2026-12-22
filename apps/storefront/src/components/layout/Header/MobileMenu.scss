@@ -1,0 +1,330 @@
+// Full-viewport mobile menu — premium enter/exit + accordion.
+// Scroll lives on `__scroll` (no transform). Transform stays on `__shell`
+// so iOS/WebKit can still native-scroll the drawer body.
+
+$mobile-menu-exit-ms: 420ms;
+$mobile-menu-ease: cubic-bezier(0.22, 1, 0.36, 1);
+$mobile-menu-ease-out: cubic-bezier(0.4, 0, 0.2, 1);
+
+.mobile-menu {
+  position: fixed;
+  inset: 0;
+  z-index: 200;
+  pointer-events: none;
+  background: var(--color-brand-50);
+  @media (min-width: 1280px) {
+    display: none;
+  }
+
+  &.is-open {
+    pointer-events: auto;
+  }
+
+  &__backdrop {
+    position: absolute;
+    inset: 0;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+    background: rgb(16 28 27 / 0.45);
+    backdrop-filter: blur(6px);
+    -webkit-backdrop-filter: blur(6px);
+    opacity: 0;
+    transition: opacity $mobile-menu-exit-ms $mobile-menu-ease-out;
+  }
+
+  &.is-open &__backdrop {
+    opacity: 1;
+    transition-duration: 480ms;
+    transition-timing-function: $mobile-menu-ease;
+  }
+
+  &__shell {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    // Slide in from the right with a soft settle — transform only here.
+    transform: translate3d(100%, 0, 0) scale(0.985);
+    opacity: 0.92;
+    box-shadow: -16px 0 48px rgb(16 28 27 / 0.18);
+    transition:
+      transform $mobile-menu-exit-ms $mobile-menu-ease-out,
+      opacity $mobile-menu-exit-ms $mobile-menu-ease-out;
+    will-change: transform, opacity;
+  }
+
+  &.is-open &__shell {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+    transition-duration: 560ms;
+    transition-timing-function: $mobile-menu-ease;
+  }
+
+  // Drop the compositing transform after the slide finishes — overflow scroll
+  // inside a transformed ancestor is unreliable on mobile WebKit.
+  &.is-open &__shell.is-settled {
+    transform: none;
+    will-change: auto;
+  }
+
+  &__panel {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    max-height: 100dvh;
+    overflow: hidden;
+    background: var(--color-surface, #fff);
+  }
+
+  &__chrome {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    flex-shrink: 0;
+    padding: 1.15rem 1.25rem 0.75rem;
+    opacity: 0;
+    transform: translate3d(0, -10px, 0);
+    transition:
+      opacity 280ms $mobile-menu-ease-out,
+      transform 280ms $mobile-menu-ease-out;
+  }
+
+  &.is-open &__chrome {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    transition-delay: 140ms;
+    transition-duration: 420ms;
+    transition-timing-function: $mobile-menu-ease;
+  }
+
+  &__logo {
+    min-width: 0;
+
+    .site-logo-mark {
+      height: 2.25rem;
+      max-width: 11rem;
+    }
+  }
+
+  &__close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.5rem;
+    height: 2.5rem;
+    flex-shrink: 0;
+    border: 0;
+    border-radius: 999px;
+    background: #E4EDE9;
+    color: var(--color-ink-700, #374151);
+    cursor: pointer;
+    transition:
+      background-color 0.2s ease,
+      transform 0.35s $mobile-menu-ease,
+      color 0.2s ease;
+
+    &:hover {
+      background: var(--color-brand-50, #e8f5f1);
+      color: var(--color-ink-900, #101c1b);
+    }
+
+    &:active {
+      transform: scale(0.92);
+    }
+  }
+
+  &.is-open &__close {
+    animation: mobile-menu-close-in 520ms $mobile-menu-ease both;
+    animation-delay: 200ms;
+  }
+
+  // Dedicated scrollport — must stay transform-free for mobile overflow scroll.
+  &__scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-y;
+  }
+
+  &__nav {
+    display: flex;
+    flex-direction: column;
+    padding: 0.75rem 1.25rem 2.5rem;
+  }
+
+  &__item {
+    border-bottom: 1px solid var(--color-line-200, #e5e7eb);
+    opacity: 0;
+    transform: translate3d(28px, 0, 0);
+    transition:
+      opacity 240ms $mobile-menu-ease-out,
+      transform 240ms $mobile-menu-ease-out;
+  }
+
+  &.is-open &__item {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+    transition-duration: 480ms;
+    transition-timing-function: $mobile-menu-ease;
+    transition-delay: calc(180ms + var(--i, 0) * 55ms);
+  }
+
+  &:not(.is-open) &__item {
+    transition-delay: calc((3 - var(--i, 0)) * 28ms);
+  }
+
+  /* Accordion-driven section (GSAP height + fade, same as filters) */
+  &__accordion.ui-accordion--flush {
+    overflow: visible;
+
+    & + & {
+      border-top: 0;
+    }
+
+    .ui-accordion__trigger {
+      padding: 1.1rem 0;
+      font-size: 0.9375rem;
+      font-weight: 600;
+      color: var(--color-ink-900, #101c1b);
+      transition: color 0.2s ease;
+
+      &:hover {
+        color: var(--color-brand-700, #0d6b56);
+      }
+
+      &:focus-visible {
+        outline: 2px solid var(--color-brand-700, #00524c);
+        outline-offset: 2px;
+      }
+    }
+
+    .ui-accordion__icon {
+      width: 1.75rem;
+      height: 1.75rem;
+      color: var(--color-brand-700, #00524c);
+    }
+
+    .ui-accordion__heading {
+      gap: 0.85rem;
+    }
+
+    .ui-accordion__chevron {
+      color: var(--color-ink-500, #6b7280);
+      transition:
+        transform 0.55s cubic-bezier(0.22, 1, 0.36, 1),
+        color 0.35s ease;
+    }
+
+    &.is-open .ui-accordion__icon,
+    &.is-open .ui-accordion__chevron {
+      color: var(--color-brand-700, #0d6b56);
+    }
+
+    .ui-accordion__body {
+      padding: 0;
+    }
+  }
+
+  &__links {
+    display: flex;
+    flex-direction: column;
+    gap: 0.65rem;
+    margin: 0;
+    /* Align under category title (past the leading icon). */
+    padding: 0.1rem 0 1.15rem 2.6rem;
+    list-style: none;
+  }
+
+  &__item.is-expanded &__link {
+    animation: mobile-menu-link-in 420ms $mobile-menu-ease both;
+  }
+
+  &__item.is-expanded &__links li {
+    @for $i from 1 through 12 {
+      &:nth-child(#{$i}) .mobile-menu__link {
+        animation-delay: #{80 + ($i - 1) * 28}ms;
+      }
+    }
+  }
+
+  &__link {
+    display: block;
+    padding: 0.15rem 0;
+    color: var(--color-ink-700, #374151);
+    font-size: 0.875rem;
+    line-height: 1.45;
+    text-decoration: none;
+    transform: translateX(0);
+    transition: color 0.18s ease, transform 0.22s $mobile-menu-ease;
+
+    &:hover {
+      color: var(--color-brand-700, #0d6b56);
+      transform: translateX(4px);
+    }
+  }
+}
+
+@keyframes mobile-menu-close-in {
+  from {
+    opacity: 0;
+    transform: rotate(-72deg) scale(0.7);
+  }
+
+  to {
+    opacity: 1;
+    transform: rotate(0) scale(1);
+  }
+}
+
+@keyframes mobile-menu-link-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.35rem);
+  }
+
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mobile-menu__backdrop,
+  .mobile-menu__shell,
+  .mobile-menu__chrome,
+  .mobile-menu__item,
+  .mobile-menu__link,
+  .mobile-menu__close {
+    transition: none !important;
+    animation: none !important;
+  }
+
+  .mobile-menu__shell {
+    transform: none;
+    opacity: 1;
+  }
+
+  .mobile-menu:not(.is-open) {
+    visibility: hidden;
+  }
+
+  .mobile-menu__backdrop {
+    opacity: 0;
+  }
+
+  .mobile-menu.is-open .mobile-menu__backdrop {
+    opacity: 1;
+  }
+
+  .mobile-menu__chrome,
+  .mobile-menu__item {
+    opacity: 1;
+    transform: none;
+  }
+}

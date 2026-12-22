@@ -1,7 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { access, readFile } from 'node:fs/promises';
+import { access, mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { extname, join } from 'node:path';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
@@ -164,12 +165,15 @@ test('mobile RTL drawer opens visibly, traps modal focus with inert background, 
 
   const { server, port } = await startStaticServer();
   const debugPort = 9333 + Math.floor(Math.random() * 400);
+  const userDataDir = await mkdtemp(join(tmpdir(), 'airport-admin-cdp-'));
   const chrome = spawn(
     browserPath,
     [
       '--headless=new',
       '--disable-gpu',
       '--no-sandbox',
+      '--disable-dev-shm-usage',
+      `--user-data-dir=${userDataDir}`,
       `--remote-debugging-port=${debugPort}`,
       '--window-size=390,844',
       'about:blank'

@@ -1,0 +1,90 @@
+@use './mixins' as *;
+@use './typography';
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  @include brand-scrollbar(8px);
+  overflow-x: hidden;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  // Lenis owns smooth scrolling — leave native scroll-behavior alone.
+  max-width: 100%;
+}
+
+img {
+  display: block;
+  max-width: 100%;
+}
+
+// Don't force max-width on every SVG — decorative/header marks size via CSS.
+svg {
+  display: block;
+}
+
+button {
+  font-family: inherit;
+}
+
+::selection {
+  background: var(--color-brand-700, #00524c);
+  color: #fff;
+}
+
+::-moz-selection {
+  background: var(--color-brand-700, #00524c);
+  color: #fff;
+}
+
+// Nested / horizontal overflow areas (mega menu, mobile strips, drawers).
+.scrollbar-thin {
+  @include brand-scrollbar(6px);
+}
+
+.visually-hidden {
+  @include visually-hidden;
+}
+
+// ---------------------------------------------------------------------------
+// Laptop / zoom density
+// 1920@150% and similar land ~1280×720 CSS px. Keep flex/grid children from
+// forcing horizontal scroll; compact heroes on short viewports.
+// ---------------------------------------------------------------------------
+#main-content {
+  min-width: 0;
+  overflow-x: clip;
+}
+
+@media (min-width: 1024px) and (max-width: 1439px) {
+  .page-hero {
+    padding-top: 6.5rem;
+    padding-bottom: 5.5rem;
+  }
+}
+
+@media (min-width: 1024px) and (max-height: 860px) {
+  .page-hero {
+    padding-top: 5.75rem;
+    padding-bottom: 4.25rem;
+
+    &__bg {
+      @include slanted-bottom(5.5rem);
+    }
+
+    &--with-categories {
+      padding-top: 5.5rem;
+      padding-bottom: 0;
+
+      .page-hero__bg {
+        height: 15.25rem;
+        @include slanted-bottom(2.75rem);
+      }
+    }
+  }
+}
