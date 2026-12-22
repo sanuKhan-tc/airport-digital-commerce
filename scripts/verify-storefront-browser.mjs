@@ -263,9 +263,15 @@ async function run() {
     const secondThumbActive = await cdp.eval(`document.querySelectorAll('.pdp-gallery__thumb')[1]?.getAttribute('aria-pressed')`);
     assert.equal(secondThumbActive, 'true', 'Clicking second gallery thumbnail should mark it active');
 
-    // 6. Unavailable product slug renders clean unavailable state
+    // 6. Alcohol PDP labels 21+ restriction as provisional mock content (not approved policy)
+    await cdp.send('Page.navigate', { url: `http://127.0.0.1:${PORT}/shopping/product/chivas-regal-12` });
+    await waitForCondition(`document.body.innerText.includes('Provisional mock notice')`);
+
+    // 7. Unknown product slug returns HTTP 404 and renders localized unavailable/404 page
+    const unknownRes = await fetch(`http://127.0.0.1:${PORT}/shopping/product/does-not-exist`);
+    assert.equal(unknownRes.status, 404, `Unknown product slug must return HTTP 404, got ${unknownRes.status}`);
     await cdp.send('Page.navigate', { url: `http://127.0.0.1:${PORT}/shopping/product/does-not-exist` });
-    await waitForCondition(`document.body.innerText.includes('Product unavailable')`);
+    await waitForCondition(`document.body.innerText.includes('Page or product unavailable')`);
 
     // 7. Arabic / RTL on /ar/shopping and client-side EN->AR switch on homepage
     await cdp.send('Page.navigate', { url: `http://127.0.0.1:${PORT}/ar/shopping` });

@@ -84,7 +84,7 @@ const CATEGORIES_EN: CatalogCategoryMeta[] = [
   {
     id: 'alcohol',
     label: 'Alcohol',
-    description: 'Duty-free aged whiskies, vermouths, and travel-edition spirits (21+).',
+    description: 'Duty-free aged whiskies, vermouths, and travel-edition spirits (provisional 21+ mock label).',
     image: IMG.catAlcohol,
   },
 ]
@@ -99,7 +99,7 @@ const CATEGORIES_AR: CatalogCategoryMeta[] = [
   {
     id: 'alcohol',
     label: 'المشروبات الكحولية',
-    description: 'مختارات السوق الحرة وإصدارات السفر المحدودة (للبالغين 21+ فقط).',
+    description: 'مختارات السوق الحرة وإصدارات السفر المحدودة (تصنيف 21+ تجريبي مؤقت).',
     image: IMG.catAlcohol,
   },
 ]
@@ -262,7 +262,7 @@ const CATALOG_EN: CatalogProduct[] = [
     description:
       'Smooth blended Scotch and Indian grain spirits aged in charred oak casks for balanced notes of toasted oak, honey, and peat.',
     highlights: [
-      '21+ duty-free allowance applies upon collection',
+      'Provisional mock notice: 21+ age policy pending Legal & Operations approval',
       'Charred oak barrel finish with smooth honeyed notes',
       'Sealed tamper-evident STEB bag for transit passengers',
     ],
@@ -271,9 +271,9 @@ const CATALOG_EN: CatalogProduct[] = [
       { label: 'Volume', value: '750 ml' },
       { label: 'Style', value: 'Blended Whisky' },
       { label: 'ABV', value: '42.8%' },
-      { label: 'Age Policy', value: '21+ Only' },
+      { label: 'Age Policy (Mock)', value: 'Provisional 21+ (pending approval)' },
     ],
-    collectionNote: '21+ ID verification required at Terminal A collection (mock availability).',
+    collectionNote: 'Provisional mock collection note (21+ verification pending Legal & Operations approval).',
     href: '/shopping/product/sterling-reserve-b10',
   },
   {
@@ -300,7 +300,7 @@ const CATALOG_EN: CatalogProduct[] = [
     highlights: [
       'Duty-free 1 Litre travel format',
       'Matured minimum 12 years in Scotland',
-      '21+ duty-free allowance applies upon collection',
+      'Provisional mock notice: 21+ age policy pending Legal & Operations approval',
     ],
     specs: [
       { label: 'Brand', value: 'Chivas' },
@@ -309,7 +309,7 @@ const CATALOG_EN: CatalogProduct[] = [
       { label: 'ABV', value: '40%' },
       { label: 'Origin', value: 'Scotland' },
     ],
-    collectionNote: '21+ ID verification required at Terminal A collection (mock availability).',
+    collectionNote: 'Provisional mock collection note (21+ verification pending Legal & Operations approval).',
     href: '/shopping/product/chivas-regal-12',
   },
   {
@@ -333,7 +333,7 @@ const CATALOG_EN: CatalogProduct[] = [
     highlights: [
       '1 Litre travel edition bottle',
       'Balanced botanical and vanilla aperitivo profile',
-      '21+ duty-free allowance applies upon collection',
+      'Provisional mock notice: 21+ age policy pending Legal & Operations approval',
     ],
     specs: [
       { label: 'Brand', value: 'Martini' },
@@ -342,7 +342,7 @@ const CATALOG_EN: CatalogProduct[] = [
       { label: 'ABV', value: '15%' },
       { label: 'Origin', value: 'Italy' },
     ],
-    collectionNote: 'Low stock — 21+ ID verification required at Terminal A (mock availability).',
+    collectionNote: 'Low stock — provisional mock collection note (21+ verification pending Legal & Operations approval).',
     href: '/shopping/product/martini-bianco',
   },
   {
@@ -367,7 +367,7 @@ const CATALOG_EN: CatalogProduct[] = [
     highlights: [
       'Certified gluten-free Mediterranean lager',
       'Duty-free multi-pack travel format',
-      '21+ duty-free allowance applies upon collection',
+      'Provisional mock notice: 21+ age policy pending Legal & Operations approval',
     ],
     specs: [
       { label: 'Brand', value: 'Daura Damm' },
@@ -376,7 +376,7 @@ const CATALOG_EN: CatalogProduct[] = [
       { label: 'ABV', value: '5.4%' },
       { label: 'Origin', value: 'Spain' },
     ],
-    collectionNote: '21+ ID verification required at Terminal A collection (mock availability).',
+    collectionNote: 'Provisional mock collection note (21+ verification pending Legal & Operations approval).',
     href: '/shopping/product/daura-damm',
   },
 ]
@@ -482,7 +482,7 @@ const CATALOG_AR: CatalogProduct[] = [
     description:
       'مزيج متوازن معتّق في براميل البلوط مع نفحات العسل والخشب المحمص (مخصص للبالغين 21+ فقط).',
     highlights: [
-      'ينطبق شرط العمر 21+ وحد الإعفاء الجمركي عند الاستلام',
+      'إشعار تجريبي مؤقت: سياسة العمر 21+ وحدود الإعفاء قيد اعتماد الشؤون القانونية والعمليات',
       'معتّق في براميل البلوط بنكهة متوازنة',
       'حقيبة أمان مختومة لركاب الترانزيت',
     ],
@@ -491,9 +491,9 @@ const CATALOG_AR: CatalogProduct[] = [
       { label: 'الحجم', value: '750 مل' },
       { label: 'النوع', value: 'ويسكي ممزوج' },
       { label: 'نسبة الكحول', value: '42.8%' },
-      { label: 'سياسة العمر', value: '21+ فقط' },
+      { label: 'سياسة العمر (تجريبي)', value: '21+ مؤقت (قيد الاعتماد)' },
     ],
-    collectionNote: 'يتطلب التحقق من الهوية (21+) عند الاستلام من مبنى A (بيانات تجريبية).',
+    collectionNote: 'ملاحظة استلام تجريبية مؤقتة (قواعد التحقق 21+ قيد اعتماد الشؤون القانونية والعمليات).',
   },
   {
     ...CATALOG_EN[5],
@@ -507,7 +507,7 @@ const CATALOG_AR: CatalogProduct[] = [
     highlights: [
       'حجم السفر الحصري سعة 1 لتر',
       'معتّق لمدة 12 عاماً على الأقل في اسكتلندا',
-      'ينطبق شرط العمر 21+ وحد الإعفاء الجمركي',
+      'إشعار تجريبي مؤقت: سياسة العمر 21+ وحدود الإعفاء قيد اعتماد الشؤون القانونية والعمليات',
     ],
     specs: [
       { label: 'العلامة التجارية', value: 'شيفاز' },
@@ -516,7 +516,7 @@ const CATALOG_AR: CatalogProduct[] = [
       { label: 'نسبة الكحول', value: '40%' },
       { label: 'بلد المنشأ', value: 'اسكتلندا' },
     ],
-    collectionNote: 'يتطلب التحقق من الهوية (21+) عند الاستلام من مبنى A (بيانات تجريبية).',
+    collectionNote: 'ملاحظة استلام تجريبية مؤقتة (قواعد التحقق 21+ قيد اعتماد الشؤون القانونية والعمليات).',
   },
   {
     ...CATALOG_EN[6],
@@ -528,7 +528,7 @@ const CATALOG_AR: CatalogProduct[] = [
     highlights: [
       'زجاجة إصدار السفر سعة 1 لتر',
       'نفحات نباتية وفانيليا متوازنة',
-      'ينطبق شرط العمر 21+ عند الاستلام',
+      'إشعار تجريبي مؤقت: سياسة العمر 21+ وحدود الإعفاء قيد اعتماد الشؤون القانونية والعمليات',
     ],
     specs: [
       { label: 'العلامة التجارية', value: 'مارتيني' },
@@ -537,7 +537,7 @@ const CATALOG_AR: CatalogProduct[] = [
       { label: 'نسبة الكحول', value: '15%' },
       { label: 'بلد المنشأ', value: 'إيطاليا' },
     ],
-    collectionNote: 'مخزون منخفض — يتطلب التحقق من الهوية (21+) عند الاستلام (بيانات تجريبية).',
+    collectionNote: 'مخزون منخفض — ملاحظة استلام تجريبية مؤقتة (قواعد التحقق 21+ قيد اعتماد الشؤون القانونية والعمليات).',
   },
   {
     ...CATALOG_EN[7],
@@ -550,7 +550,7 @@ const CATALOG_AR: CatalogProduct[] = [
     highlights: [
       'معتمدة خالية من الغلوتين (<3 جزء في المليون)',
       'عبوة سفر متعددة مخصصة للسوق الحرة',
-      'ينطبق شرط العمر 21+ عند الاستلام',
+      'إشعار تجريبي مؤقت: سياسة العمر 21+ وحدود الإعفاء قيد اعتماد الشؤون القانونية والعمليات',
     ],
     specs: [
       { label: 'العلامة التجارية', value: 'داورا دام' },
@@ -559,7 +559,7 @@ const CATALOG_AR: CatalogProduct[] = [
       { label: 'نسبة الكحول', value: '5.4%' },
       { label: 'بلد المنشأ', value: 'إسبانيا' },
     ],
-    collectionNote: 'يتطلب التحقق من الهوية (21+) عند الاستلام من مبنى A (بيانات تجريبية).',
+    collectionNote: 'ملاحظة استلام تجريبية مؤقتة (قواعد التحقق 21+ قيد اعتماد الشؤون القانونية والعمليات).',
   },
 ]
 

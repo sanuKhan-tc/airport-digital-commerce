@@ -46,7 +46,13 @@ export const getStaticProps: GetStaticProps<ProductDetailPageProps> = async ({ p
   const activeLocale: Locale = locale === 'ar' ? 'ar' : 'en'
   const slug = typeof params?.slug === 'string' ? params.slug : ''
   const product = getProductBySlug(activeLocale, slug)
-  const relatedProducts = product ? getRelatedProducts(activeLocale, product, 3) : []
+  if (!product) {
+    return {
+      notFound: true,
+      revalidate: 60,
+    }
+  }
+  const relatedProducts = getRelatedProducts(activeLocale, product, 3)
 
   return {
     props: {
@@ -265,8 +271,8 @@ export default function ProductDetailPage({
                 {product.ageRestricted ? (
                   <p className="mt-1 text-xs text-ink-500">
                     {isArabic
-                      ? 'تنبيه: بيع المشروبات الكحولية مقتصر على المسافرين بعمر 21 عاماً فأكثر وفق أنظمة مطار زايد الدولي.'
-                      : 'Notice: Alcohol duty-free purchases are restricted to passengers aged 21+ with valid travel documentation.'}
+                      ? 'إشعار تجريبي مؤقت: قيود العمر (21+) وحدود الإعفاء الجمركي للمشروبات الكحولية نص مؤقت لحين اعتماد الشؤون القانونية والعمليات.'
+                      : 'Provisional mock notice: 21+ age-restriction and duty-free allowance wording is placeholder content pending Legal and Operations approval.'}
                   </p>
                 ) : null}
                 <p className="mt-2 text-xs text-brand-700">
