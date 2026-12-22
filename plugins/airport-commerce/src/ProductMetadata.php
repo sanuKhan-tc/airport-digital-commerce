@@ -42,7 +42,12 @@ final class ProductMetadata {
 	}
 
 	public function save( $product ) {
-		if ( ! is_a( $product, 'WC_Product' ) || ! current_user_can( 'edit_post', $product->get_id() ) ) {
+		if ( ! is_a( $product, 'WC_Product' ) ) {
+			return;
+		}
+		$product_id = $product->get_id();
+		$capability = $product_id > 0 ? 'edit_post' : 'edit_products';
+		if ( ! current_user_can( $capability, $product_id ) ) {
 			return;
 		}
 		// phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verify the extracted nonce immediately below.

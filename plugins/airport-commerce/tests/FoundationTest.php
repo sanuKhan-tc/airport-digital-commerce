@@ -33,6 +33,17 @@ final class FoundationTest extends TestCase {
 		self::assertSame( 'product_saved', $GLOBALS['wpdb']->inserted[1]['event'] );
 	}
 
+	public function test_new_product_metadata_uses_product_creation_capability() {
+		$product = new WC_Product( 0 );
+		$_POST[ ProductMetadata::OWNER_META ] = 'Retail Ops';
+		$_POST[ ProductMetadata::PICKUP_META ] = 'gate-a';
+
+		( new ProductMetadata() )->save( $product );
+
+		self::assertSame( 'Retail Ops', $product->meta[ ProductMetadata::OWNER_META ] );
+		self::assertSame( 'gate-a', $product->meta[ ProductMetadata::PICKUP_META ] );
+	}
+
 	public function test_invalid_pickup_reference_is_rejected_before_product_changes() {
 		$product = new WC_Product();
 		$product->meta[ ProductMetadata::SITE_META ] = 7;

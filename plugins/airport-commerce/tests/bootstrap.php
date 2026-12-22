@@ -16,7 +16,8 @@ class WP_Error {
 
 class WC_Product {
 	public $meta = array();
-	private $id = 42;
+	private $id;
+	public function __construct( $id = 42 ) { $this->id = $id; }
 	public function get_id() { return $this->id; }
 	public function update_meta_data( $key, $value ) { $this->meta[ $key ] = $value; }
 	public function delete_meta_data( $key ) { unset( $this->meta[ $key ] ); }
