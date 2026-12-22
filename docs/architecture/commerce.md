@@ -6,6 +6,8 @@ Browse a bounded catalog, select a valid variation, confirm availability and add
 
 The plugin foundation adds airport child-site association, operational owner labels and pickup-location references through WooCommerce product metadata. The active child-site ID is assigned server-side. Pickup references are format-validated until a location registry contract is approved. Alcohol eligibility and shuttle availability remain backend policy and service responsibilities and are not represented as fixed product rules here.
 
+Staff catalog read endpoints expose WooCommerce products, variations, product categories, the `product_brand` taxonomy when installed, current/regular/sale price strings and inventory state. Prices and inventory are read from WooCommerce CRUD objects on the active child site. Physical goods, fragrance and alcohol products use standard WooCommerce product records. No alcohol eligibility, age, destination, customs or quantity policy is implied; those rules remain pending operations/legal approval and a backend policy contract.
+
 ## Service flow
 
 Lounge requires eligibility, guest count and slot capacity. Shuttle requires pickup, drop-off, date, time and seat capacity. A shared booking adapter should represent service, slot, airport, passengers, price snapshot and reservation expiry when supported.

@@ -17,6 +17,7 @@
     <properties>
       <property name="custom_capabilities" type="array">
         <element value="manage_airport_staff" />
+        <element value="edit_products" />
       </property>
     </properties>
   </rule>

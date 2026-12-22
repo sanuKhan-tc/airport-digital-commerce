@@ -10,10 +10,13 @@ Audit foundation records actor ID, child-site ID, event key, object type and obj
 
 ## Pending contracts
 
+The staff catalog read contract is defined in [catalog-v1.yaml](catalog-v1.yaml). Collection and taxonomy reads require both `manage_airport_staff` and WooCommerce's `edit_products`; product detail also checks the current user's object-specific `edit_post` capability for that product. Reads use WooCommerce on the active child site. Price and stock fields are authoritative snapshots and must not be used as client-controlled inputs. This contract does not define write operations, checkout, payment, age checks or alcohol eligibility.
+
 | Contract | Authority | Required evidence |
 | --- | --- | --- |
 | Airport context | Multisite and ingress | Approved domains, site IDs, currencies, time zones |
-| Catalog | WooGraphQL | Introspected schema, product types, variations and taxonomy |
+| Public storefront catalog GraphQL | WPGraphQL/WooGraphQL | Installed plugin versions, introspected schema and verified product types, variations and taxonomy; local test site currently has neither GraphQL plugin |
+| Catalog compliance | Legal/Operations + backend | Approved alcohol eligibility, age, destination and quantity policy by airport |
 | Cart | WooGraphQL or Store API | Session header, rotation, mutation behavior and isolation |
 | Booking | Custom service | Slots, capacity, hold expiry, release and confirmation |
 | Checkout | Integration layer | Idempotency, totals, stock and reservation coordination |
