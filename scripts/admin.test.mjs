@@ -126,7 +126,9 @@ test('mobile sidebar enforces inert when closed and manages focus and Escape dis
   assert.match(sidebar, /\[attr\.inert\]="drawerInert\(\)\s*\?\s*''\s*:\s*null"/);
   assert.match(sidebar, /\[attr\.aria-hidden\]="drawerInert\(\)\s*\?\s*'true'\s*:\s*null"/);
   assert.match(sidebar, /mobileCloseBtn\(\)\?\.nativeElement\.focus\(\)/);
+  assert.match(sidebar, /\(keydown\.tab\)="onTabKey\(\$event\)"/);
   assert.match(topNav, /focusMobileMenuButton\(\)/);
+  assert.match(app, /\[attr\.inert\]="backgroundInert\(\)\s*\?\s*''\s*:\s*null"/);
   assert.match(app, /@HostListener\('document:keydown\.escape'\)/);
   assert.match(app, /focusMobileMenuButton\(\)/);
 });

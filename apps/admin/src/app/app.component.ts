@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, HostListener, OnDestroy, OnInit, inject, signal, viewChild } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, Injector, OnDestroy, OnInit, afterNextRender, computed, inject, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { Subscription, filter } from 'rxjs';
 import { StaffSessionService } from './core/staff-session.service';
@@ -39,7 +39,12 @@ import { TopNavComponent } from './shared/components/top-nav/top-nav.component';
     }
   `],
   template: `
-    <a class="skip-link" href="#staff-main-content">Skip to main content</a>
+    <a
+      class="skip-link"
+      href="#staff-main-content"
+      [attr.inert]="backgroundInert() ? '' : null"
+      [attr.aria-hidden]="backgroundInert() ? 'true' : null"
+    >Skip to main content</a>
     <div class="admin-shell" [attr.dir]="direction()">
       <admin-sidebar
         [collapsed]="sidebarCollapsed()"
@@ -49,7 +54,11 @@ import { TopNavComponent } from './shared/components/top-nav/top-nav.component';
         (closeMobile)="closeMobileMenu(true)"
       />
 
-      <div class="main-column">
+      <div
+        class="main-column"
+        [attr.inert]="backgroundInert() ? '' : null"
+        [attr.aria-hidden]="backgroundInert() ? 'true' : null"
+      >
         <admin-top-nav
           [pageTitle]="pageTitle()"
           [direction]="direction()"
@@ -69,6 +78,7 @@ export class AppComponent implements OnInit, OnDestroy {
   private readonly router = inject(Router);
   private readonly activatedRoute = inject(ActivatedRoute);
   private readonly session = inject(StaffSessionService);
+  private readonly injector = inject(Injector);
 
   private navSub: Subscription | null = null;
   private mobileMediaQuery: MediaQueryList | null = null;
@@ -83,6 +93,7 @@ export class AppComponent implements OnInit, OnDestroy {
   readonly sidebarCollapsed = signal(false);
   readonly mobileMenuOpen = signal(false);
   readonly isMobileViewport = signal(false);
+  readonly backgroundInert = computed(() => this.isMobileViewport() && this.mobileMenuOpen());
   readonly direction = signal<'ltr' | 'rtl'>('ltr');
   readonly pageTitle = signal('Dashboard');
 
@@ -122,7 +133,7 @@ export class AppComponent implements OnInit, OnDestroy {
     if (!this.mobileMenuOpen()) return;
     this.mobileMenuOpen.set(false);
     if (restoreFocus && this.isMobileViewport()) {
-      queueMicrotask(() => this.topNav()?.focusMobileMenuButton());
+      afterNextRender(() => this.topNav()?.focusMobileMenuButton(), { injector: this.injector });
     }
   }
 

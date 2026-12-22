@@ -148,14 +148,19 @@ async function waitForDevToolsPort(port) {
   throw new Error('Timed out waiting for headless browser DevTools endpoint');
 }
 
-test('mobile RTL drawer opens visibly, enforces inert when closed, and restores keyboard focus', async (t) => {
+test('mobile RTL drawer opens visibly, traps modal focus with inert background, and restores focus', async () => {
   const hasBuild = await exists(join(browserDir, 'index.html'));
-  const browserPath = await findBrowser();
+  assert.equal(
+    hasBuild,
+    true,
+    'Built admin bundle missing at plugins/airport-commerce/admin/browser/index.html. Run npm run build:admin first.'
+  );
 
-  if (!hasBuild || !browserPath) {
-    t.skip('Skipping browser E2E test (requires built admin bundle and local Chromium/Chrome)');
-    return;
-  }
+  const browserPath = await findBrowser();
+  assert.ok(
+    browserPath,
+    'Chromium/Chrome binary not found. Set CHROME_PATH or install Chromium/Chrome.'
+  );
 
   const { server, port } = await startStaticServer();
   const debugPort = 9333 + Math.floor(Math.random() * 400);
@@ -194,7 +199,6 @@ test('mobile RTL drawer opens visibly, enforces inert when closed, and restores 
     await client.send('Page.navigate', { url: `http://127.0.0.1:${port}/app/staff/orders` });
     await loaded;
 
-    // Wait for Angular to bootstrap and render the mobile menu button + sidebar.
     const ready = await client.eval(`(async () => {
       const deadline = Date.now() + 8000;
       while (Date.now() < deadline) {
@@ -207,21 +211,24 @@ test('mobile RTL drawer opens visibly, enforces inert when closed, and restores 
     })()`);
     assert.equal(ready, true, 'Angular staff shell failed to render');
 
-    // 1. Verify closed mobile drawer is inert and off-screen (P2).
+    // 1. Verify closed mobile drawer is inert and off-screen while background is active.
     const closedState = await client.eval(`(() => {
       const aside = document.querySelector('aside.sidebar');
+      const mainCol = document.querySelector('.main-column');
       const rect = aside.getBoundingClientRect();
       return {
-        inert: aside.hasAttribute('inert'),
-        ariaHidden: aside.getAttribute('aria-hidden'),
+        drawerInert: aside.hasAttribute('inert'),
+        drawerAriaHidden: aside.getAttribute('aria-hidden'),
+        mainInert: mainCol.hasAttribute('inert'),
         right: Math.round(rect.right)
       };
     })()`);
-    assert.equal(closedState.inert, true, 'Closed mobile drawer must have inert attribute');
-    assert.equal(closedState.ariaHidden, 'true', 'Closed mobile drawer must have aria-hidden="true"');
+    assert.equal(closedState.drawerInert, true, 'Closed mobile drawer must have inert attribute');
+    assert.equal(closedState.drawerAriaHidden, 'true', 'Closed mobile drawer must have aria-hidden="true"');
+    assert.equal(closedState.mainInert, false, 'Main content must not be inert when drawer is closed');
     assert.ok(closedState.right <= 0, `Closed LTR drawer should be off-screen left, got right=${closedState.right}`);
 
-    // 2. Verify keyboard Tab navigation skips links inside the closed inert drawer (P2).
+    // 2. Verify keyboard Tab navigation skips links inside the closed inert drawer.
     for (let i = 0; i < 6; i++) {
       await client.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
       await client.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
@@ -231,7 +238,7 @@ test('mobile RTL drawer opens visibly, enforces inert when closed, and restores 
       assert.equal(insideClosedDrawer, false, 'Keyboard focus entered closed mobile drawer');
     }
 
-    // 3. Toggle RTL Preview and verify label + dir="rtl" + lang="en" (P2).
+    // 3. Toggle RTL Preview and verify label + dir="rtl" + lang="en".
     const rtlState = await client.eval(`(async () => {
       const btn = document.querySelector('button.dir-btn');
       btn.click();
@@ -248,40 +255,70 @@ test('mobile RTL drawer opens visibly, enforces inert when closed, and restores 
     assert.equal(rtlState.pressed, 'true');
     assert.match(rtlState.text, /RTL Preview/i);
 
-    // 4. Open mobile drawer in RTL and verify it is visibly on-screen and focused (P1 + P2).
+    // 4. Open mobile drawer in RTL: verify on-screen geometry, inert background, and initial focus.
     const rtlOpen = await client.eval(`(async () => {
       document.querySelector('button[aria-label="Open navigation menu"]').click();
       await new Promise((r) => setTimeout(r, 320));
       const aside = document.querySelector('aside.sidebar');
+      const mainCol = document.querySelector('.main-column');
+      const skipLink = document.querySelector('.skip-link');
       const rect = aside.getBoundingClientRect();
       return {
-        inert: aside.hasAttribute('inert'),
+        drawerInert: aside.hasAttribute('inert'),
+        mainInert: mainCol.hasAttribute('inert'),
+        mainAriaHidden: mainCol.getAttribute('aria-hidden'),
+        skipInert: skipLink.hasAttribute('inert'),
         role: aside.getAttribute('role'),
+        ariaModal: aside.getAttribute('aria-modal'),
         left: Math.round(rect.left),
         right: Math.round(rect.right),
         activeLabel: document.activeElement?.getAttribute('aria-label') || ''
       };
     })()`);
-    assert.equal(rtlOpen.inert, false, 'Open mobile drawer must not be inert');
+    assert.equal(rtlOpen.drawerInert, false, 'Open mobile drawer must not be inert');
+    assert.equal(rtlOpen.mainInert, true, 'Background main content must be inert while modal drawer is open');
+    assert.equal(rtlOpen.mainAriaHidden, 'true', 'Background main content must have aria-hidden="true" while modal drawer is open');
+    assert.equal(rtlOpen.skipInert, true, 'Skip link must be inert while modal drawer is open');
     assert.equal(rtlOpen.role, 'dialog', 'Open mobile drawer should expose dialog role');
+    assert.equal(rtlOpen.ariaModal, 'true', 'Open mobile drawer should expose aria-modal="true"');
     assert.ok(rtlOpen.left >= 0 && rtlOpen.right <= 390, `Open RTL drawer must be on-screen, got left=${rtlOpen.left}, right=${rtlOpen.right}`);
     assert.equal(rtlOpen.activeLabel, 'Close navigation menu', 'Opening mobile drawer must focus the close button');
 
-    // 5. Press Escape to close drawer and verify focus returns to Open navigation menu button (P2).
+    // 5. Verify Tab and Shift+Tab keep focus strictly contained inside the open modal drawer.
+    for (let i = 0; i < 15; i++) {
+      await client.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
+      await client.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
+      const insideOpenDrawer = await client.eval(
+        `Boolean(document.activeElement && document.querySelector('aside.sidebar')?.contains(document.activeElement))`
+      );
+      assert.equal(insideOpenDrawer, true, `Tab #${i + 1} escaped open modal drawer into background`);
+    }
+
+    await client.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Tab', code: 'Tab', modifiers: 8, windowsVirtualKeyCode: 9 });
+    await client.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', modifiers: 8, windowsVirtualKeyCode: 9 });
+    const insideAfterShiftTab = await client.eval(
+      `Boolean(document.activeElement && document.querySelector('aside.sidebar')?.contains(document.activeElement))`
+    );
+    assert.equal(insideAfterShiftTab, true, 'Shift+Tab escaped open modal drawer into background');
+
+    // 6. Press Escape to close drawer and verify background inert clears + focus returns to menu button.
     await client.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
     await client.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
 
     const afterEscape = await client.eval(`(async () => {
       await new Promise((r) => setTimeout(r, 320));
       const aside = document.querySelector('aside.sidebar');
+      const mainCol = document.querySelector('.main-column');
       const rect = aside.getBoundingClientRect();
       return {
-        inert: aside.hasAttribute('inert'),
+        drawerInert: aside.hasAttribute('inert'),
+        mainInert: mainCol.hasAttribute('inert'),
         left: Math.round(rect.left),
         activeLabel: document.activeElement?.getAttribute('aria-label') || ''
       };
     })()`);
-    assert.equal(afterEscape.inert, true, 'Closed RTL drawer must be inert again');
+    assert.equal(afterEscape.drawerInert, true, 'Closed RTL drawer must be inert again');
+    assert.equal(afterEscape.mainInert, false, 'Background main content must no longer be inert after closing drawer');
     assert.ok(afterEscape.left >= 390, `Closed RTL drawer should slide off-screen right, got left=${afterEscape.left}`);
     assert.equal(afterEscape.activeLabel, 'Open navigation menu', 'Closing mobile drawer must restore focus to menu button');
   } finally {

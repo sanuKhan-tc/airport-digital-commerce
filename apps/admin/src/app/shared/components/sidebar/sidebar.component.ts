@@ -232,6 +232,7 @@ import { IconComponent } from '../icon/icon.component';
     ></div>
 
     <aside
+      #sidebarAside
       class="sidebar"
       [class.collapsed]="collapsed()"
       [class.mobile-open]="mobileOpen()"
@@ -240,6 +241,7 @@ import { IconComponent } from '../icon/icon.component';
       [attr.role]="isMobileViewport() && mobileOpen() ? 'dialog' : null"
       [attr.aria-modal]="isMobileViewport() && mobileOpen() ? 'true' : null"
       aria-label="Primary staff sidebar"
+      (keydown.tab)="onTabKey($event)"
     >
       <div class="brand-bar">
         <a routerLink="/" class="brand-link" (click)="closeMobile.emit()">
@@ -319,6 +321,7 @@ export class SidebarComponent {
   readonly toggleCollapse = output<void>();
   readonly closeMobile = output<void>();
 
+  readonly sidebarAside = viewChild<ElementRef<HTMLElement>>('sidebarAside');
   readonly mobileCloseBtn = viewChild<ElementRef<HTMLButtonElement>>('mobileCloseBtn');
 
   readonly drawerInert = computed(() => this.isMobileViewport() && !this.mobileOpen());
@@ -329,5 +332,32 @@ export class SidebarComponent {
         queueMicrotask(() => this.mobileCloseBtn()?.nativeElement.focus());
       }
     });
+  }
+
+  onTabKey(event: Event): void {
+    if (!this.isMobileViewport() || !this.mobileOpen()) return;
+    const aside = this.sidebarAside()?.nativeElement;
+    if (!aside) return;
+
+    const keyboardEvent = event as KeyboardEvent;
+    const focusables = Array.from(
+      aside.querySelectorAll<HTMLElement>('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])')
+    ).filter((el) => el.offsetParent !== null);
+
+    if (focusables.length === 0) return;
+
+    const first = focusables[0];
+    const last = focusables[focusables.length - 1];
+    const active = document.activeElement as HTMLElement | null;
+
+    if (keyboardEvent.shiftKey) {
+      if (!active || active === first || !aside.contains(active)) {
+        keyboardEvent.preventDefault();
+        last.focus();
+      }
+    } else if (!active || active === last || !aside.contains(active)) {
+      keyboardEvent.preventDefault();
+      first.focus();
+    }
   }
 }
