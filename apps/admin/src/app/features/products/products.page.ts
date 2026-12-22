@@ -420,7 +420,7 @@ export class ProductsPageComponent implements OnInit, OnDestroy {
 
   readonly effectiveForbiddenMessage = computed(() => {
     if (this.previewState() === 'forbidden') {
-      return 'WordPress capability edit_products is required to view products on this airport site.';
+      return 'WordPress staff access and applicable product permissions are required to view products on this airport site.';
     }
     return this.forbiddenMessage();
   });

@@ -17,7 +17,7 @@
 | P1-03 Integration contracts | Pending | Schema and provider decisions required |
 | P1-04 Staff role matrix | Pending | Operations approval required |
 | WP-001 WordPress plugin foundation | Implemented | [PR #2](https://github.com/sanuKhan-tc/airport-digital-commerce/pull/2), local XAMPP multisite verified, staging pending |
-| WP-002 Catalog Contract and WooCommerce Backend Foundation | In progress | [Catalog REST contract](../contracts/catalog-v1.yaml), protected WooCommerce CRUD read service and PHPUnit coverage; schema verification and full CI evidence pending in [verification](verification.md#wp-002--catalog-contract-and-woocommerce-backend-foundation) |
+| WP-002 Catalog Contract and WooCommerce Backend Foundation | Implemented | [PR #6](https://github.com/sanuKhan-tc/airport-digital-commerce/pull/6) merged; protected WooCommerce CRUD read service, catalog contract and PHPUnit coverage. Live REST/WooCommerce integration, staging, GraphQL schema and compliance policy remain pending in [verification](verification.md#wp-002--catalog-contract-and-woocommerce-backend-foundation) |
 
 ## Verification log
 

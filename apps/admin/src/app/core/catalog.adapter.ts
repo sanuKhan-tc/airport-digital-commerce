@@ -76,7 +76,7 @@ export interface CatalogPageResponse extends CatalogProductPage {
 
 export class CatalogPermissionError extends Error {
   constructor(
-    message = 'WordPress edit_products capability is required to read the staff catalog on this airport site.'
+    message = 'WordPress manage_airport_staff and applicable product permissions are required to read the staff catalog on this airport site.'
   ) {
     super(message);
     this.name = 'CatalogPermissionError';

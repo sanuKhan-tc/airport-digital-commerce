@@ -61,7 +61,7 @@ export class StaffCatalogService {
 
     if (response.status === 401 || response.status === 403) {
       throw new CatalogPermissionError(
-        'Staff catalog read access was denied by WordPress. Verify your edit_products capability.'
+        'Staff catalog read access was denied by WordPress. Verify your staff access and applicable product permissions.'
       );
     }
 
