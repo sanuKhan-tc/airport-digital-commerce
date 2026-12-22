@@ -62,7 +62,7 @@ The local WordPress core lives under `C:\xampp\htdocs\airport-commerce-test` and
 | `npm run typecheck -w @airport/admin` (Node 26.5.0) | Pass — Angular strict template & TypeScript compilation (`ngc -p tsconfig.app.json --noEmit`) |
 | `npm test` (Node 26.5.0) | Pass — 17/17 tests including catalog adapter filtering, WP-002 payload validation, WP-001 metadata bounds, Zayed V2 token checks, and storage boundary checks |
 | `npm run build:admin` (Node 26.5.0) | Pass — Angular production build + `prepare-admin.mjs` (`373.13 kB` raw / `90.93 kB` transfer) |
-| `npm run test:admin:browser` (Node 26.5.0) | Pass — 2/2 headless Chrome E2E tests: preserved mobile RTL drawer focus containment + catalog filtering, `/app/staff/products/:sku` detail drawer, Escape dismissal, and loading/empty/error/permission-unavailable states |
+| `npm run test:admin:browser` (Node 26.5.0) | Pass — 2/2 headless Chrome E2E tests: preserved mobile RTL drawer focus containment + live WP-002 REST derivation from `data-session-url`, server-side pagination (`page=1` → `page=2`), numeric `/app/staff/products/:id` detail drawer with inert background landmarks & Tab trap, Escape focus restoration, and loading/empty/error/permission-unavailable states |
 
 ## FE-001 — Storefront Design System and Homepage (`feature/fe-001-storefront-homepage`)
 

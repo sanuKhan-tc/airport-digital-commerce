@@ -1,8 +1,10 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  Injector,
   OnDestroy,
   OnInit,
+  afterNextRender,
   computed,
   inject,
   signal
@@ -12,14 +14,18 @@ import { Subscription } from 'rxjs';
 import type { BadgeTone } from '../../core/mock-data';
 import {
   CatalogFetchError,
+  CatalogNotFoundError,
   CatalogPermissionError,
-  filterCatalogProducts,
-  getUniqueBrands,
+  filterPageByBrandAndStock,
+  formatCatalogPrice,
+  formatInventoryLabel,
+  type CatalogInventory,
   type CatalogProduct,
-  type CatalogStockLevel
+  type CatalogTerm
 } from '../../core/catalog.adapter';
 import { StaffCatalogService } from '../../core/staff-catalog.service';
-import { paginateItems, sortItems, type SortState } from '../../core/table-utils';
+import { ModalStateService } from '../../core/modal-state.service';
+import { sortItems, type SortState } from '../../core/table-utils';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import {
   SearchFilterBarComponent,
@@ -131,10 +137,14 @@ type PreviewStateOverride = 'live' | 'loading' | 'empty' | 'error' | 'forbidden'
     }
   `],
   template: `
-    <div class="page-stack">
+    <div
+      class="page-stack"
+      [attr.inert]="drawerOpen() ? '' : null"
+      [attr.aria-hidden]="drawerOpen() ? 'true' : null"
+    >
       <admin-page-header
         heading="Staff Catalog Management"
-        subtitle="Read-only airport catalog inventory across Duty Free, Travel Retail, and Airport Shuttle SKUs."
+        subtitle="Read-only airport catalog inventory backed by the WP-002 paginated WooCommerce REST contract."
         [mockBadge]="sourceBadgeLabel()"
       >
         <label class="sr-only" for="catalog-state-preview">Catalog view state preview</label>
@@ -159,31 +169,31 @@ type PreviewStateOverride = 'live' | 'loading' | 'empty' | 'error' | 'forbidden'
 
       <section class="summary-strip" aria-label="Catalog inventory summary">
         <article class="summary-tile">
-          <span class="summary-label">Total Catalog SKUs</span>
-          <span class="summary-value">{{ catalogItems().length }}</span>
-          <span class="summary-hint">Airport site #{{ airportSiteId() }}</span>
+          <span class="summary-label">Total Matching Products</span>
+          <span class="summary-value">{{ totalItems() }}</span>
+          <span class="summary-hint">Page {{ currentPage() }} of {{ totalPages() }} · Site #{{ airportSiteId() }}</span>
         </article>
         <article class="summary-tile">
-          <span class="summary-label">In Stock</span>
-          <span class="summary-value">{{ inStockCount() }}</span>
-          <span class="summary-hint">Ready for fulfillment</span>
+          <span class="summary-label">Showing on Page</span>
+          <span class="summary-value">{{ displayedRows().length }}</span>
+          <span class="summary-hint">Of {{ pageItems().length }} returned for page</span>
         </article>
         <article class="summary-tile">
-          <span class="summary-label">Low / Out of Stock</span>
-          <span class="summary-value">{{ attentionStockCount() }}</span>
-          <span class="summary-hint">Requires replenishment check</span>
+          <span class="summary-label">In Stock (Page)</span>
+          <span class="summary-value">{{ inStockOnPageCount() }}</span>
+          <span class="summary-hint">Authoritative WooCommerce status</span>
         </article>
         <article class="summary-tile">
-          <span class="summary-label">Total Variations</span>
-          <span class="summary-value">{{ totalVariationsCount() }}</span>
-          <span class="summary-hint">Across active & draft SKUs</span>
+          <span class="summary-label">Variations (Page)</span>
+          <span class="summary-value">{{ variationsOnPageCount() }}</span>
+          <span class="summary-hint">Across visible variable products</span>
         </article>
       </section>
 
       <admin-search-filter-bar
         inputId="products-search"
         ariaLabel="Search and filter catalog products"
-        searchPlaceholder="Search SKU, title, brand, owner, or variation"
+        searchPlaceholder="Search products (server query)"
         [searchQuery]="searchQuery()"
         [filters]="filterConfigs()"
         [hasActiveFilters]="hasActiveFilters()"
@@ -196,7 +206,7 @@ type PreviewStateOverride = 'live' | 'loading' | 'empty' | 'error' | 'forbidden'
         caption="Staff catalog products"
         [columns]="columns"
         [rows]="effectiveRows()"
-        trackByField="sku"
+        trackByField="id"
         [sort]="sort()"
         [loading]="effectiveLoading()"
         loadingMessage="Loading airport catalog records..."
@@ -207,9 +217,10 @@ type PreviewStateOverride = 'live' | 'loading' | 'empty' | 'error' | 'forbidden'
         emptyDescription="No products match the active search query or category, brand, and stock filters."
         emptyActionLabel="Reset filters"
         [cellTemplates]="{
-          title: titleTpl,
-          priceAed: priceTpl,
-          stockCount: stockTpl,
+          name: nameTpl,
+          categories: categoryTpl,
+          price: priceTpl,
+          inventory: stockTpl,
           variations: variationsTpl,
           operationalOwner: ownerTpl,
           id: actionTpl
@@ -220,44 +231,55 @@ type PreviewStateOverride = 'live' | 'loading' | 'empty' | 'error' | 'forbidden'
       >
         <admin-pagination
           table-footer
-          [currentPage]="paginated().currentPage"
-          [totalPages]="paginated().totalPages"
-          [totalItems]="paginated().totalItems"
+          [currentPage]="currentPage()"
+          [totalPages]="totalPages()"
+          [totalItems]="totalItems()"
           [pageSize]="pageSize()"
-          (pageChange)="currentPage.set($event)"
+          [pageSizeOptions]="[5, 10, 20, 50]"
+          (pageChange)="onPageChange($event)"
           (pageSizeChange)="onPageSizeChange($event)"
         />
       </admin-data-table>
 
-      <ng-template #titleTpl let-row>
+      <ng-template #nameTpl let-row>
         <div class="product-cell">
-          <span class="product-title">{{ row.title }}</span>
-          <span class="product-brand">{{ row.brand }} · {{ row.terminal }}</span>
+          <span class="product-title">{{ row.name }}</span>
+          <span class="product-brand">{{ brandLabel(row) }} · #{{ row.id }}</span>
         </div>
       </ng-template>
 
+      <ng-template #categoryTpl let-row>
+        {{ categoryLabel(row) }}
+      </ng-template>
+
       <ng-template #priceTpl let-row>
-        {{ row.currency }} {{ row.priceAed }}
+        {{ formatPrice(row.price) }}
       </ng-template>
 
       <ng-template #stockTpl let-row>
         <div class="stock-cell">
-          <span>{{ row.stockCount }}</span>
-          <admin-status-badge [label]="row.stockStatus" [tone]="stockTone(row.stockStatus)" [showDot]="true" />
+          <span>{{ row.inventory.quantity ?? '—' }}</span>
+          <admin-status-badge
+            [label]="inventoryLabel(row.inventory)"
+            [tone]="inventoryTone(row.inventory)"
+            [showDot]="true"
+          />
         </div>
       </ng-template>
 
       <ng-template #variationsTpl let-row>
         <admin-status-badge
-          [label]="row.variations.length + (row.variations.length === 1 ? ' variant' : ' variants')"
+          [label]="row.variations.length === 0 ? 'Simple' : row.variations.length + (row.variations.length === 1 ? ' variant' : ' variants')"
           tone="neutral"
         />
       </ng-template>
 
       <ng-template #ownerTpl let-row>
         <div class="owner-cell">
-          <span class="owner-name">{{ row.operationalOwner }}</span>
-          <span class="owner-loc">{{ row.pickupLocationId }}</span>
+          <span class="owner-name">{{ row.operationalOwner || 'Unassigned' }}</span>
+          @if (row.pickupLocationId) {
+            <span class="owner-loc">{{ row.pickupLocationId }}</span>
+          }
         </div>
       </ng-template>
 
@@ -265,52 +287,66 @@ type PreviewStateOverride = 'live' | 'loading' | 'empty' | 'error' | 'forbidden'
         <button
           type="button"
           class="btn btn-secondary btn-sm"
-          [attr.aria-label]="'Inspect details for ' + row.sku"
+          [attr.aria-label]="'Inspect details for ' + (row.sku || row.id)"
           (click)="openProduct(row, $event)"
         >
           Inspect
         </button>
       </ng-template>
-
-      <admin-product-detail-drawer
-        [product]="selectedProduct()"
-        [sourceLabel]="sourceBadgeLabel()"
-        (closed)="closeProduct()"
-      />
     </div>
+
+    <admin-product-detail-drawer
+      [product]="selectedProduct()"
+      [sourceLabel]="sourceBadgeLabel()"
+      (closed)="closeProduct()"
+    />
   `
 })
 export class ProductsPageComponent implements OnInit, OnDestroy {
   private readonly catalogService = inject(StaffCatalogService);
+  private readonly modalState = inject(ModalStateService);
   private readonly route = inject(ActivatedRoute);
   private readonly router = inject(Router);
+  private readonly injector = inject(Injector);
 
   private routeParamSub: Subscription | null = null;
   private lastTriggerElement: HTMLElement | null = null;
+  private requestCounter = 0;
 
-  readonly catalogItems = signal<readonly CatalogProduct[]>([]);
+  readonly pageItems = signal<readonly CatalogProduct[]>([]);
+  readonly categories = signal<readonly CatalogTerm[]>([]);
+  readonly brands = signal<readonly CatalogTerm[]>([]);
   readonly dataSource = signal<'mock' | 'wordpress-rest'>('mock');
-  readonly airportSiteId = signal('1');
+  readonly airportSiteId = signal(1);
+
   readonly loading = signal(false);
   readonly errorMessage = signal('');
   readonly forbiddenMessage = signal('');
   readonly previewState = signal<PreviewStateOverride>('live');
 
   readonly searchQuery = signal('');
-  readonly categoryFilter = signal('all');
-  readonly brandFilter = signal('all');
+  readonly categoryIdFilter = signal('0');
+  readonly brandSlugFilter = signal('all');
   readonly stockFilter = signal('all');
   readonly sort = signal<SortState>({ column: null, direction: null });
+
   readonly currentPage = signal(1);
   readonly pageSize = signal(5);
-  readonly selectedSku = signal<string | null>(null);
+  readonly totalItems = signal(0);
+  readonly totalPages = signal(1);
+
+  readonly selectedProduct = signal<CatalogProduct | null>(null);
+  readonly drawerOpen = computed(() => this.selectedProduct() !== null);
+
+  readonly formatPrice = formatCatalogPrice;
+  readonly inventoryLabel = formatInventoryLabel;
 
   readonly columns: readonly TableColumn<CatalogProduct>[] = [
     { key: 'sku', header: 'SKU', sortable: true, emphasize: true },
-    { key: 'title', header: 'Product & Brand', sortable: true },
-    { key: 'category', header: 'Category', sortable: true },
-    { key: 'priceAed', header: 'Price', sortable: true, align: 'end' },
-    { key: 'stockCount', header: 'Stock', sortable: true },
+    { key: 'name', header: 'Product & Brand', sortable: true },
+    { key: 'categories', header: 'Category' },
+    { key: 'price', header: 'Price', align: 'end' },
+    { key: 'inventory', header: 'Stock' },
     { key: 'variations', header: 'Variations' },
     { key: 'operationalOwner', header: 'Operational Owner', sortable: true },
     { key: 'id', header: 'Details', align: 'end' }
@@ -322,82 +358,69 @@ export class ProductsPageComponent implements OnInit, OnDestroy {
       : 'Mock Data · Read-Only'
   );
 
-  readonly inStockCount = computed(
-    () => this.catalogItems().filter((item) => item.stockStatus === 'In Stock').length
-  );
-
-  readonly attentionStockCount = computed(
-    () => this.catalogItems().filter((item) => item.stockStatus !== 'In Stock').length
-  );
-
-  readonly totalVariationsCount = computed(() =>
-    this.catalogItems().reduce((sum, item) => sum + item.variations.length, 0)
-  );
-
-  readonly filterConfigs = computed<readonly FilterConfig[]>(() => {
-    const brands = getUniqueBrands(this.catalogItems());
-    return [
-      {
-        id: 'category',
-        label: 'Filter by category',
-        value: this.categoryFilter(),
-        options: [
-          { label: 'All categories', value: 'all' },
-          { label: 'Duty Free', value: 'Duty Free' },
-          { label: 'Travel Retail', value: 'Travel Retail' },
-          { label: 'Airport Shuttle', value: 'Airport Shuttle' }
-        ]
-      },
-      {
-        id: 'brand',
-        label: 'Filter by brand',
-        value: this.brandFilter(),
-        options: [
-          { label: 'All brands', value: 'all' },
-          ...brands.map((brand) => ({ label: brand, value: brand }))
-        ]
-      },
-      {
-        id: 'stock',
-        label: 'Filter by stock status',
-        value: this.stockFilter(),
-        options: [
-          { label: 'All stock levels', value: 'all' },
-          { label: 'In Stock', value: 'In Stock' },
-          { label: 'Low Stock', value: 'Low Stock' },
-          { label: 'Out of Stock', value: 'Out of Stock' }
-        ]
-      }
-    ];
-  });
+  readonly filterConfigs = computed<readonly FilterConfig[]>(() => [
+    {
+      id: 'category',
+      label: 'Filter by category',
+      value: this.categoryIdFilter(),
+      options: [
+        { label: 'All categories', value: '0' },
+        ...this.categories().map((term) => ({ label: term.name, value: String(term.id) }))
+      ]
+    },
+    {
+      id: 'brand',
+      label: 'Filter by brand (page)',
+      value: this.brandSlugFilter(),
+      options: [
+        { label: 'All brands', value: 'all' },
+        ...this.brands().map((term) => ({ label: term.name, value: term.slug }))
+      ]
+    },
+    {
+      id: 'stock',
+      label: 'Filter by stock status (page)',
+      value: this.stockFilter(),
+      options: [
+        { label: 'All stock levels', value: 'all' },
+        { label: 'In Stock', value: 'instock' },
+        { label: 'Low Stock (<= 10)', value: 'lowstock' },
+        { label: 'Out of Stock', value: 'outofstock' },
+        { label: 'On Backorder', value: 'onbackorder' }
+      ]
+    }
+  ]);
 
   readonly hasActiveFilters = computed(
     () =>
       this.searchQuery().trim().length > 0 ||
-      this.categoryFilter() !== 'all' ||
-      this.brandFilter() !== 'all' ||
+      this.categoryIdFilter() !== '0' ||
+      this.brandSlugFilter() !== 'all' ||
       this.stockFilter() !== 'all'
   );
 
-  private readonly filtered = computed(() => {
-    const matched = filterCatalogProducts(this.catalogItems(), {
-      query: this.searchQuery(),
-      category: this.categoryFilter(),
-      brand: this.brandFilter(),
-      stockLevel: this.stockFilter()
-    });
-    return sortItems(matched, this.sort());
+  readonly displayedRows = computed(() => {
+    const filtered = filterPageByBrandAndStock(
+      this.pageItems(),
+      this.brandSlugFilter(),
+      this.stockFilter()
+    );
+    return sortItems(filtered, this.sort());
   });
 
-  readonly paginated = computed(() =>
-    paginateItems(this.filtered(), this.currentPage(), this.pageSize())
+  readonly inStockOnPageCount = computed(
+    () => this.displayedRows().filter((item) => item.inventory.status === 'instock').length
+  );
+
+  readonly variationsOnPageCount = computed(() =>
+    this.displayedRows().reduce((sum, item) => sum + item.variations.length, 0)
   );
 
   readonly effectiveLoading = computed(() => this.previewState() === 'loading' || this.loading());
 
   readonly effectiveForbiddenMessage = computed(() => {
     if (this.previewState() === 'forbidden') {
-      return 'WordPress capability manage_airport_staff (catalog read scope) is required to view products on this airport site.';
+      return 'WordPress capability edit_products is required to view products on this airport site.';
     }
     return this.forbiddenMessage();
   });
@@ -413,49 +436,112 @@ export class ProductsPageComponent implements OnInit, OnDestroy {
     if (this.previewState() === 'empty') {
       return [];
     }
-    return this.paginated().items;
-  });
-
-  readonly selectedProduct = computed<CatalogProduct | null>(() => {
-    const sku = this.selectedSku();
-    if (!sku) return null;
-    return this.catalogItems().find((item) => item.sku === sku) ?? null;
+    return this.displayedRows();
   });
 
   ngOnInit(): void {
-    this.routeParamSub = this.route.paramMap.subscribe((params) => {
-      const sku = params.get('sku');
-      this.selectedSku.set(sku);
-    });
+    void this.loadTaxonomies();
     void this.reloadCatalog();
+
+    this.routeParamSub = this.route.paramMap.subscribe((params) => {
+      const rawId = params.get('id');
+      if (!rawId) {
+        this.selectedProduct.set(null);
+        this.modalState.setPageModalOpen(false);
+        return;
+      }
+
+      const parsedId = Number(rawId);
+      if (Number.isInteger(parsedId) && parsedId > 0) {
+        void this.loadProductDetail(parsedId);
+      }
+    });
   }
 
   ngOnDestroy(): void {
     this.routeParamSub?.unsubscribe();
+    this.modalState.setPageModalOpen(false);
+  }
+
+  private async loadTaxonomies(): Promise<void> {
+    try {
+      const [categories, brands] = await Promise.all([
+        this.catalogService.loadCategories(),
+        this.catalogService.loadBrands()
+      ]);
+      this.categories.set(categories);
+      this.brands.set(brands);
+    } catch {
+      // Taxonomy failures are surfaced via the primary product request or fall back to empty lists.
+    }
   }
 
   async reloadCatalog(): Promise<void> {
+    const reqId = ++this.requestCounter;
     this.previewState.set('live');
     this.loading.set(true);
     this.errorMessage.set('');
     this.forbiddenMessage.set('');
 
     try {
-      const result = await this.catalogService.loadCatalog();
-      this.catalogItems.set(result.items);
+      const result = await this.catalogService.loadProductsPage({
+        page: this.currentPage(),
+        perPage: this.pageSize(),
+        search: this.searchQuery(),
+        categoryId: Number(this.categoryIdFilter()) || 0
+      });
+
+      if (reqId !== this.requestCounter) return;
+
+      this.pageItems.set(result.items);
+      this.currentPage.set(result.page);
+      this.pageSize.set(result.perPage);
+      this.totalItems.set(result.total);
+      this.totalPages.set(result.totalPages);
       this.dataSource.set(result.source);
-      this.airportSiteId.set(result.airportSiteId);
+      if (result.items.length > 0) {
+        this.airportSiteId.set(result.items[0].airportSiteId);
+      }
     } catch (error: unknown) {
-      this.catalogItems.set([]);
+      if (reqId !== this.requestCounter) return;
+      this.pageItems.set([]);
+      this.totalItems.set(0);
+      this.totalPages.set(1);
+
       if (error instanceof CatalogPermissionError) {
         this.forbiddenMessage.set(error.message);
-      } else if (error instanceof CatalogFetchError) {
+      } else if (error instanceof CatalogFetchError || error instanceof CatalogNotFoundError) {
         this.errorMessage.set(error.message);
       } else {
         this.errorMessage.set('Unexpected error loading catalog data.');
       }
     } finally {
-      this.loading.set(false);
+      if (reqId === this.requestCounter) {
+        this.loading.set(false);
+      }
+    }
+  }
+
+  private async loadProductDetail(productId: number): Promise<void> {
+    const existing = this.pageItems().find((item) => item.id === productId);
+    if (existing) {
+      this.selectedProduct.set(existing);
+      this.modalState.setPageModalOpen(true);
+      return;
+    }
+
+    try {
+      const detail = await this.catalogService.loadProductById(productId);
+      this.selectedProduct.set(detail);
+      this.modalState.setPageModalOpen(true);
+    } catch (error: unknown) {
+      this.selectedProduct.set(null);
+      this.modalState.setPageModalOpen(false);
+      if (error instanceof CatalogPermissionError) {
+        this.forbiddenMessage.set(error.message);
+      } else if (error instanceof CatalogNotFoundError || error instanceof CatalogFetchError) {
+        this.errorMessage.set(error.message);
+      }
     }
   }
 
@@ -467,54 +553,72 @@ export class ProductsPageComponent implements OnInit, OnDestroy {
   onSearchChange(query: string): void {
     this.searchQuery.set(query);
     this.currentPage.set(1);
+    void this.reloadCatalog();
   }
 
   onFilterChange(change: { id: string; value: string }): void {
-    if (change.id === 'category') this.categoryFilter.set(change.value);
-    if (change.id === 'brand') this.brandFilter.set(change.value);
+    if (change.id === 'category') {
+      this.categoryIdFilter.set(change.value);
+      this.currentPage.set(1);
+      void this.reloadCatalog();
+      return;
+    }
+    if (change.id === 'brand') this.brandSlugFilter.set(change.value);
     if (change.id === 'stock') this.stockFilter.set(change.value);
-    this.currentPage.set(1);
+  }
+
+  onPageChange(page: number): void {
+    this.currentPage.set(page);
+    void this.reloadCatalog();
   }
 
   onPageSizeChange(size: number): void {
     this.pageSize.set(size);
     this.currentPage.set(1);
+    void this.reloadCatalog();
   }
 
   resetAll(): void {
     this.previewState.set('live');
     this.searchQuery.set('');
-    this.categoryFilter.set('all');
-    this.brandFilter.set('all');
+    this.categoryIdFilter.set('0');
+    this.brandSlugFilter.set('all');
     this.stockFilter.set('all');
     this.sort.set({ column: null, direction: null });
     this.currentPage.set(1);
+    void this.reloadCatalog();
   }
 
   openProduct(product: CatalogProduct, event: Event): void {
     this.lastTriggerElement = event.currentTarget as HTMLElement | null;
-    this.selectedSku.set(product.sku);
-    void this.router.navigate(['/products', product.sku]);
+    this.selectedProduct.set(product);
+    this.modalState.setPageModalOpen(true);
+    void this.router.navigate(['/products', product.id]);
   }
 
   closeProduct(): void {
-    this.selectedSku.set(null);
+    this.selectedProduct.set(null);
+    this.modalState.setPageModalOpen(false);
     void this.router.navigate(['/products']);
     const trigger = this.lastTriggerElement;
     this.lastTriggerElement = null;
     if (trigger) {
-      queueMicrotask(() => trigger.focus());
+      afterNextRender(() => trigger.focus(), { injector: this.injector });
     }
   }
 
-  stockTone(status: CatalogStockLevel): BadgeTone {
-    switch (status) {
-      case 'In Stock':
-        return 'success';
-      case 'Low Stock':
-        return 'warning';
-      case 'Out of Stock':
-        return 'danger';
-    }
+  brandLabel(item: CatalogProduct): string {
+    return item.brands.length > 0 ? item.brands.map((b) => b.name).join(', ') : 'Unbranded';
+  }
+
+  categoryLabel(item: CatalogProduct): string {
+    return item.categories.length > 0 ? item.categories.map((c) => c.name).join(', ') : 'Uncategorized';
+  }
+
+  inventoryTone(inventory: CatalogInventory): BadgeTone {
+    if (inventory.status === 'outofstock') return 'danger';
+    if (inventory.status === 'onbackorder') return 'info';
+    if (inventory.managed && inventory.quantity !== null && inventory.quantity <= 10) return 'warning';
+    return 'success';
   }
 }

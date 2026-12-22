@@ -17,11 +17,17 @@ import {
 } from '../apps/admin/src/app/core/mock-data.ts';
 import {
   CatalogFetchError,
+  MOCK_CATALOG_BRANDS,
+  MOCK_CATALOG_CATEGORIES,
   MOCK_CATALOG_PRODUCTS,
-  deriveStockStatus,
-  filterCatalogProducts,
-  getUniqueBrands,
-  parseCatalogResponse
+  filterPageByBrandAndStock,
+  formatCatalogPrice,
+  formatInventoryLabel,
+  parseCatalogProduct,
+  parseCatalogProductPage,
+  parseCatalogTerms,
+  queryMockCatalogPage,
+  resolveCatalogApiBase
 } from '../apps/admin/src/app/core/catalog.adapter.ts';
 
 test('table-utils filters by search query and predicates', () => {
@@ -152,46 +158,86 @@ test('direction toggle is explicitly labeled as an RTL layout preview', async ()
   assert.equal(content.includes('AR · RTL'), false);
 });
 
-test('catalog adapter derives stock levels, extracts sorted brands, and filters by search/category/brand/stock', () => {
-  assert.equal(deriveStockStatus(0), 'Out of Stock');
-  assert.equal(deriveStockStatus(5), 'Low Stock');
-  assert.equal(deriveStockStatus(25), 'In Stock');
-
-  const brands = getUniqueBrands(MOCK_CATALOG_PRODUCTS);
-  assert.ok(brands.length >= 4);
-  assert.deepEqual(brands, [...brands].sort((a, b) => a.localeCompare(b)));
-
-  const byVariationSku = filterCatalogProducts(MOCK_CATALOG_PRODUCTS, {
-    query: 'DF-AUH-001-100ML',
-    category: 'all',
-    brand: 'all',
-    stockLevel: 'all'
-  });
-  assert.equal(byVariationSku.length, 1);
-  assert.equal(byVariationSku[0].sku, 'DF-AUH-001');
-
-  const byMultiFilter = filterCatalogProducts(MOCK_CATALOG_PRODUCTS, {
-    query: '',
-    category: 'Airport Shuttle',
-    brand: 'AUH Ground Mobility',
-    stockLevel: 'Out of Stock'
-  });
-  assert.equal(byMultiFilter.length, 1);
-  assert.equal(byMultiFilter[0].sku, 'SHU-AUH-005');
+test('catalog adapter derives WP-002 catalog base URL from data-session-url without data-catalog-url', () => {
+  assert.equal(
+    resolveCatalogApiBase('https://auh.example.test/wp-json/airport-commerce/v1/staff/me'),
+    'https://auh.example.test/wp-json/airport-commerce/v1/staff/catalog'
+  );
+  assert.equal(
+    resolveCatalogApiBase('/wp-json/airport-commerce/v1/staff/me/'),
+    '/wp-json/airport-commerce/v1/staff/catalog'
+  );
+  assert.equal(
+    resolveCatalogApiBase('/wp-json/airport-commerce/v1/staff/me', '/custom/catalog/'),
+    '/custom/catalog'
+  );
+  assert.equal(resolveCatalogApiBase(null, null), null);
 });
 
-test('catalog adapter validates WP-002 REST payloads and mock metadata conforms to WP-001 bounds', () => {
-  const parsed = parseCatalogResponse({ items: MOCK_CATALOG_PRODUCTS });
-  assert.equal(parsed.length, MOCK_CATALOG_PRODUCTS.length);
+test('catalog adapter validates exact WP-002 OpenAPI ProductPage, Product, and Term schemas', () => {
+  const wp002Product = {
+    id: 42,
+    type: 'variable',
+    name: 'Duty Free Oud',
+    sku: 'AUH-OUD-42',
+    airportSiteId: 2,
+    categories: [{ id: 10, name: 'Duty Free', slug: 'duty-free' }],
+    brands: [{ id: 101, name: 'Al Diwan', slug: 'al-diwan' }],
+    price: { currency: 'AED', current: '299.00', regular: '320.00', sale: '299.00' },
+    inventory: { status: 'instock', quantity: 7, managed: true, backorders: 'no', purchasable: true },
+    variations: [
+      {
+        id: 421,
+        attributes: { size: '50ml' },
+        sku: 'AUH-OUD-42-50',
+        price: { currency: 'AED', current: '299.00', regular: '320.00', sale: '299.00' },
+        inventory: { status: 'instock', quantity: 7, managed: true, backorders: 'no', purchasable: true }
+      }
+    ]
+  };
 
-  assert.throws(() => parseCatalogResponse({ items: [{ sku: 'BAD' }] }), CatalogFetchError);
-  assert.throws(() => parseCatalogResponse(null), CatalogFetchError);
+  const parsedProduct = parseCatalogProduct(wp002Product);
+  assert.equal(parsedProduct.id, 42);
+  assert.equal(parsedProduct.operationalOwner, null);
+  assert.equal(formatCatalogPrice(parsedProduct.price), 'AED 299.00');
+  assert.equal(formatInventoryLabel(parsedProduct.inventory), 'Low Stock');
 
-  for (const item of MOCK_CATALOG_PRODUCTS) {
-    assert.ok(Buffer.byteLength(item.operationalOwner, 'utf8') <= 100);
-    assert.match(item.pickupLocationId, /^[A-Za-z0-9_-]{1,64}$/);
-    assert.ok(item.variations.length >= 1);
-  }
+  const parsedPage = parseCatalogProductPage({
+    items: [wp002Product],
+    page: 2,
+    perPage: 20,
+    total: 45,
+    totalPages: 3
+  });
+  assert.equal(parsedPage.page, 2);
+  assert.equal(parsedPage.total, 45);
+  assert.equal(parsedPage.totalPages, 3);
+  assert.equal(parsedPage.items.length, 1);
+
+  assert.equal(parseCatalogTerms(MOCK_CATALOG_CATEGORIES).length, MOCK_CATALOG_CATEGORIES.length);
+  assert.equal(parseCatalogTerms(MOCK_CATALOG_BRANDS).length, MOCK_CATALOG_BRANDS.length);
+
+  assert.throws(() => parseCatalogProductPage({ items: [{ id: 'not-a-number' }], page: 1, perPage: 20, total: 1, totalPages: 1 }), CatalogFetchError);
+  assert.throws(() => parseCatalogProduct(null), CatalogFetchError);
+  assert.throws(() => parseCatalogTerms({}), CatalogFetchError);
+});
+
+test('catalog pagination and brand/stock page filters operate cleanly on WP-002 model', () => {
+  const page1 = queryMockCatalogPage({ page: 1, perPage: 5, search: '', categoryId: 0 });
+  const page2 = queryMockCatalogPage({ page: 2, perPage: 5, search: '', categoryId: 0 });
+  assert.equal(page1.items.length, 5);
+  assert.equal(page2.items.length, 5);
+  assert.equal(page1.total, MOCK_CATALOG_PRODUCTS.length);
+  assert.equal(page1.totalPages, 2);
+  assert.notEqual(page1.items[0].id, page2.items[0].id);
+
+  const shuttleOnly = queryMockCatalogPage({ page: 1, perPage: 20, search: '', categoryId: 30 });
+  assert.ok(shuttleOnly.items.length >= 2);
+  assert.ok(shuttleOnly.items.every((p) => p.categories.some((c) => c.id === 30)));
+
+  const outOfStockMobility = filterPageByBrandAndStock(shuttleOnly.items, 'auh-ground-mobility', 'outofstock');
+  assert.equal(outOfStockMobility.length, 1);
+  assert.equal(outOfStockMobility[0].id, 1010);
 });
 
 test('admin styles consume approved Zayed V2 design tokens', async () => {

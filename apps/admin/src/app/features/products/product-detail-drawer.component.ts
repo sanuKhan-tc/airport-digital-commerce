@@ -9,7 +9,13 @@ import {
   viewChild
 } from '@angular/core';
 import type { BadgeTone } from '../../core/mock-data';
-import type { CatalogProduct, CatalogStockLevel } from '../../core/catalog.adapter';
+import {
+  formatCatalogPrice,
+  formatInventoryLabel,
+  formatVariationAttributes,
+  type CatalogInventory,
+  type CatalogProduct
+} from '../../core/catalog.adapter';
 import { IconComponent } from '../../shared/components/icon/icon.component';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
 
@@ -29,7 +35,7 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge/statu
       position: fixed;
       inset-block: 0;
       inset-inline-end: 0;
-      width: min(34rem, 100vw);
+      width: min(36rem, 100vw);
       background: var(--admin-surface);
       border-inline-start: 1px solid var(--admin-border);
       box-shadow: var(--shadow-md);
@@ -96,12 +102,6 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge/statu
       flex-wrap: wrap;
       gap: 0.5rem;
     }
-    .summary-text {
-      margin: 0;
-      font-size: 0.9rem;
-      color: var(--admin-ink-secondary);
-      line-height: 1.5;
-    }
     .meta-grid {
       display: grid;
       grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -162,6 +162,15 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge/statu
       text-align: end;
       white-space: nowrap;
     }
+    .empty-variations {
+      margin: 0;
+      padding: 0.875rem 1rem;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--admin-border);
+      background: var(--admin-bg);
+      color: var(--admin-muted);
+      font-size: 0.875rem;
+    }
     .readonly-banner {
       display: flex;
       align-items: flex-start;
@@ -194,9 +203,9 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge/statu
       >
         <div class="drawer-header">
           <div>
-            <p class="sku-eyebrow">{{ item.sku }} · {{ item.category }}</p>
-            <h2 id="product-drawer-title" class="drawer-title">{{ item.title }}</h2>
-            <p class="drawer-brand">{{ item.brand }} · {{ item.terminal }}</p>
+            <p class="sku-eyebrow">#{{ item.id }} · {{ item.sku || 'No SKU' }} · {{ item.type }}</p>
+            <h2 id="product-drawer-title" class="drawer-title">{{ item.name }}</h2>
+            <p class="drawer-brand">{{ brandSummary(item) }} · {{ categorySummary(item) }}</p>
           </div>
           <button
             #closeBtn
@@ -211,81 +220,112 @@ import { StatusBadgeComponent } from '../../shared/components/status-badge/statu
 
         <div class="drawer-body">
           <div class="badge-row">
-            <admin-status-badge [label]="item.stockStatus" [tone]="stockTone(item.stockStatus)" [showDot]="true" />
-            <admin-status-badge [label]="item.catalogStatus" [tone]="lifecycleTone(item.catalogStatus)" />
-            <admin-status-badge [label]="sourceLabel()" tone="info" />
+            <admin-status-badge
+              [label]="inventoryLabel(item.inventory)"
+              [tone]="inventoryTone(item.inventory)"
+              [showDot]="true"
+            />
+            <admin-status-badge
+              [label]="item.inventory.purchasable ? 'Purchasable' : 'Not Purchasable'"
+              [tone]="item.inventory.purchasable ? 'info' : 'neutral'"
+            />
+            <admin-status-badge [label]="sourceLabel()" tone="neutral" />
           </div>
 
-          <p class="summary-text">{{ item.summary }}</p>
-
-          <section aria-label="Catalog summary attributes">
-            <h3 class="section-title">Pricing & Inventory</h3>
+          <section aria-label="Pricing and inventory">
+            <h3 class="section-title">Pricing & Inventory (WooCommerce)</h3>
             <div class="meta-grid">
               <div class="meta-card">
-                <span class="meta-label">Base Price</span>
-                <span class="meta-value">{{ item.currency }} {{ item.priceAed }}</span>
+                <span class="meta-label">Current Price</span>
+                <span class="meta-value">{{ formatPrice(item.price) }}</span>
               </div>
               <div class="meta-card">
-                <span class="meta-label">Available Stock</span>
-                <span class="meta-value">{{ item.stockCount }} units</span>
+                <span class="meta-label">Regular / Sale</span>
+                <span class="meta-value">
+                  {{ item.price.currency }} {{ item.price.regular || '—' }}
+                  @if (item.price.sale) {
+                    <span> (Sale: {{ item.price.currency }} {{ item.price.sale }})</span>
+                  }
+                </span>
+              </div>
+              <div class="meta-card">
+                <span class="meta-label">Stock Quantity</span>
+                <span class="meta-value">
+                  @if (item.inventory.managed && item.inventory.quantity !== null) {
+                    {{ item.inventory.quantity }} units
+                  } @else {
+                    Unmanaged ({{ item.inventory.status }})
+                  }
+                </span>
+              </div>
+              <div class="meta-card">
+                <span class="meta-label">Backorders</span>
+                <span class="meta-value">{{ item.inventory.backorders }}</span>
               </div>
             </div>
           </section>
 
-          <section aria-label="Operational ownership and WordPress metadata">
-            <h3 class="section-title">Operational Ownership (WP-001 / WP-002)</h3>
+          <section aria-label="Operational ownership and airport site metadata">
+            <h3 class="section-title">Airport Site & Optional Metadata</h3>
             <div class="meta-grid">
-              <div class="meta-card">
-                <span class="meta-label">Operational Owner</span>
-                <span class="meta-value">{{ item.operationalOwner }}</span>
-              </div>
-              <div class="meta-card">
-                <span class="meta-label">Pickup Location Ref</span>
-                <span class="meta-value">{{ item.pickupLocationId }}</span>
-              </div>
               <div class="meta-card">
                 <span class="meta-label">Airport Child Site ID</span>
                 <span class="meta-value">Site #{{ item.airportSiteId }}</span>
               </div>
               <div class="meta-card">
-                <span class="meta-label">Last Synced</span>
-                <span class="meta-value">{{ item.updatedLabel }}</span>
+                <span class="meta-label">Operational Owner</span>
+                <span class="meta-value">{{ item.operationalOwner || 'Not provided by endpoint' }}</span>
+              </div>
+              <div class="meta-card">
+                <span class="meta-label">Pickup Location Ref</span>
+                <span class="meta-value">{{ item.pickupLocationId || 'Not provided by endpoint' }}</span>
+              </div>
+              <div class="meta-card">
+                <span class="meta-label">Product Type</span>
+                <span class="meta-value">{{ item.type }}</span>
               </div>
             </div>
           </section>
 
           <section aria-label="Product variations">
             <h3 class="section-title">Variations ({{ item.variations.length }})</h3>
-            <table class="variations-table">
-              <thead>
-                <tr>
-                  <th scope="col">Variation SKU</th>
-                  <th scope="col">Option</th>
-                  <th scope="col" class="num">Price</th>
-                  <th scope="col" class="num">Stock</th>
-                  <th scope="col">Status</th>
-                </tr>
-              </thead>
-              <tbody>
-                @for (variant of item.variations; track variant.variationSku) {
+            @if (item.variations.length > 0) {
+              <table class="variations-table">
+                <thead>
                   <tr>
-                    <td><strong>{{ variant.variationSku }}</strong></td>
-                    <td>{{ variant.label }}</td>
-                    <td class="num">{{ item.currency }} {{ variant.priceAed }}</td>
-                    <td class="num">{{ variant.stockCount }}</td>
-                    <td>
-                      <admin-status-badge [label]="variant.stockStatus" [tone]="stockTone(variant.stockStatus)" />
-                    </td>
+                    <th scope="col">SKU</th>
+                    <th scope="col">Attributes</th>
+                    <th scope="col" class="num">Price</th>
+                    <th scope="col" class="num">Qty</th>
+                    <th scope="col">Status</th>
                   </tr>
-                }
-              </tbody>
-            </table>
+                </thead>
+                <tbody>
+                  @for (variant of item.variations; track variant.id) {
+                    <tr>
+                      <td><strong>{{ variant.sku || '#' + variant.id }}</strong></td>
+                      <td>{{ formatAttrs(variant.attributes) }}</td>
+                      <td class="num">{{ formatPrice(variant.price) }}</td>
+                      <td class="num">{{ variant.inventory.quantity ?? '—' }}</td>
+                      <td>
+                        <admin-status-badge
+                          [label]="inventoryLabel(variant.inventory)"
+                          [tone]="inventoryTone(variant.inventory)"
+                        />
+                      </td>
+                    </tr>
+                  }
+                </tbody>
+              </table>
+            } @else {
+              <p class="empty-variations">Simple product without variations.</p>
+            }
           </section>
 
           <div class="readonly-banner" role="note">
             <admin-icon name="shield" [size]="18" />
             <span>
-              <strong>Read-only inspection:</strong> Product edits and inventory mutations are disabled until Codex WP-002 write contracts and staff role capabilities are approved.
+              <strong>Read-only inspection:</strong> Product edits and inventory mutations remain disabled until write contracts and staff capabilities are approved.
             </span>
           </div>
         </div>
@@ -301,6 +341,10 @@ export class ProductDetailDrawerComponent {
 
   readonly drawerPanel = viewChild<ElementRef<HTMLElement>>('drawerPanel');
   readonly closeBtn = viewChild<ElementRef<HTMLButtonElement>>('closeBtn');
+
+  readonly formatPrice = formatCatalogPrice;
+  readonly inventoryLabel = formatInventoryLabel;
+  readonly formatAttrs = formatVariationAttributes;
 
   constructor() {
     effect(() => {
@@ -342,25 +386,18 @@ export class ProductDetailDrawerComponent {
     }
   }
 
-  stockTone(status: CatalogStockLevel): BadgeTone {
-    switch (status) {
-      case 'In Stock':
-        return 'success';
-      case 'Low Stock':
-        return 'warning';
-      case 'Out of Stock':
-        return 'danger';
-    }
+  brandSummary(item: CatalogProduct): string {
+    return item.brands.length > 0 ? item.brands.map((b) => b.name).join(', ') : 'Unbranded';
   }
 
-  lifecycleTone(status: CatalogProduct['catalogStatus']): BadgeTone {
-    switch (status) {
-      case 'Active':
-        return 'success';
-      case 'Draft':
-        return 'info';
-      case 'Paused':
-        return 'neutral';
-    }
+  categorySummary(item: CatalogProduct): string {
+    return item.categories.length > 0 ? item.categories.map((c) => c.name).join(', ') : 'Uncategorized';
+  }
+
+  inventoryTone(inventory: CatalogInventory): BadgeTone {
+    if (inventory.status === 'outofstock') return 'danger';
+    if (inventory.status === 'onbackorder') return 'info';
+    if (inventory.managed && inventory.quantity !== null && inventory.quantity <= 10) return 'warning';
+    return 'success';
   }
 }

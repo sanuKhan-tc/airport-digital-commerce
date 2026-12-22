@@ -2,6 +2,7 @@ import { ChangeDetectionStrategy, Component, HostListener, Injector, OnDestroy, 
 import { ActivatedRoute, NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { Subscription, filter } from 'rxjs';
 import { StaffSessionService } from './core/staff-session.service';
+import { ModalStateService } from './core/modal-state.service';
 import { SidebarComponent } from './shared/components/sidebar/sidebar.component';
 import { TopNavComponent } from './shared/components/top-nav/top-nav.component';
 
@@ -42,14 +43,16 @@ import { TopNavComponent } from './shared/components/top-nav/top-nav.component';
     <a
       class="skip-link"
       href="#staff-main-content"
-      [attr.inert]="backgroundInert() ? '' : null"
-      [attr.aria-hidden]="backgroundInert() ? 'true' : null"
+      [attr.inert]="chromeInert() ? '' : null"
+      [attr.aria-hidden]="chromeInert() ? 'true' : null"
     >Skip to main content</a>
     <div class="admin-shell" [attr.dir]="direction()">
       <admin-sidebar
         [collapsed]="sidebarCollapsed()"
         [mobileOpen]="mobileMenuOpen()"
         [isMobileViewport]="isMobileViewport()"
+        [attr.inert]="modalState.pageModalOpen() ? '' : null"
+        [attr.aria-hidden]="modalState.pageModalOpen() ? 'true' : null"
         (toggleCollapse)="sidebarCollapsed.set(!sidebarCollapsed())"
         (closeMobile)="closeMobileMenu(true)"
       />
@@ -63,6 +66,8 @@ import { TopNavComponent } from './shared/components/top-nav/top-nav.component';
           [pageTitle]="pageTitle()"
           [direction]="direction()"
           [mobileMenuOpen]="mobileMenuOpen()"
+          [attr.inert]="modalState.pageModalOpen() ? '' : null"
+          [attr.aria-hidden]="modalState.pageModalOpen() ? 'true' : null"
           (openMobileMenu)="openMobileMenu()"
           (toggleDirection)="toggleDirection()"
         />
@@ -78,6 +83,7 @@ export class AppComponent implements OnInit, OnDestroy {
   private readonly router = inject(Router);
   private readonly activatedRoute = inject(ActivatedRoute);
   private readonly session = inject(StaffSessionService);
+  readonly modalState = inject(ModalStateService);
   private readonly injector = inject(Injector);
 
   private navSub: Subscription | null = null;
@@ -94,6 +100,7 @@ export class AppComponent implements OnInit, OnDestroy {
   readonly mobileMenuOpen = signal(false);
   readonly isMobileViewport = signal(false);
   readonly backgroundInert = computed(() => this.isMobileViewport() && this.mobileMenuOpen());
+  readonly chromeInert = computed(() => this.backgroundInert() || this.modalState.pageModalOpen());
   readonly direction = signal<'ltr' | 'rtl'>('ltr');
   readonly pageTitle = signal('Dashboard');
 
