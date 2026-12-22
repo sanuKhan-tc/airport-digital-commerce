@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { withFaust } from '@faustwp/core';
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
-const siteUrl = (process.env.SITE_URL || 'https://www.zayedinternationalairport.ae').replace(/\/$/, '');
+const siteUrl = (process.env.SITE_URL || process.env.NEXT_PUBLIC_SITE_URL || '').replace(/\/$/, '');
 
 export default withFaust({
   env: {

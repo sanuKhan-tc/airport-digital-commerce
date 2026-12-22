@@ -4,8 +4,9 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { ChevronRightIcon, CloseIcon, SearchIcon } from '@/components/icons'
+import { primaryNavigation } from '@/data/navigation'
 import { getHomepageContentSync } from '@/lib/adapters/homepage-adapter'
-import { filterSiteHits, getSiteSearchPages } from '@/lib/site-search'
+import { useFocusTrap } from '@/lib/useFocusTrap'
 
 export type SiteSearchOverlayProps = {
   open: boolean
@@ -13,15 +14,18 @@ export type SiteSearchOverlayProps = {
   initialQuery?: string
 }
 
-const SITE_PAGES = getSiteSearchPages()
+const AVAILABLE_QUICK_LINKS = primaryNavigation
+  .flatMap((category) => category.items)
+  .filter((item) => item.available)
 
 /**
- * Accessible airport search overlay.
- * Filters local mock products, shuttle routes, and airport navigation links until
+ * Accessible airport search dialog with keyboard focus containment and restoration.
+ * Filters local mock products, shuttle routes, and implemented preview sections until
  * backend search APIs are approved.
  */
 export function SiteSearchOverlay({ open, onClose, initialQuery = '' }: SiteSearchOverlayProps) {
   const inputId = useId()
+  const dialogRef = useRef<HTMLDivElement>(null)
   const inputRef = useRef<HTMLInputElement>(null)
   const { locale } = useRouter()
   const activeLocale = locale === 'ar' ? 'ar' : 'en'
@@ -33,10 +37,11 @@ export function SiteSearchOverlay({ open, onClose, initialQuery = '' }: SiteSear
     setMounted(true)
   }, [])
 
+  useFocusTrap(mounted && open, dialogRef, inputRef)
+
   useEffect(() => {
     if (!open) return
     setQuery(initialQuery)
-    const frame = requestAnimationFrame(() => inputRef.current?.focus())
     const previousOverflow = document.body.style.overflow
     document.body.style.overflow = 'hidden'
 
@@ -46,7 +51,6 @@ export function SiteSearchOverlay({ open, onClose, initialQuery = '' }: SiteSear
 
     document.addEventListener('keydown', onKey)
     return () => {
-      cancelAnimationFrame(frame)
       document.body.style.overflow = previousOverflow
       document.removeEventListener('keydown', onKey)
     }
@@ -75,8 +79,8 @@ export function SiteSearchOverlay({ open, onClose, initialQuery = '' }: SiteSear
   }, [content.shuttleServices, trimmed])
 
   const pageHits = useMemo(() => {
-    if (!trimmed) return SITE_PAGES.slice(0, 4)
-    return filterSiteHits(SITE_PAGES, trimmed).slice(0, 6)
+    if (!trimmed) return AVAILABLE_QUICK_LINKS
+    return AVAILABLE_QUICK_LINKS.filter((item) => item.label.toLowerCase().includes(trimmed))
   }, [trimmed])
 
   if (!mounted || !open) return null
@@ -85,6 +89,8 @@ export function SiteSearchOverlay({ open, onClose, initialQuery = '' }: SiteSear
 
   return createPortal(
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       className="site-search is-open"
       role="dialog"
       aria-modal="true"
@@ -95,6 +101,7 @@ export function SiteSearchOverlay({ open, onClose, initialQuery = '' }: SiteSear
         className="site-search__backdrop"
         aria-label={isArabic ? 'إغلاق البحث' : 'Close search'}
         onClick={onClose}
+        tabIndex={-1}
       />
 
       <div className="site-search__sheet">
@@ -208,7 +215,7 @@ export function SiteSearchOverlay({ open, onClose, initialQuery = '' }: SiteSear
                 {pageHits.length > 0 ? (
                   <div>
                     <p className="mb-3 text-xs font-semibold uppercase tracking-wider text-ink-500">
-                      {isArabic ? 'روابط سريعة' : 'Quick Links'}
+                      {isArabic ? 'أقسام الصفحة' : 'Preview Sections'}
                     </p>
                     <ul className="space-y-1.5">
                       {pageHits.map((hit) => (

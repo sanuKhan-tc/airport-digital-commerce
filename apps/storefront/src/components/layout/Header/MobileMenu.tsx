@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import Link from 'next/link'
 import { useRouter } from 'next/router'
@@ -6,15 +6,16 @@ import { CloseIcon, CarIcon, CoffeeCupIcon, MapPinIcon, PlaneIcon } from '@/comp
 import { Accordion } from '@/components/ui/Accordion'
 import { Logo } from '@/components/ui/Logo'
 import { useNavigation } from '@/components/providers/NavigationProvider'
+import { useFocusTrap } from '@/lib/useFocusTrap'
 import type { ComponentType } from 'react'
 import type { IconProps } from '@/components/icons'
 import { cn } from '@/lib/cn'
 
 const NAV_ICONS: Record<string, ComponentType<IconProps>> = {
-  '/flight-and-check-in': PlaneIcon,
-  '/parking-and-transport': CarIcon,
-  '/shop-dine-and-experience': CoffeeCupIcon,
-  '/plan-and-prepare': MapPinIcon,
+  'Flight & Check-in': PlaneIcon,
+  'Parking & Transport': CarIcon,
+  'Shop, Dine & Experience': CoffeeCupIcon,
+  'Plan & Prepare': MapPinIcon,
 }
 
 type MobileMenuProps = {
@@ -28,6 +29,8 @@ export function MobileMenu({ isOpen, onClose }: MobileMenuProps) {
   const { navigation } = useNavigation()
   const router = useRouter()
   const isArabic = router.locale === 'ar'
+  const dialogRef = useRef<HTMLDivElement>(null)
+  const closeButtonRef = useRef<HTMLButtonElement>(null)
   const [openCategory, setOpenCategory] = useState<number | null>(null)
   const [mounted, setMounted] = useState(false)
   const [present, setPresent] = useState(false)
@@ -53,6 +56,8 @@ export function MobileMenu({ isOpen, onClose }: MobileMenuProps) {
     const timer = window.setTimeout(() => setPresent(false), EXIT_MS)
     return () => window.clearTimeout(timer)
   }, [isOpen])
+
+  useFocusTrap(mounted && present, dialogRef, closeButtonRef)
 
   useEffect(() => {
     if (!present) return
@@ -83,6 +88,8 @@ export function MobileMenu({ isOpen, onClose }: MobileMenuProps) {
 
   return createPortal(
     <div
+      ref={dialogRef}
+      tabIndex={-1}
       className={cn('mobile-menu', visible && 'is-open')}
       role="dialog"
       aria-modal="true"
@@ -93,6 +100,7 @@ export function MobileMenu({ isOpen, onClose }: MobileMenuProps) {
         aria-label={isArabic ? 'إغلاق القائمة' : 'Close menu overlay'}
         onClick={onClose}
         className="mobile-menu__backdrop"
+        tabIndex={-1}
       />
 
       <div
@@ -115,6 +123,7 @@ export function MobileMenu({ isOpen, onClose }: MobileMenuProps) {
               </Link>
             </div>
             <button
+              ref={closeButtonRef}
               type="button"
               aria-label={isArabic ? 'إغلاق القائمة' : 'Close menu'}
               onClick={onClose}
@@ -142,10 +151,10 @@ export function MobileMenu({ isOpen, onClose }: MobileMenuProps) {
             <nav aria-label={isArabic ? 'التنقل الرئيسي' : 'Primary'} className="mobile-menu__nav">
               {navigation.map((category, index) => {
                 const categoryOpen = openCategory === index
-                const Icon = NAV_ICONS[category.href]
+                const Icon = NAV_ICONS[category.label]
                 return (
                   <div
-                    key={category.href}
+                    key={category.label}
                     className={cn('mobile-menu__item', categoryOpen && 'is-expanded')}
                     style={{ '--i': index } as CSSProperties}
                   >
@@ -160,14 +169,26 @@ export function MobileMenu({ isOpen, onClose }: MobileMenuProps) {
                     >
                       <ul className="mobile-menu__links">
                         {category.items.map((item) => (
-                          <li key={item.href}>
-                            <Link
-                              href={item.href}
-                              onClick={onClose}
-                              className="mobile-menu__link"
-                            >
-                              {item.label}
-                            </Link>
+                          <li key={item.href + item.label}>
+                            {item.available ? (
+                              <Link
+                                href={item.href}
+                                onClick={onClose}
+                                className="mobile-menu__link"
+                              >
+                                {item.label}
+                              </Link>
+                            ) : (
+                              <span
+                                aria-disabled="true"
+                                className="mobile-menu__link cursor-not-allowed opacity-55"
+                              >
+                                {item.label}{' '}
+                                <span className="text-xs font-normal text-ink-500">
+                                  ({isArabic ? 'قريباً' : 'Soon'})
+                                </span>
+                              </span>
+                            )}
                           </li>
                         ))}
                       </ul>

@@ -1,87 +1,84 @@
 export type NavLink = {
   label: string
   href: string
+  /** True only when the destination route or homepage preview anchor is implemented. */
+  available?: boolean
 }
 
 export type NavCategory = {
   label: string
   href: string
+  available?: boolean
   items: NavLink[]
 }
 
 /**
- * Single source of truth for both the header mega-menu and the footer
- * sitemap columns, since they mirror the same site sections. Add a new inner
- * page to the correct category here and it appears in both places.
+ * Single source of truth for header mega-menu, mobile drawer, and footer sitemap.
+ * Items with `available: true` point to implemented homepage preview sections;
+ * planned future-phase pages remain explicitly marked unavailable to avoid 404s.
  */
 export const primaryNavigation: NavCategory[] = [
   {
     label: 'Flight & Check-in',
     href: '/flight-and-check-in',
+    available: false,
     items: [
-      { label: 'Arrivals', href: '/flight-and-check-in/arrivals' },
-      { label: 'Departures', href: '/flight-and-check-in/departures' },
-      { label: 'Flight Tracker', href: '/flight-and-check-in/flight-tracker' },
-      { label: 'New Routes', href: '/flight-and-check-in/new-routes' },
-      { label: 'Destinations Map', href: '/flight-and-check-in/destinations-map' },
-      { label: 'Airline Directory', href: '/flight-and-check-in/airline-directory' },
+      { label: 'Arrivals', href: '/flight-and-check-in/arrivals', available: false },
+      { label: 'Departures', href: '/flight-and-check-in/departures', available: false },
+      { label: 'Flight Tracker', href: '/flight-and-check-in/flight-tracker', available: false },
+      { label: 'New Routes', href: '/flight-and-check-in/new-routes', available: false },
+      { label: 'Destinations Map', href: '/flight-and-check-in/destinations-map', available: false },
+      { label: 'Airline Directory', href: '/flight-and-check-in/airline-directory', available: false },
     ],
   },
   {
     label: 'Parking & Transport',
-    href: '/parking-and-transport',
+    href: '#shuttle-services',
+    available: true,
     items: [
-      { label: 'Pre-book Parking', href: '/parking-and-transport/pre-book-parking' },
-      { label: 'Options, Rates & Special Offers', href: '/parking-and-transport/options-rates-and-special-offers' },
-      { label: 'Parking Map', href: '/parking-and-transport/parking-map' },
-      { label: 'Manage My Booking', href: '/parking-and-transport/manage-my-booking' },
-      { label: 'Airport Express', href: '/parking-and-transport/airport-express' },
-      { label: 'City Bus Routes & Timetables', href: '/parking-and-transport/city-bus-routes-and-timetables' },
-      { label: 'Private & Hotel Transfers', href: '/parking-and-transport/private-and-hotel-transfers' },
-      { label: 'Pickup & Dropoff Zone', href: '/parking-and-transport/pickup-and-dropoff-zone' },
-      { label: 'Taxis & Limousines', href: '/parking-and-transport/taxis-and-limousines' },
-      { label: 'Ride-hailing', href: '/parking-and-transport/ride-hailing' },
-      { label: 'Car Rental Partners', href: '/parking-and-transport/car-rental-partners' },
+      { label: 'Airport Express', href: '#shuttle-services', available: true },
+      { label: 'Pre-book Parking', href: '/parking-and-transport/pre-book-parking', available: false },
+      { label: 'Options, Rates & Special Offers', href: '/parking-and-transport/options-rates-and-special-offers', available: false },
+      { label: 'Parking Map', href: '/parking-and-transport/parking-map', available: false },
+      { label: 'Manage My Booking', href: '/parking-and-transport/manage-my-booking', available: false },
+      { label: 'City Bus Routes & Timetables', href: '/parking-and-transport/city-bus-routes-and-timetables', available: false },
+      { label: 'Private & Hotel Transfers', href: '/parking-and-transport/private-and-hotel-transfers', available: false },
+      { label: 'Taxis & Limousines', href: '/parking-and-transport/taxis-and-limousines', available: false },
     ],
   },
   {
     label: 'Shop, Dine & Experience',
-    href: '/shop-dine-and-experience',
+    href: '#shop-categories',
+    available: true,
     items: [
-      { label: 'Shops', href: '/shop-dine-and-experience/shops' },
-      { label: 'Duty Free', href: '/shop-dine-and-experience/duty-free' },
-      { label: 'Luxury Brands', href: '/shop-dine-and-experience/luxury-brands' },
-      // { label: 'Restaurants & Cafes', href: '/shop-dine-and-experience/restaurants-and-cafes' },
-      { label: 'Restaurants & Cafes', href: '/shopping' },
-      { label: 'Lounges', href: '/shop-dine-and-experience/lounges' },
-      { label: 'Find My Location', href: '/shop-dine-and-experience/find-my-location' },
+      { label: 'Shop by Category', href: '#shop-categories', available: true },
+      { label: 'Duty Free', href: '#featured-products', available: true },
+      { label: 'Luxury Brands', href: '#featured-brands', available: true },
+      { label: 'Restaurants & Cafes', href: '/shop-dine-and-experience/restaurants-and-cafes', available: false },
+      { label: 'Lounges', href: '/shop-dine-and-experience/lounges', available: false },
+      { label: 'Find My Location', href: '/shop-dine-and-experience/find-my-location', available: false },
     ],
   },
   {
     label: 'Plan & Prepare',
     href: '/plan-and-prepare',
+    available: false,
     items: [
-      { label: 'Security Information', href: '/plan-and-prepare/security-information' },
-      { label: 'Visa, Passport & Customs', href: '/plan-and-prepare/visa-passport-and-customs' },
-      { label: 'Baggage Information & Guide', href: '/plan-and-prepare/baggage-information-and-guide' },
-      { label: 'Travel Alert', href: '/plan-and-prepare/travel-alert' },
-      { label: 'Interactive Map', href: '/plan-and-prepare/interactive-map' },
-      { label: 'Terminal Guides', href: '/plan-and-prepare/terminal-guides' },
-      { label: 'Baggage Services', href: '/plan-and-prepare/baggage-services' },
-      { label: 'Special Assistance', href: '/plan-and-prepare/special-assistance' },
-      { label: 'Sensory Room', href: '/plan-and-prepare/sensory-room' },
-      { label: 'Family Services', href: '/plan-and-prepare/family-services' },
-      { label: 'Medical Services', href: '/plan-and-prepare/medical-services' },
-      { label: 'Travel Card Services', href: '/plan-and-prepare/travel-card-services' },
-      { label: 'Events', href: '/plan-and-prepare/events' },
+      { label: 'Security Information', href: '/plan-and-prepare/security-information', available: false },
+      { label: 'Visa, Passport & Customs', href: '/plan-and-prepare/visa-passport-and-customs', available: false },
+      { label: 'Baggage Information & Guide', href: '/plan-and-prepare/baggage-information-and-guide', available: false },
+      { label: 'Interactive Map', href: '/plan-and-prepare/interactive-map', available: false },
+      { label: 'Special Assistance', href: '/plan-and-prepare/special-assistance', available: false },
+      { label: 'Family Services', href: '/plan-and-prepare/family-services', available: false },
+      { label: 'Medical Services', href: '/plan-and-prepare/medical-services', available: false },
     ],
   },
 ]
 
 export const footerLegalLinks: NavLink[] = [
-  { label: 'Terms of Use', href: '/terms-of-use' },
-  { label: 'Privacy Policy', href: '/privacy-policy' },
-  { label: 'Sitemap', href: '/sitemap' },
+  { label: 'Terms of Use', href: '/terms-of-use', available: false },
+  { label: 'Privacy Policy', href: '/privacy-policy', available: false },
+  { label: 'Sitemap', href: '/sitemap', available: false },
 ]
 
 export const socialLinks = {

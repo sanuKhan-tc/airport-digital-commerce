@@ -1,5 +1,3 @@
-'use client'
-
 import Link from 'next/link'
 import { ChevronDownIcon } from '@/components/icons'
 import type { NavCategory } from '@/data/navigation'
@@ -27,10 +25,15 @@ export function FooterLinkColumn({ category, isOpen, onToggle, panelId }: Footer
         <ChevronDownIcon className="footer-nav__chevron" aria-hidden />
       </button>
 
-      {/* Desktop heading link — visually hidden under 768px where the trigger owns the label. */}
-      <Link href={category.href} className="footer-nav__heading fs-body-sm font-semibold">
-        {category.label}
-      </Link>
+      {category.available ? (
+        <Link href={category.href} className="footer-nav__heading fs-body-sm font-semibold">
+          {category.label}
+        </Link>
+      ) : (
+        <span className="footer-nav__heading fs-body-sm font-semibold opacity-80">
+          {category.label}
+        </span>
+      )}
 
       <div
         id={panelId}
@@ -41,10 +44,19 @@ export function FooterLinkColumn({ category, isOpen, onToggle, panelId }: Footer
         <div className="footer-nav__panel-inner">
           <ul className="footer-nav__links !pl-4 md:!pl-0">
             {category.items.map((item) => (
-              <li key={item.href}>
-                <Link href={item.href} className="footer-nav__link font-normal fs-tag-sm py-1">
-                  {item.label}
-                </Link>
+              <li key={item.href + item.label}>
+                {item.available ? (
+                  <Link href={item.href} className="footer-nav__link font-normal fs-tag-sm py-1">
+                    {item.label}
+                  </Link>
+                ) : (
+                  <span
+                    aria-disabled="true"
+                    className="footer-nav__link font-normal fs-tag-sm py-1 opacity-55 cursor-not-allowed"
+                  >
+                    {item.label}
+                  </span>
+                )}
               </li>
             ))}
           </ul>

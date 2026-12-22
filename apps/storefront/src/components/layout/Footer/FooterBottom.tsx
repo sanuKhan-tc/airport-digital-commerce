@@ -39,10 +39,14 @@ export function FooterBottom({ year }: FooterBottomProps) {
 
         <nav className="footer-bottom__utility" aria-label="Utility">
           {footerUtilityLinks.map(({ icon: Icon, label, href }) => (
-            <Link key={href} href={href} className="footer-bottom__utility-link font-semibold fs-body-xs">
-              <Icon size={18} />
+            <span
+              key={href}
+              aria-disabled="true"
+              className="footer-bottom__utility-link font-semibold fs-body-xs opacity-60 cursor-not-allowed"
+            >
+              <Icon size={18} aria-hidden />
               <span>{label}</span>
-            </Link>
+            </span>
           ))}
         </nav>
       </div>
@@ -52,11 +56,17 @@ export function FooterBottom({ year }: FooterBottomProps) {
       <div className="footer-bottom__main">
         <div className="footer-bottom__details">
           <nav className="footer-bottom__legal font-normal" aria-label="Legal">
-            {footerLegalLinks.map((link) => (
-              <Link key={link.href} href={link.href}>
-                {link.label}
-              </Link>
-            ))}
+            {footerLegalLinks.map((link) =>
+              link.available ? (
+                <Link key={link.href} href={link.href}>
+                  {link.label}
+                </Link>
+              ) : (
+                <span key={link.href} aria-disabled="true" className="opacity-60 cursor-not-allowed">
+                  {link.label}
+                </span>
+              ),
+            )}
           </nav>
 
           <p className="footer-bottom__copyright">
@@ -72,11 +82,6 @@ export function FooterBottom({ year }: FooterBottomProps) {
   )
 }
 
-/**
- * Full-bleed footer logo strip matching Figma:
- * Arabic left; brand elliptical white swoosh (same SVG as header, flipped)
- * with the dark logo sitting on the plate at the bottom-right edge.
- */
 export function FooterBar() {
   return (
     <div className="footer-bar">
@@ -86,7 +91,6 @@ export function FooterBar() {
         </p>
       </div>
 
-      {/* Same elliptical swoosh as the header — rotated 180° for bottom-right */}
       <div className="footer-bar__curve" aria-hidden>
         <svg viewBox="0 0 273 73" fill="none" xmlns="http://www.w3.org/2000/svg" preserveAspectRatio="none">
           <path

@@ -4,6 +4,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getHomepageContent } from '../apps/storefront/src/lib/adapters/homepage-adapter.ts';
+import { primaryNavigation, footerLegalLinks } from '../apps/storefront/src/data/navigation.ts';
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url));
 const storefrontPublic = join(repoRoot, 'apps', 'storefront', 'public');
@@ -50,7 +51,22 @@ test('homepage adapter returns bilingual mock content with local /assets paths',
   }
 });
 
-test('storefront source preserves Pages Router and avoids browser storage or Figma temp URLs', () => {
+test('navigation marks unimplemented routes unavailable and scopes available links to implemented anchors', () => {
+  const allItems = [
+    ...primaryNavigation.flatMap((category) => category.items),
+    ...footerLegalLinks,
+  ];
+  for (const item of allItems) {
+    if (item.available) {
+      assert.ok(
+        item.href === '/' || item.href.startsWith('#'),
+        `Available nav item "${item.label}" points to unimplemented route: ${item.href}`,
+      );
+    }
+  }
+});
+
+test('storefront source preserves Pages Router, no hardcoded production canonical, RTL sync, and focus traps', () => {
   const files = walkFiles(storefrontSrc);
   assert.ok(files.length > 0);
   for (const file of files) {
@@ -59,5 +75,25 @@ test('storefront source preserves Pages Router and avoids browser storage or Fig
     assert.equal(content.includes('localStorage'), false, `localStorage found in ${file}`);
     assert.equal(content.includes('sessionStorage'), false, `sessionStorage found in ${file}`);
     assert.equal(content.includes('figma.com/api/mcp/asset'), false, `Temp Figma URL found in ${file}`);
+    assert.equal(
+      content.includes('zayedinternationalairport.ae'),
+      false,
+      `Hardcoded production origin found in ${file}`,
+    );
   }
+
+  const appSource = readFileSync(join(storefrontSrc, 'pages', '_app.tsx'), 'utf8');
+  assert.ok(appSource.includes('document.documentElement.dir'), '_app.tsx must sync document.documentElement.dir');
+  assert.ok(appSource.includes('document.documentElement.lang'), '_app.tsx must sync document.documentElement.lang');
+
+  const searchSource = readFileSync(
+    join(storefrontSrc, 'components', 'layout', 'Search', 'SiteSearchOverlay.tsx'),
+    'utf8',
+  );
+  const mobileSource = readFileSync(
+    join(storefrontSrc, 'components', 'layout', 'Header', 'MobileMenu.tsx'),
+    'utf8',
+  );
+  assert.ok(searchSource.includes('useFocusTrap'), 'SiteSearchOverlay must use useFocusTrap');
+  assert.ok(mobileSource.includes('useFocusTrap'), 'MobileMenu must use useFocusTrap');
 });

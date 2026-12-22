@@ -1,7 +1,9 @@
+import { useEffect } from 'react'
 import type { AppProps } from 'next/app'
 import Head from 'next/head'
 import { useRouter } from 'next/router'
 import { FaustProvider } from '@faustwp/core'
+import { direction } from '../../../../packages/contracts/src/airport'
 import { SiteChrome } from '@/components/layout/SiteChrome'
 import { JsonLd } from '@/components/seo/JsonLd'
 import { graphik, graphikArabic } from '@/lib/fonts'
@@ -23,6 +25,11 @@ import '@/components/storefront/StorefrontHome.scss'
 export default function App({ Component, pageProps }: AppProps) {
   const router = useRouter()
   const locale = router.locale === 'ar' ? 'ar' : 'en'
+
+  useEffect(() => {
+    document.documentElement.lang = locale
+    document.documentElement.dir = direction(locale)
+  }, [locale])
 
   return (
     <FaustProvider pageProps={pageProps}>

@@ -14,7 +14,7 @@ import { ProductCard } from '@/components/storefront/ProductCard'
 import { CategoryCard } from '@/components/storefront/CategoryCard'
 import { CampaignBannerSlider, FeaturePromoBanner } from '@/components/storefront/PromoBanner'
 import { ShuttleServiceCard } from '@/components/storefront/ShuttleServiceCard'
-import { homeCategories, homeServices } from '@/data/homeServices'
+import { getHomeCategories, getHomeServices } from '@/data/homeServices'
 import {
   getHomepageContent,
   type HomepageContent,
@@ -51,7 +51,11 @@ export default function HomePage({ content }: HomePageProps) {
   }
 
   const isArabic = content.locale === 'ar'
-  const canonicalUrl = isArabic ? `${SITE_URL}/ar` : SITE_URL
+  // Never index mock content or emit canonical URLs without an explicitly configured production origin.
+  const isIndexable = !content.isMockData && Boolean(SITE_URL)
+  const canonicalUrl = isIndexable ? (isArabic ? `${SITE_URL}/ar` : SITE_URL) : null
+  const localizedServices = getHomeServices(content.locale)
+  const localizedCategories = getHomeCategories(content.locale)
 
   return (
     <>
@@ -59,14 +63,19 @@ export default function HomePage({ content }: HomePageProps) {
         <title>{content.seo.title}</title>
         <meta name="description" content={content.seo.description} />
         <meta name="keywords" content={content.seo.keywords.join(', ')} />
-        <link rel="canonical" href={canonicalUrl} />
-        <link rel="alternate" hrefLang="en" href={SITE_URL} />
-        <link rel="alternate" hrefLang="ar" href={`${SITE_URL}/ar`} />
-        <link rel="alternate" hrefLang="x-default" href={SITE_URL} />
+        <meta name="robots" content={isIndexable ? 'index, follow' : 'noindex, nofollow'} />
+        {canonicalUrl ? (
+          <>
+            <link rel="canonical" href={canonicalUrl} />
+            <link rel="alternate" hrefLang="en" href={SITE_URL} />
+            <link rel="alternate" hrefLang="ar" href={`${SITE_URL}/ar`} />
+            <link rel="alternate" hrefLang="x-default" href={SITE_URL} />
+            <meta property="og:url" content={canonicalUrl} />
+          </>
+        ) : null}
         <meta property="og:type" content="website" />
         <meta property="og:title" content={content.seo.title} />
         <meta property="og:description" content={content.seo.description} />
-        <meta property="og:url" content={canonicalUrl} />
         <meta property="og:image" content={DEFAULT_OG_IMAGE} />
         <meta name="twitter:card" content="summary_large_image" />
       </Head>
@@ -229,7 +238,7 @@ export default function HomePage({ content }: HomePageProps) {
       </section>
 
       {/* Featured Duty-Free Brands */}
-      <section className="bg-surface-band py-10 sm:py-12">
+      <section id="featured-brands" className="bg-surface-band py-10 sm:py-12">
         <Container>
           <Typography variant="h5" as="h2" className="text-ink-900">
             {content.sections.brandsTitle}
@@ -253,7 +262,7 @@ export default function HomePage({ content }: HomePageProps) {
         </Container>
       </section>
 
-      {/* Popular passenger services */}
+      {/* Popular passenger services (localized EN/AR; planned items clearly marked unavailable) */}
       <section className="bg-surface py-12 sm:py-14 lg:py-16">
         <Container>
           <div className="max-w-2xl">
@@ -266,43 +275,67 @@ export default function HomePage({ content }: HomePageProps) {
           </div>
 
           <ul className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:gap-4">
-            {homeServices.map(({ icon: Icon, title, description, href }) => (
-              <li key={href + title}>
-                <Card
-                  as={Link}
-                  href={href}
-                  style={{ borderRadius: 8 }}
-                  className="group flex h-full flex-col gap-4 p-5 transition-shadow hover:shadow-[0_10px_28px_rgba(16,28,27,0.1)]"
-                >
-                  <span className="flex h-11 w-11 items-center justify-center rounded-full bg-brand-100 text-action-600">
-                    <Icon size={22} />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <span className="block text-base font-semibold text-ink-900 group-hover:text-brand-700">
-                      {title}
+            {localizedServices.map(({ id, icon: Icon, title, description, href, available, statusLabel }) => (
+              <li key={id}>
+                {available && href ? (
+                  <Card
+                    as={Link}
+                    href={href}
+                    style={{ borderRadius: 8 }}
+                    className="group flex h-full flex-col gap-4 p-5 transition-shadow hover:shadow-[0_10px_28px_rgba(16,28,27,0.1)]"
+                  >
+                    <span className="flex h-11 w-11 items-center justify-center rounded-full bg-brand-100 text-action-600">
+                      <Icon size={22} aria-hidden />
                     </span>
-                    <span className="mt-1 block text-sm leading-snug text-ink-500">
-                      {description}
+                    <div className="min-w-0 flex-1">
+                      <span className="block text-base font-semibold text-ink-900 group-hover:text-brand-700">
+                        {title}
+                      </span>
+                      <span className="mt-1 block text-sm leading-snug text-ink-500">
+                        {description}
+                      </span>
+                    </div>
+                    <span className="inline-flex items-center gap-1 text-sm font-semibold text-brand-700">
+                      {isArabic ? 'استكشف' : 'Explore'}
+                      <ChevronRightIcon
+                        size={14}
+                        aria-hidden
+                        className={cn(
+                          'transition-transform group-hover:translate-x-0.5',
+                          isArabic && 'rotate-180',
+                        )}
+                      />
                     </span>
-                  </div>
-                  <span className="inline-flex items-center gap-1 text-sm font-semibold text-brand-700">
-                    {isArabic ? 'استكشف' : 'Explore'}
-                    <ChevronRightIcon
-                      size={14}
-                      className={cn(
-                        'transition-transform group-hover:translate-x-0.5',
-                        isArabic && 'rotate-180',
-                      )}
-                    />
-                  </span>
-                </Card>
+                  </Card>
+                ) : (
+                  <Card
+                    aria-disabled="true"
+                    style={{ borderRadius: 8 }}
+                    className="flex h-full flex-col gap-4 p-5 opacity-80"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="flex h-11 w-11 items-center justify-center rounded-full bg-surface-subtle text-ink-500">
+                        <Icon size={22} aria-hidden />
+                      </span>
+                      <span className="rounded-full bg-surface-subtle px-2.5 py-0.5 text-xs font-medium text-ink-500">
+                        {statusLabel ?? (isArabic ? 'قريباً' : 'Coming soon')}
+                      </span>
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <span className="block text-base font-semibold text-ink-700">{title}</span>
+                      <span className="mt-1 block text-sm leading-snug text-ink-500">
+                        {description}
+                      </span>
+                    </div>
+                  </Card>
+                )}
               </li>
             ))}
           </ul>
         </Container>
       </section>
 
-      {/* Explore by Journey Pillar */}
+      {/* Explore by Journey Pillar (localized EN/AR; planned pillars clearly marked unavailable) */}
       <section className="bg-surface-band py-12 sm:py-14 lg:py-16">
         <Container>
           <div className="max-w-2xl">
@@ -315,20 +348,38 @@ export default function HomePage({ content }: HomePageProps) {
           </div>
 
           <ul className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 lg:gap-4">
-            {homeCategories.map(({ icon: Icon, title, description, href }) => (
-              <li key={href}>
-                <Link
-                  href={href}
-                  className="group flex h-full flex-col gap-3 rounded-lg border border-line-200 bg-surface p-5 transition-colors hover:border-brand-500 hover:bg-brand-50"
-                >
-                  <span className="flex h-10 w-10 items-center justify-center text-brand-700">
-                    <Icon size={24} />
-                  </span>
-                  <span className="text-base font-semibold text-ink-900 group-hover:text-brand-800">
-                    {title}
-                  </span>
-                  <span className="text-sm leading-snug text-ink-500">{description}</span>
-                </Link>
+            {localizedCategories.map(({ id, icon: Icon, title, description, href, available, statusLabel }) => (
+              <li key={id}>
+                {available && href ? (
+                  <Link
+                    href={href}
+                    className="group flex h-full flex-col gap-3 rounded-lg border border-line-200 bg-surface p-5 transition-colors hover:border-brand-500 hover:bg-brand-50"
+                  >
+                    <span className="flex h-10 w-10 items-center justify-center text-brand-700">
+                      <Icon size={24} aria-hidden />
+                    </span>
+                    <span className="text-base font-semibold text-ink-900 group-hover:text-brand-800">
+                      {title}
+                    </span>
+                    <span className="text-sm leading-snug text-ink-500">{description}</span>
+                  </Link>
+                ) : (
+                  <div
+                    aria-disabled="true"
+                    className="flex h-full flex-col gap-3 rounded-lg border border-line-200 bg-surface/80 p-5 opacity-80"
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="flex h-10 w-10 items-center justify-center text-ink-500">
+                        <Icon size={24} aria-hidden />
+                      </span>
+                      <span className="rounded-full bg-surface-subtle px-2.5 py-0.5 text-xs font-medium text-ink-500">
+                        {statusLabel ?? (isArabic ? 'قريباً' : 'Coming soon')}
+                      </span>
+                    </div>
+                    <span className="text-base font-semibold text-ink-700">{title}</span>
+                    <span className="text-sm leading-snug text-ink-500">{description}</span>
+                  </div>
+                )}
               </li>
             ))}
           </ul>
