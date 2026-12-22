@@ -22,7 +22,7 @@ import { PaginationComponent } from '../../shared/components/pagination/paginati
     <div class="page-stack">
       <admin-page-header
         heading="Products & Services Catalog"
-        subtitle="Manage airport-scoped retail items, lounge passes, and shuttle service SKUs."
+        subtitle="Manage airport-scoped retail items and shuttle service SKUs."
         mockBadge="Mock Data · Placeholder"
       />
 
@@ -98,9 +98,8 @@ export class ProductsPageComponent {
       options: [
         { label: 'All categories', value: 'all' },
         { label: 'Duty Free', value: 'Duty Free' },
-        { label: 'Lounge Access', value: 'Lounge Access' },
-        { label: 'Airport Shuttle', value: 'Airport Shuttle' },
-        { label: 'Travel Retail', value: 'Travel Retail' }
+        { label: 'Travel Retail', value: 'Travel Retail' },
+        { label: 'Airport Shuttle', value: 'Airport Shuttle' }
       ]
     },
     {

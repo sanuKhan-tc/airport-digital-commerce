@@ -142,7 +142,7 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
     <div class="page-stack">
       <admin-page-header
         heading="Airport Commerce Overview"
-        subtitle="Unified Abu Dhabi Airport operations summary across retail, lounge, and shuttle services."
+        subtitle="Unified Abu Dhabi Airport operations summary across retail and shuttle services."
         mockBadge="Mock Data · Placeholder"
       >
         <a routerLink="/orders" class="btn btn-primary">View All Orders</a>
@@ -161,7 +161,7 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
               <h3>Category Fulfillment Share</h3>
               <p class="panel-sub">Synthetic 7-day breakdown pending operations contract</p>
             </div>
-            <admin-status-badge label="Phase 1 Scope" tone="neutral" />
+            <admin-status-badge label="Retail & Shuttle" tone="neutral" />
           </div>
 
           <ul class="category-list">

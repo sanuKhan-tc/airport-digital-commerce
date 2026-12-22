@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { filterItems, paginateItems, sortItems } from '../apps/admin/src/app/core/table-utils.ts';
 import { STAFF_NAV_SECTIONS } from '../apps/admin/src/app/core/navigation.config.ts';
 import {
+  MOCK_CATEGORY_FULFILLMENT,
   MOCK_DASHBOARD_METRICS,
   MOCK_ORDERS,
   MOCK_PRODUCTS,
@@ -78,6 +79,7 @@ test('mock datasets are populated and exclude sensitive customer fields', () => 
   assert.ok(MOCK_STAFF_USERS.length >= 4);
 
   const serialized = JSON.stringify({
+    MOCK_CATEGORY_FULFILLMENT,
     MOCK_ORDERS,
     MOCK_PRODUCTS,
     MOCK_SHUTTLE_ROUTES,
@@ -89,6 +91,55 @@ test('mock datasets are populated and exclude sensitive customer fields', () => 
   assert.equal(serialized.includes('passport'), false);
   assert.equal(serialized.includes('@gmail'), false);
   assert.equal(serialized.includes('evaly'), false);
+  assert.equal(serialized.includes('lounge'), false);
+  assert.equal(serialized.includes('mixed cart'), false);
+});
+
+test('mobile RTL sidebar CSS explicitly overrides closed transform when open', async () => {
+  const sidebarPath = fileURLToPath(
+    new URL('../apps/admin/src/app/shared/components/sidebar/sidebar.component.ts', import.meta.url)
+  );
+  const content = await readFile(sidebarPath, 'utf8');
+
+  assert.match(content, /:host-context\(\[dir='rtl'\]\)\s+\.sidebar:not\(\.mobile-open\)/);
+  assert.match(content, /:host-context\(\[dir='rtl'\]\)\s+\.sidebar\.mobile-open/);
+  assert.equal(/:host-context\(\[dir='rtl'\]\)\s+\.sidebar\s*\{/.test(content), false);
+});
+
+test('mobile sidebar enforces inert when closed and manages focus and Escape dismissal', async () => {
+  const sidebarPath = fileURLToPath(
+    new URL('../apps/admin/src/app/shared/components/sidebar/sidebar.component.ts', import.meta.url)
+  );
+  const topNavPath = fileURLToPath(
+    new URL('../apps/admin/src/app/shared/components/top-nav/top-nav.component.ts', import.meta.url)
+  );
+  const appPath = fileURLToPath(
+    new URL('../apps/admin/src/app/app.component.ts', import.meta.url)
+  );
+
+  const [sidebar, topNav, app] = await Promise.all([
+    readFile(sidebarPath, 'utf8'),
+    readFile(topNavPath, 'utf8'),
+    readFile(appPath, 'utf8')
+  ]);
+
+  assert.match(sidebar, /\[attr\.inert\]="drawerInert\(\)\s*\?\s*''\s*:\s*null"/);
+  assert.match(sidebar, /\[attr\.aria-hidden\]="drawerInert\(\)\s*\?\s*'true'\s*:\s*null"/);
+  assert.match(sidebar, /mobileCloseBtn\(\)\?\.nativeElement\.focus\(\)/);
+  assert.match(topNav, /focusMobileMenuButton\(\)/);
+  assert.match(app, /@HostListener\('document:keydown\.escape'\)/);
+  assert.match(app, /focusMobileMenuButton\(\)/);
+});
+
+test('direction toggle is explicitly labeled as an RTL layout preview', async () => {
+  const topNavPath = fileURLToPath(
+    new URL('../apps/admin/src/app/shared/components/top-nav/top-nav.component.ts', import.meta.url)
+  );
+  const content = await readFile(topNavPath, 'utf8');
+
+  assert.match(content, /RTL Preview/);
+  assert.match(content, /\[attr\.aria-pressed\]="direction\(\)\s*===\s*'rtl'"/);
+  assert.equal(content.includes('AR · RTL'), false);
 });
 
 test('admin source code never uses localStorage or sessionStorage', async () => {

@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, computed, effect, input, output, viewChild } from '@angular/core';
 import { RouterLink, RouterLinkActive } from '@angular/router';
 import { STAFF_NAV_SECTIONS, type NavSection } from '../../../core/navigation.config';
 import { IconComponent } from '../icon/icon.component';
@@ -208,10 +208,11 @@ import { IconComponent } from '../icon/icon.component';
         z-index: 50;
         box-shadow: var(--shadow-md);
       }
-      :host-context([dir='rtl']) .sidebar {
+      :host-context([dir='rtl']) .sidebar:not(.mobile-open) {
         transform: translateX(100%);
       }
-      .sidebar.mobile-open {
+      .sidebar.mobile-open,
+      :host-context([dir='rtl']) .sidebar.mobile-open {
         transform: translateX(0);
       }
       .collapse-btn {
@@ -234,6 +235,10 @@ import { IconComponent } from '../icon/icon.component';
       class="sidebar"
       [class.collapsed]="collapsed()"
       [class.mobile-open]="mobileOpen()"
+      [attr.inert]="drawerInert() ? '' : null"
+      [attr.aria-hidden]="drawerInert() ? 'true' : null"
+      [attr.role]="isMobileViewport() && mobileOpen() ? 'dialog' : null"
+      [attr.aria-modal]="isMobileViewport() && mobileOpen() ? 'true' : null"
       aria-label="Primary staff sidebar"
     >
       <div class="brand-bar">
@@ -262,6 +267,7 @@ import { IconComponent } from '../icon/icon.component';
         </button>
 
         <button
+          #mobileCloseBtn
           type="button"
           class="collapse-btn mobile-close-btn"
           aria-label="Close navigation menu"
@@ -308,7 +314,20 @@ export class SidebarComponent {
   readonly sections = input<readonly NavSection[]>(STAFF_NAV_SECTIONS);
   readonly collapsed = input<boolean>(false);
   readonly mobileOpen = input<boolean>(false);
+  readonly isMobileViewport = input<boolean>(false);
 
   readonly toggleCollapse = output<void>();
   readonly closeMobile = output<void>();
+
+  readonly mobileCloseBtn = viewChild<ElementRef<HTMLButtonElement>>('mobileCloseBtn');
+
+  readonly drawerInert = computed(() => this.isMobileViewport() && !this.mobileOpen());
+
+  constructor() {
+    effect(() => {
+      if (this.isMobileViewport() && this.mobileOpen()) {
+        queueMicrotask(() => this.mobileCloseBtn()?.nativeElement.focus());
+      }
+    });
+  }
 }

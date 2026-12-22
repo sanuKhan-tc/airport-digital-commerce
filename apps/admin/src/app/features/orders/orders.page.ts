@@ -133,9 +133,8 @@ export class OrdersPageComponent {
       options: [
         { label: 'All categories', value: 'all' },
         { label: 'Duty Free', value: 'Duty Free' },
-        { label: 'Lounge Access', value: 'Lounge Access' },
-        { label: 'Airport Shuttle', value: 'Airport Shuttle' },
-        { label: 'Mixed Cart', value: 'Mixed Cart' }
+        { label: 'Travel Retail', value: 'Travel Retail' },
+        { label: 'Airport Shuttle', value: 'Airport Shuttle' }
       ]
     },
     {

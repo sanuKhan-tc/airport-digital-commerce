@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, ElementRef, inject, input, output, signal, viewChild } from '@angular/core';
 import { StaffSessionService } from '../../../core/staff-session.service';
 import { MOCK_NOTICES } from '../../../core/mock-data';
 import { IconComponent } from '../icon/icon.component';
@@ -86,6 +86,11 @@ import { StatusBadgeComponent } from '../status-badge/status-badge.component';
     .dir-btn:hover {
       background: var(--admin-surface-hover);
       color: var(--admin-ink);
+    }
+    .dir-btn.active {
+      background: var(--admin-primary-soft);
+      border-color: var(--admin-primary);
+      color: var(--admin-primary);
     }
     .notice-wrapper {
       position: relative;
@@ -248,9 +253,11 @@ import { StatusBadgeComponent } from '../status-badge/status-badge.component';
     <header class="topbar">
       <div class="left">
         <button
+          #mobileMenuBtn
           type="button"
           class="menu-btn"
           aria-label="Open navigation menu"
+          [attr.aria-expanded]="mobileMenuOpen()"
           (click)="openMobileMenu.emit()"
         >
           <admin-icon name="menu" [size]="20" />
@@ -264,11 +271,14 @@ import { StatusBadgeComponent } from '../status-badge/status-badge.component';
         <button
           type="button"
           class="dir-btn"
-          [attr.aria-label]="direction() === 'ltr' ? 'Switch layout direction to Arabic RTL preview' : 'Switch layout direction to English LTR'"
+          [class.active]="direction() === 'rtl'"
+          [attr.aria-pressed]="direction() === 'rtl'"
+          [attr.aria-label]="direction() === 'ltr' ? 'Enable RTL layout preview (English copy)' : 'Disable RTL layout preview and return to LTR'"
+          title="Layout direction preview only; UI copy remains in English"
           (click)="toggleDirection.emit()"
         >
           <admin-icon name="globe" [size]="15" />
-          <span>{{ direction() === 'ltr' ? 'EN · LTR' : 'AR · RTL' }}</span>
+          <span>{{ direction() === 'ltr' ? 'RTL Preview' : 'RTL Preview: On' }}</span>
         </button>
 
         <div class="notice-wrapper">
@@ -323,10 +333,17 @@ export class TopNavComponent {
   readonly session = inject(StaffSessionService);
   readonly pageTitle = input.required<string>();
   readonly direction = input<'ltr' | 'rtl'>('ltr');
+  readonly mobileMenuOpen = input<boolean>(false);
 
   readonly openMobileMenu = output<void>();
   readonly toggleDirection = output<void>();
 
+  readonly mobileMenuBtn = viewChild<ElementRef<HTMLButtonElement>>('mobileMenuBtn');
+
   readonly noticesOpen = signal(false);
   readonly notices = MOCK_NOTICES;
+
+  focusMobileMenuButton(): void {
+    this.mobileMenuBtn()?.nativeElement.focus();
+  }
 }

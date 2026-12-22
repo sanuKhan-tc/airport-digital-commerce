@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, OnDestroy, OnInit, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, HostListener, OnDestroy, OnInit, inject, signal, viewChild } from '@angular/core';
 import { ActivatedRoute, NavigationEnd, Router, RouterOutlet } from '@angular/router';
 import { Subscription, filter } from 'rxjs';
 import { StaffSessionService } from './core/staff-session.service';
@@ -44,15 +44,17 @@ import { TopNavComponent } from './shared/components/top-nav/top-nav.component';
       <admin-sidebar
         [collapsed]="sidebarCollapsed()"
         [mobileOpen]="mobileMenuOpen()"
+        [isMobileViewport]="isMobileViewport()"
         (toggleCollapse)="sidebarCollapsed.set(!sidebarCollapsed())"
-        (closeMobile)="mobileMenuOpen.set(false)"
+        (closeMobile)="closeMobileMenu(true)"
       />
 
       <div class="main-column">
         <admin-top-nav
           [pageTitle]="pageTitle()"
           [direction]="direction()"
-          (openMobileMenu)="mobileMenuOpen.set(true)"
+          [mobileMenuOpen]="mobileMenuOpen()"
+          (openMobileMenu)="openMobileMenu()"
           (toggleDirection)="toggleDirection()"
         />
 
@@ -69,13 +71,27 @@ export class AppComponent implements OnInit, OnDestroy {
   private readonly session = inject(StaffSessionService);
 
   private navSub: Subscription | null = null;
+  private mobileMediaQuery: MediaQueryList | null = null;
+  private readonly handleViewportChange = (event: MediaQueryListEvent): void => {
+    this.isMobileViewport.set(event.matches);
+    if (!event.matches) {
+      this.mobileMenuOpen.set(false);
+    }
+  };
 
+  readonly topNav = viewChild(TopNavComponent);
   readonly sidebarCollapsed = signal(false);
   readonly mobileMenuOpen = signal(false);
+  readonly isMobileViewport = signal(false);
   readonly direction = signal<'ltr' | 'rtl'>('ltr');
   readonly pageTitle = signal('Dashboard');
 
   ngOnInit(): void {
+    if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+      this.mobileMediaQuery = window.matchMedia('(max-width: 64rem)');
+      this.isMobileViewport.set(this.mobileMediaQuery.matches);
+      this.mobileMediaQuery.addEventListener('change', this.handleViewportChange);
+    }
     void this.session.loadSession();
     this.syncTitle();
     this.navSub = this.router.events
@@ -88,6 +104,26 @@ export class AppComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.navSub?.unsubscribe();
+    this.mobileMediaQuery?.removeEventListener('change', this.handleViewportChange);
+  }
+
+  @HostListener('document:keydown.escape')
+  onEscapeKey(): void {
+    if (this.mobileMenuOpen()) {
+      this.closeMobileMenu(true);
+    }
+  }
+
+  openMobileMenu(): void {
+    this.mobileMenuOpen.set(true);
+  }
+
+  closeMobileMenu(restoreFocus = false): void {
+    if (!this.mobileMenuOpen()) return;
+    this.mobileMenuOpen.set(false);
+    if (restoreFocus && this.isMobileViewport()) {
+      queueMicrotask(() => this.topNav()?.focusMobileMenuButton());
+    }
   }
 
   toggleDirection(): void {
