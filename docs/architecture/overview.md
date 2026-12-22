@@ -49,6 +49,6 @@ Use bounded timeouts, correlation IDs and safe error messages. Retry only safe o
 
 ## Security boundaries
 
-WordPress validates cookie authentication and REST nonces. The plugin checks manage_airport_staff before rendering or responding. Future endpoints must check resource ownership and finer capabilities. Public static assets carry no secrets. The application shell is marked no-store and noindex. Production requires TLS, cache exclusions and security review.
+WordPress validates cookie authentication and REST nonces. The plugin checks manage_airport_staff before rendering or responding. Staff catalog collections also require WooCommerce edit_products; product detail reads check object-specific edit_post. Future endpoints must check resource ownership and finer capabilities. Public static assets carry no secrets. The application shell is marked no-store and noindex. Production requires TLS, cache exclusions and security review.
 
 The Airport Commerce plugin uses Composer PSR-4 autoloading and boots its staff, product and audit modules after dependency checks. Audit and future schema changes use a per-child-site database version. The product metadata hook writes the active site ID on WooCommerce CRUD objects, keeping it compatible with HPOS. Release packaging generates the production autoloader and excludes development dependencies.

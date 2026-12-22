@@ -12,7 +12,7 @@ final class CatalogController {
 
 	public function register() {
 		$permission = static function () {
-			return current_user_can( 'edit_products' );
+			return self::can_manage_catalog();
 		};
 		register_rest_route(
 			'airport-commerce/v1',
@@ -58,7 +58,10 @@ final class CatalogController {
 			'/staff/catalog/products/(?P<product_id>\\d+)',
 			array(
 				'methods'             => \WP_REST_Server::READABLE,
-				'permission_callback' => $permission,
+				'permission_callback' => static function ( $request ) {
+					$product_id = absint( $request->get_param( 'product_id' ) );
+					return current_user_can( 'manage_airport_staff' ) && $product_id > 0 && current_user_can( 'edit_post', $product_id );
+				},
 				'callback'            => array( $this, 'product' ),
 				'args'                => array( 'product_id' => array( 'sanitize_callback' => 'absint' ) ),
 			)
@@ -126,5 +129,9 @@ final class CatalogController {
 
 	private static function is_bounded_integer( $value, $minimum, $maximum ) {
 		return ( is_string( $value ) || is_int( $value ) ) && preg_match( '/^(0|[1-9][0-9]*)$/', (string) $value ) && (int) $value >= $minimum && (int) $value <= $maximum;
+	}
+
+	private static function can_manage_catalog() {
+		return current_user_can( 'manage_airport_staff' ) && current_user_can( 'edit_products' );
 	}
 }

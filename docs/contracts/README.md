@@ -10,7 +10,7 @@ Audit foundation records actor ID, child-site ID, event key, object type and obj
 
 ## Pending contracts
 
-The staff catalog read contract is defined in [catalog-v1.yaml](catalog-v1.yaml). It requires the WordPress `edit_products` capability and returns only data read through WooCommerce on the active child site. Price and stock fields are authoritative snapshots and must not be used as client-controlled inputs. This contract does not define write operations, checkout, payment, age checks or alcohol eligibility.
+The staff catalog read contract is defined in [catalog-v1.yaml](catalog-v1.yaml). Collection and taxonomy reads require both `manage_airport_staff` and WooCommerce's `edit_products`; product detail also checks the current user's object-specific `edit_post` capability for that product. Reads use WooCommerce on the active child site. Price and stock fields are authoritative snapshots and must not be used as client-controlled inputs. This contract does not define write operations, checkout, payment, age checks or alcohol eligibility.
 
 | Contract | Authority | Required evidence |
 | --- | --- | --- |

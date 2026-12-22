@@ -2,7 +2,7 @@
 
 Status: Accepted for WP-002 staff reads; public GraphQL integration remains pending schema verification.
 
-Serve staff catalog reads from versioned WordPress REST endpoints protected by `edit_products`. Read products and variations through WooCommerce CRUD APIs on the active multisite child site. Use WooCommerce's current prices, store currency and inventory state as authoritative response values. Keep all staff catalog responses private and non-cacheable.
+Serve staff catalog reads from versioned WordPress REST endpoints protected by `manage_airport_staff` plus the relevant WooCommerce product capability. Collection and taxonomy reads also require `edit_products`; product detail reads require object-specific `edit_post`. Read products and variations through WooCommerce CRUD APIs on the active multisite child site. Use WooCommerce's current prices, store currency and inventory state as authoritative response values. Keep all staff catalog responses private and non-cacheable.
 
 Expose product categories through WooCommerce's `product_cat` taxonomy and brands through `product_brand` only when registered in the active site. Do not hard-code brand plugin behavior or invent GraphQL fields. Public WPGraphQL/WooGraphQL operations require installed versions and schema evidence from each target environment.
 

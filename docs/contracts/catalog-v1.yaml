@@ -15,7 +15,7 @@ paths:
   /staff/catalog/products:
     get:
       operationId: listStaffCatalogProducts
-      description: Requires the current user to have the WordPress edit_products capability.
+      description: Requires both manage_airport_staff and WooCommerce edit_products.
       parameters:
         - { in: query, name: page, schema: { type: integer, minimum: 1, maximum: 10000, default: 1 } }
         - { in: query, name: per_page, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
@@ -30,11 +30,11 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/ProductPage' }
         '401': { description: Authentication required. }
-        '403': { description: edit_products capability required. }
+        '403': { description: manage_airport_staff and edit_products capabilities required. }
   /staff/catalog/products/{product_id}:
     get:
       operationId: getStaffCatalogProduct
-      description: Product IDs resolve only in the active child site's WooCommerce store.
+      description: Product IDs resolve only in the active child site's WooCommerce store. Requires manage_airport_staff and object-specific edit_post for the product.
       parameters:
         - { in: path, name: product_id, required: true, schema: { type: integer, minimum: 1 } }
       responses:
@@ -45,7 +45,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Product' }
-        '403': { description: edit_products capability required. }
+        '403': { description: manage_airport_staff and object-specific edit_post capabilities required. }
         '404': { description: Product does not exist on the active child site. }
   /staff/catalog/categories:
     get:
@@ -58,7 +58,7 @@ paths:
           content:
             application/json:
               schema: { type: array, items: { $ref: '#/components/schemas/Term' } }
-        '403': { description: edit_products capability required. }
+        '403': { description: manage_airport_staff and edit_products capabilities required. }
   /staff/catalog/brands:
     get:
       operationId: listStaffCatalogBrands
@@ -71,7 +71,7 @@ paths:
           content:
             application/json:
               schema: { type: array, items: { $ref: '#/components/schemas/Term' } }
-        '403': { description: edit_products capability required. }
+        '403': { description: manage_airport_staff and edit_products capabilities required. }
 components:
   securitySchemes:
     wordpressRestNonce:

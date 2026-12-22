@@ -16,6 +16,7 @@ final class FoundationTest extends TestCase {
 		$GLOBALS['airport_test_dbdelta_succeeds'] = true;
 		$GLOBALS['airport_test_site_id'] = 7;
 		$GLOBALS['airport_test_capability'] = true;
+		$GLOBALS['airport_test_capability_results'] = array();
 		$GLOBALS['airport_test_capability_calls'] = array();
 		$GLOBALS['airport_test_routes'] = array();
 		$GLOBALS['airport_test_options'] = array();
@@ -121,11 +122,31 @@ final class FoundationTest extends TestCase {
 		$routes = array_column( $GLOBALS['airport_test_routes'], 1 );
 		self::assertContains( '/staff/catalog/products', $routes );
 		self::assertContains( '/staff/catalog/products/(?P<product_id>\\d+)', $routes );
-		foreach ( array_slice( $GLOBALS['airport_test_routes'], 0, 4 ) as $route ) {
-			$GLOBALS['airport_test_capability'] = false;
-			self::assertFalse( $route[2]['permission_callback']() );
-			self::assertSame( array( 'edit_products', null ), end( $GLOBALS['airport_test_capability_calls'] ) );
+		$GLOBALS['airport_test_capability_results'] = array( 'manage_airport_staff' => false, 'edit_products' => true );
+		self::assertFalse( $GLOBALS['airport_test_routes'][0][2]['permission_callback']() );
+		self::assertSame( array( 'manage_airport_staff', null ), end( $GLOBALS['airport_test_capability_calls'] ) );
+
+		$GLOBALS['airport_test_capability_calls'] = array();
+		$GLOBALS['airport_test_capability_results'] = array( 'manage_airport_staff' => true, 'edit_products' => false );
+		self::assertFalse( $GLOBALS['airport_test_routes'][0][2]['permission_callback']() );
+		self::assertSame( array( 'edit_products', null ), end( $GLOBALS['airport_test_capability_calls'] ) );
+
+		$GLOBALS['airport_test_capability_results'] = array( 'manage_airport_staff' => true, 'edit_products' => true );
+		foreach ( array( 0, 2, 3 ) as $route_index ) {
+			self::assertTrue( $GLOBALS['airport_test_routes'][ $route_index ][2]['permission_callback']() );
 		}
+		$request = new class {
+			public function get_param( $name ) { return 52; }
+		};
+		$GLOBALS['airport_test_capability_results'] = array( 'manage_airport_staff' => false, 'edit_post:52' => true );
+		self::assertFalse( $GLOBALS['airport_test_routes'][1][2]['permission_callback']( $request ) );
+		$GLOBALS['airport_test_capability_results']['manage_airport_staff'] = true;
+		$GLOBALS['airport_test_capability_results']['edit_post:52'] = false;
+		self::assertFalse( $GLOBALS['airport_test_routes'][1][2]['permission_callback']( $request ) );
+		$GLOBALS['airport_test_capability_results']['edit_post:52'] = true;
+		self::assertTrue( $GLOBALS['airport_test_routes'][1][2]['permission_callback']( $request ) );
+		self::assertSame( array( 'edit_post', 52 ), end( $GLOBALS['airport_test_capability_calls'] ) );
+
 		$request = new class {
 			public function get_param( $name ) { return array( 'page' => 1, 'per_page' => 20, 'search' => '', 'category_id' => 0 )[ $name ]; }
 		};
@@ -154,7 +175,8 @@ final class FoundationTest extends TestCase {
 		self::assertSame( 'Brand', $result['items'][0]['brands'][0]['name'] );
 		self::assertSame( 10, $GLOBALS['airport_test_wc_product_args']['limit'] );
 		self::assertSame( 10, $GLOBALS['airport_test_wc_product_args']['offset'] );
-		self::assertSame( array( '4' ), $GLOBALS['airport_test_wc_product_args']['category'] );
+		self::assertSame( 4, $GLOBALS['airport_test_wc_product_args']['product_category_id'] );
+		self::assertArrayNotHasKey( 'category', $GLOBALS['airport_test_wc_product_args'] );
 		self::assertTrue( $GLOBALS['airport_test_wc_product_args']['paginate'] );
 	}
 

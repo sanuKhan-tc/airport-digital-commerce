@@ -62,6 +62,7 @@ $GLOBALS['wpdb'] = $GLOBALS['airport_test_database'];
 $GLOBALS['airport_test_site_id'] = 7;
 $GLOBALS['airport_test_user_id'] = 19;
 $GLOBALS['airport_test_capability'] = true;
+$GLOBALS['airport_test_capability_results'] = array();
 $GLOBALS['airport_test_capability_calls'] = array();
 $GLOBALS['airport_test_routes'] = array();
 $GLOBALS['airport_test_options'] = array();
@@ -79,6 +80,7 @@ $GLOBALS['airport_test_terms'] = array();
 $GLOBALS['airport_test_taxonomies'] = array( 'product_cat', 'product_brand' );
 
 function get_bloginfo( $field ) { return '6.8'; }
+function absint( $value ) { return abs( (int) $value ); }
 function wc_get_product( $product_id ) { return $GLOBALS['airport_test_wc_products_by_site'][ get_current_blog_id() ][ $product_id ] ?? $GLOBALS['airport_test_wc_product_by_id'][ $product_id ] ?? false; }
 function wc_get_products( $args ) { $GLOBALS['airport_test_wc_product_args'] = $args; $products = $GLOBALS['airport_test_wc_products_by_site'][ get_current_blog_id() ] ?? $GLOBALS['airport_test_wc_products']; return (object) array( 'products' => array_values( $products ), 'total' => count( $products ), 'max_num_pages' => 1 ); }
 function get_woocommerce_currency() { return 'AED'; }
@@ -87,6 +89,13 @@ function get_the_terms( $object_id, $taxonomy ) { return $GLOBALS['airport_test_
 function get_terms( $args ) { return $GLOBALS['airport_test_terms'][ $args['taxonomy'] ] ?? array(); }
 function current_user_can( $capability, $object_id = null ) {
 	$GLOBALS['airport_test_capability_calls'][] = array( $capability, $object_id );
+	$key = $capability . ':' . ( null === $object_id ? '' : $object_id );
+	if ( array_key_exists( $key, $GLOBALS['airport_test_capability_results'] ) ) {
+		return $GLOBALS['airport_test_capability_results'][ $key ];
+	}
+	if ( array_key_exists( $capability, $GLOBALS['airport_test_capability_results'] ) ) {
+		return $GLOBALS['airport_test_capability_results'][ $capability ];
+	}
 	return $GLOBALS['airport_test_capability'];
 }
 function wp_die( $message ) { throw new RuntimeException( $message ); }

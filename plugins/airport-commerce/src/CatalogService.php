@@ -18,7 +18,7 @@ final class CatalogService {
 			$args['search'] = $search;
 		}
 		if ( $category_id > 0 ) {
-			$args['category'] = array( (string) $category_id );
+			$args['product_category_id'] = $category_id;
 		}
 
 		$result   = wc_get_products( $args );

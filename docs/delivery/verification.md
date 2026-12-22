@@ -52,7 +52,7 @@ The local WordPress core lives under `C:\xampp\htdocs\airport-commerce-test` and
 | Local schema inspection | Pass — XAMPP reports WordPress 7.2 and WooCommerce 11.4.1; WPGraphQL and WooGraphQL are absent; `product_cat` and `product_brand` are registered |
 | GraphQL integration | Blocked by missing plugins/schema — no GraphQL operation or external field was invented; staff reads use versioned REST and WooCommerce CRUD |
 | PHP lint | Pass — all 13 plugin PHP files, PHP 8.2.12 |
-| `composer test` | Pass — 21 tests, 79 assertions; includes authorization, child-site product lookup, variation, validation, safe error handling, price/stock and taxonomy cases |
+| `composer test` | Pass — 21 tests, 83 assertions; includes staff and product-object capability checks, child-site lookup, WooCommerce category query argument, variation, validation, safe error handling, price/stock and taxonomy cases |
 | `composer standards` | Pass — WordPress-Extra |
 | `composer validate --strict` | Pass |
 | `composer audit --locked` | Pass — no advisories |
@@ -62,7 +62,8 @@ The local WordPress core lives under `C:\xampp\htdocs\airport-commerce-test` and
 | `node scripts/verify-storefront-browser.mjs` | Pass — SEO, link, search, RTL and mobile menu checks; rerun passed after one transient browser assertion failure |
 | `npm run package:plugin` | Pass — release archive contains catalog service, REST controller and Composer autoloader; Windows packaging now selects the native tar executable |
 | Hosted GitHub Actions | Pass — [run 51039496432](https://github.com/sanuKhan-tc/airport-digital-commerce/actions/runs/51039496432), all checks green; GitHub reports a non-blocking Node 20 deprecation warning for checkout/setup-node v4 |
-| Live WP REST integration / staging | Pending — WP-002 branch was not installed into the XAMPP site; staging remains unavailable |
+| Live WP REST / WooCommerce product integration | Pending — WP-002 branch is not installed into XAMPP, and the local site REST/PHP bootstrap timed out during this run. The installed WooCommerce 11.4.1 source confirms `product_category_id` filters `product_cat` by `term_id`; rerun product-query integration after the local site is responsive |
+| Staging | Pending — staging environment remains unavailable |
 | Compliance and shared contract approval | Pending — airport-specific alcohol age, destination, customs and quantity policy; Gemini consumer review of catalog-v1 contract |
 
 ## ADM-001 — Angular Admin Foundation (`feature/adm-001-angular-shell`)
