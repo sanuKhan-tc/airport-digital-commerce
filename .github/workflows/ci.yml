@@ -2,7 +2,7 @@ name: Validate
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, master]
 permissions:
   contents: read
 jobs:
@@ -19,3 +19,14 @@ jobs:
       - run: npm ci
       - run: npm run check
       - run: npm run build
+      - name: Ensure Chromium is available
+        run: |
+          CHROME_BIN="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || command -v chromium-browser || true)"
+          if [ -z "$CHROME_BIN" ]; then
+            sudo apt-get update
+            sudo apt-get install -y chromium-browser || sudo apt-get install -y chromium
+            CHROME_BIN="$(command -v chromium-browser || command -v chromium)"
+          fi
+          echo "CHROME_PATH=$CHROME_BIN" >> "$GITHUB_ENV"
+      - name: Run storefront browser regression tests
+        run: node scripts/verify-storefront-browser.mjs

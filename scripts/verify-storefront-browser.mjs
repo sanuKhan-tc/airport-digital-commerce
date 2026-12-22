@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { existsSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
@@ -14,8 +15,10 @@ const BROWSER_CANDIDATES = [
   process.env.CHROME_PATH,
   'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
   'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
-  '/usr/bin/chromium',
   '/usr/bin/google-chrome',
+  '/usr/bin/google-chrome-stable',
+  '/usr/bin/chromium',
+  '/usr/bin/chromium-browser',
 ].filter(Boolean);
 
 function findBrowser() {
@@ -102,6 +105,7 @@ async function run() {
     stdio: 'ignore',
   });
 
+  const userDataDir = mkdtempSync(join(tmpdir(), 'airport-storefront-cdp-'));
   let browser;
   let cdp;
 
@@ -112,7 +116,10 @@ async function run() {
       browserPath,
       [
         '--headless=new',
+        '--no-sandbox',
+        '--disable-dev-shm-usage',
         '--disable-gpu',
+        `--user-data-dir=${userDataDir}`,
         `--remote-debugging-port=${CDP_PORT}`,
         '--window-size=1440,900',
         `http://127.0.0.1:${PORT}/`,
@@ -260,6 +267,11 @@ async function run() {
     cdp?.close();
     if (browser && !browser.killed) browser.kill();
     if (server && !server.killed) server.kill();
+    try {
+      rmSync(userDataDir, { recursive: true, force: true });
+    } catch {
+      // ignore temp dir cleanup race on Windows
+    }
   }
 }
 
