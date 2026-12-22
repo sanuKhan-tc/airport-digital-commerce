@@ -18,6 +18,16 @@ export function productsRouteMatcher(segments: UrlSegment[]): UrlMatchResult | n
   return null;
 }
 
+export function ordersRouteMatcher(segments: UrlSegment[]): UrlMatchResult | null {
+  if (segments.length === 1 && segments[0].path === 'orders') {
+    return { consumed: segments };
+  }
+  if (segments.length === 2 && segments[0].path === 'orders' && /^\d+$/.test(segments[1].path)) {
+    return { consumed: segments, posParams: { id: segments[1] } };
+  }
+  return null;
+}
+
 export const routes: Routes = [
   {
     path: '',
@@ -51,7 +61,7 @@ export const routes: Routes = [
     data: { title: 'Shuttle Vehicles' }
   },
   {
-    path: 'orders',
+    matcher: ordersRouteMatcher,
     component: OrdersPageComponent,
     data: { title: 'Order Management' }
   },

@@ -29,6 +29,15 @@ import {
   queryMockCatalogPage,
   resolveCatalogApiBase
 } from '../apps/admin/src/app/core/catalog.adapter.ts';
+import {
+  MOCK_STAFF_ORDERS,
+  OrderFetchError,
+  formatOrderMoney,
+  parseOrderPage,
+  parseStaffOrder,
+  queryMockOrderPage,
+  resolveOrdersApiBase
+} from '../apps/admin/src/app/core/orders.adapter.ts';
 
 test('table-utils filters by search query and predicates', () => {
   const result = filterItems(
@@ -246,6 +255,57 @@ test('admin styles consume approved Zayed V2 design tokens', async () => {
   assert.match(styles, /var\(--color-brand-700/);
   assert.match(styles, /var\(--color-action-700/);
   assert.match(styles, /var\(--color-surface-muted/);
+});
+
+test('orders adapter derives WP-003 orders base URL from data-session-url', () => {
+  assert.equal(
+    resolveOrdersApiBase('https://auh.example.test/wp-json/airport-commerce/v1/staff/me'),
+    'https://auh.example.test/wp-json/airport-commerce/v1/staff/orders'
+  );
+  assert.equal(
+    resolveOrdersApiBase('/wp-json/airport-commerce/v1/staff/me/'),
+    '/wp-json/airport-commerce/v1/staff/orders'
+  );
+  assert.equal(
+    resolveOrdersApiBase('/wp-json/airport-commerce/v1/staff/me', '/custom/orders/'),
+    '/custom/orders'
+  );
+  assert.equal(resolveOrdersApiBase(null, null), null);
+});
+
+test('orders adapter validates WP-003 OrderPage and StaffOrder schemas and rejects invalid payloads', () => {
+  const sample = MOCK_STAFF_ORDERS[0];
+  const parsedOrder = parseStaffOrder(sample);
+  assert.equal(parsedOrder.id, sample.id);
+  assert.equal(formatOrderMoney(parsedOrder.totals.currency, parsedOrder.totals.total), 'AED 630.00');
+
+  const parsedPage = parseOrderPage({
+    items: [sample],
+    page: 1,
+    perPage: 20,
+    total: 12,
+    totalPages: 1
+  });
+  assert.equal(parsedPage.items.length, 1);
+  assert.equal(parsedPage.total, 12);
+
+  assert.throws(() => parseStaffOrder({ id: 'bad' }), OrderFetchError);
+  assert.throws(() => parseOrderPage({ items: [{}], page: 1, perPage: 5, total: 1, totalPages: 1 }), OrderFetchError);
+});
+
+test('orders mock query filters by status and search and excludes sensitive PII', () => {
+  const pendingPage = queryMockOrderPage({ page: 1, perPage: 5, search: '', status: 'pending' });
+  assert.ok(pendingPage.items.length >= 1);
+  assert.ok(pendingPage.items.every((o) => o.status === 'pending'));
+
+  const bySku = queryMockOrderPage({ page: 1, perPage: 5, search: 'SHU-AUH-003-FAM', status: 'all' });
+  assert.equal(bySku.items.length, 1);
+  assert.equal(bySku.items[0].id, 2047);
+
+  const serialized = JSON.stringify(MOCK_STAFF_ORDERS).toLowerCase();
+  assert.equal(serialized.includes('passport'), false);
+  assert.equal(serialized.includes('@gmail'), false);
+  assert.equal(serialized.includes('evaly'), false);
 });
 
 test('admin source code never uses localStorage or sessionStorage', async () => {

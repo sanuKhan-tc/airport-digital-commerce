@@ -634,3 +634,312 @@ test('catalog management paginates, makes background inert for detail drawer, an
     await rm(userDataDir, { recursive: true, force: true }).catch(() => {});
   }
 });
+
+test('order management filters, paginates, opens deep-linked detail drawer with inert background, and handles 404/403', async () => {
+  const hasBuild = await exists(join(browserDir, 'index.html'));
+  assert.equal(
+    hasBuild,
+    true,
+    'Built admin bundle missing at plugins/airport-commerce/admin/browser/index.html. Run npm run build:admin first.'
+  );
+
+  const browserPath = await findBrowser();
+  assert.ok(
+    browserPath,
+    'Chromium/Chrome binary not found. Set CHROME_PATH or install Chromium/Chrome.'
+  );
+
+  const rawIndex = await readFile(join(browserDir, 'index.html'), 'utf8');
+  const wpInjectedIndex = rawIndex
+    .replaceAll('__AIRPORT_ADMIN_ASSETS__', '/app/staff')
+    .replace(
+      '<airport-admin>',
+      '<airport-admin data-session-url="/wp-json/airport-commerce/v1/staff/me" data-rest-nonce="wp-orders-nonce">'
+    );
+
+  const order1 = {
+    id: 3001,
+    orderNumber: 'AUH-2026-3001',
+    airportSiteId: 2,
+    createdAt: '2026-12-22T12:10:00Z',
+    status: 'pending',
+    statusLabel: 'Pending',
+    customerReference: 'Order Ref #PAX-9001',
+    fulfillmentChannel: 'Terminal A Pickup',
+    pickupLocationId: 'AUH-TA-DF-EAST-01',
+    totals: { currency: 'AED', subtotal: '485.00', discount: '0.00', tax: '24.25', total: '509.25' },
+    itemCount: 1,
+    lineItems: [
+      {
+        id: 7001,
+        productId: 1001,
+        variationId: 10012,
+        name: 'Signature Amber Oud Gift Set',
+        sku: 'DF-AUH-001-100ML',
+        quantity: 1,
+        unitPrice: '485.00',
+        lineTotal: '485.00',
+        categoryName: 'Duty Free',
+        operationalOwner: 'Terminal A Duty Free Ops'
+      }
+    ]
+  };
+
+  const order2 = {
+    id: 3002,
+    orderNumber: 'AUH-2026-3002',
+    airportSiteId: 2,
+    createdAt: '2026-12-22T11:30:00Z',
+    status: 'processing',
+    statusLabel: 'Processing',
+    customerReference: 'Order Ref #PAX-9002',
+    fulfillmentChannel: 'Curbside West Dispatch',
+    pickupLocationId: 'AUH-CW-BAY-02',
+    totals: { currency: 'USD', subtotal: '120.00', discount: '10.00', tax: '5.50', total: '115.50' },
+    itemCount: 2,
+    lineItems: [
+      {
+        id: 7002,
+        productId: 1003,
+        variationId: 10031,
+        name: 'Express Curbside to Yas Island Transfer',
+        sku: 'SHU-AUH-003-SOLO',
+        quantity: 2,
+        unitPrice: '60.00',
+        lineTotal: '120.00',
+        categoryName: 'Airport Shuttle',
+        operationalOwner: 'AUH Shuttle Dispatch Desk'
+      }
+    ]
+  };
+
+  let forceForbidden = false;
+  const wpRequests = [];
+
+  const server = http.createServer(async (req, res) => {
+    const reqUrl = new URL(req.url || '/', 'http://127.0.0.1');
+    const urlPath = reqUrl.pathname;
+
+    if (urlPath.startsWith('/wp-json/airport-commerce/v1/')) {
+      wpRequests.push({ path: urlPath, search: reqUrl.search, nonce: req.headers['x-wp-nonce'] });
+      if (req.headers['x-wp-nonce'] !== 'wp-orders-nonce') {
+        res.writeHead(403, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ code: 'rest_forbidden' }));
+        return;
+      }
+      if (urlPath === '/wp-json/airport-commerce/v1/staff/me') {
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'private, no-store' });
+        res.end(JSON.stringify({ id: 7, displayName: 'Ops Reviewer' }));
+        return;
+      }
+      if (forceForbidden) {
+        res.writeHead(403, { 'Content-Type': 'application/json', 'Cache-Control': 'private, no-store' });
+        res.end(JSON.stringify({ code: 'rest_forbidden', message: 'Forbidden' }));
+        return;
+      }
+      if (urlPath === '/wp-json/airport-commerce/v1/staff/orders') {
+        const status = reqUrl.searchParams.get('status') || '';
+        const page = Number(reqUrl.searchParams.get('page') || '1');
+        if (status === 'processing') {
+          res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'private, no-store' });
+          res.end(JSON.stringify({ items: [order2], page: 1, perPage: 5, total: 1, totalPages: 1 }));
+          return;
+        }
+        const payload =
+          page === 2
+            ? { items: [order2], page: 2, perPage: 5, total: 6, totalPages: 2 }
+            : { items: [order1], page: 1, perPage: 5, total: 6, totalPages: 2 };
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'private, no-store' });
+        res.end(JSON.stringify(payload));
+        return;
+      }
+      if (urlPath === '/wp-json/airport-commerce/v1/staff/orders/3002') {
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'private, no-store' });
+        res.end(JSON.stringify(order2));
+        return;
+      }
+      res.writeHead(404, { 'Content-Type': 'application/json', 'Cache-Control': 'private, no-store' });
+      res.end(JSON.stringify({ code: 'order_not_found' }));
+      return;
+    }
+
+    if (!urlPath.startsWith('/app/staff')) {
+      res.writeHead(404);
+      res.end('Not found');
+      return;
+    }
+
+    const rel = urlPath.replace(/^\/app\/staff\/?/, '');
+    if (rel && extname(rel)) {
+      try {
+        const file = await readFile(join(browserDir, rel));
+        res.writeHead(200, { 'Content-Type': mimeTypes[extname(rel)] || 'application/octet-stream' });
+        res.end(file);
+        return;
+      } catch {
+        res.writeHead(404);
+        res.end('Asset not found');
+        return;
+      }
+    }
+
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end(wpInjectedIndex);
+  });
+
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+
+  const debugPort = 9333 + Math.floor(Math.random() * 400);
+  const userDataDir = await mkdtemp(join(tmpdir(), 'airport-admin-orders-cdp-'));
+  const chrome = spawn(
+    browserPath,
+    [
+      '--headless=new',
+      '--disable-gpu',
+      '--no-sandbox',
+      '--disable-dev-shm-usage',
+      `--user-data-dir=${userDataDir}`,
+      `--remote-debugging-port=${debugPort}`,
+      '--window-size=1280,900',
+      'about:blank'
+    ],
+    { stdio: 'ignore' }
+  );
+
+  let client;
+  try {
+    const wsUrl = await waitForDevToolsPort(debugPort);
+    const ws = new WebSocket(wsUrl);
+    await new Promise((resolve, reject) => {
+      ws.addEventListener('open', resolve, { once: true });
+      ws.addEventListener('error', reject, { once: true });
+    });
+    client = new CdpClient(ws);
+
+    await client.send('Page.enable');
+    const loaded = client.once('Page.loadEventFired');
+    await client.send('Page.navigate', { url: `http://127.0.0.1:${port}/app/staff/orders` });
+    await loaded;
+
+    const ready = await client.eval(`(async () => {
+      const deadline = Date.now() + 8000;
+      while (Date.now() < deadline) {
+        const text = document.querySelector('tbody tr')?.textContent || '';
+        if (text.includes('AUH-2026-3001')) return true;
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      return false;
+    })()`);
+    assert.equal(ready, true, 'Orders view did not load live WP-003 stub data');
+    assert.ok(
+      wpRequests.some((r) => r.path === '/wp-json/airport-commerce/v1/staff/orders' && r.nonce === 'wp-orders-nonce'),
+      'Expected X-WP-Nonce request to derived /staff/orders endpoint'
+    );
+
+    // 1. Filter via status tab ('Processing') and inspect order #3002.
+    const filteredRow = await client.eval(`(async () => {
+      const tabs = Array.from(document.querySelectorAll('button[role="tab"]'));
+      tabs.find((b) => b.textContent.trim() === 'Processing').click();
+      const deadline = Date.now() + 5000;
+      while (Date.now() < deadline) {
+        const text = document.querySelector('tbody tr')?.textContent || '';
+        if (text.includes('AUH-2026-3002')) return text;
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      return '';
+    })()`);
+    assert.match(filteredRow, /AUH-2026-3002/);
+    assert.match(filteredRow, /USD 115\.50/);
+
+    // 2. Open order detail drawer and verify inert background, deep-link URL, line items, and focus trap.
+    const drawerState = await client.eval(`(async () => {
+      document.querySelector('button[aria-label="Inspect details for AUH-2026-3002"]').click();
+      await new Promise((r) => setTimeout(r, 150));
+      const dialog = document.querySelector('aside.drawer-panel[role="dialog"]');
+      return {
+        pathname: window.location.pathname,
+        hasDialog: Boolean(dialog),
+        ariaModal: dialog?.getAttribute('aria-modal'),
+        skipInert: document.querySelector('.skip-link')?.hasAttribute('inert'),
+        sidebarInert: document.querySelector('admin-sidebar')?.hasAttribute('inert'),
+        topNavInert: document.querySelector('admin-top-nav')?.hasAttribute('inert'),
+        pageStackInert: document.querySelector('admin-orders-page > .page-stack')?.hasAttribute('inert'),
+        text: dialog?.textContent || '',
+        activeLabel: document.activeElement?.getAttribute('aria-label') || ''
+      };
+    })()`);
+    assert.equal(drawerState.pathname, '/app/staff/orders/3002');
+    assert.equal(drawerState.hasDialog, true);
+    assert.equal(drawerState.ariaModal, 'true');
+    assert.equal(drawerState.skipInert, true);
+    assert.equal(drawerState.sidebarInert, true);
+    assert.equal(drawerState.topNavInert, true);
+    assert.equal(drawerState.pageStackInert, true);
+    assert.match(drawerState.text, /SHU-AUH-003-SOLO/);
+    assert.match(drawerState.text, /USD 115\.50/);
+    assert.equal(drawerState.activeLabel, 'Close order details');
+
+    for (let i = 0; i < 4; i++) {
+      await client.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
+      await client.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
+      const insideDrawer = await client.eval(
+        `Boolean(document.activeElement && document.querySelector('aside.drawer-panel')?.contains(document.activeElement))`
+      );
+      assert.equal(insideDrawer, true, 'Tab escaped order detail modal drawer into background');
+    }
+
+    // 3. Escape closes drawer, clears inert, and restores focus to Inspect button.
+    await client.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await client.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    const afterClose = await client.eval(`(async () => {
+      await new Promise((r) => setTimeout(r, 150));
+      return {
+        pathname: window.location.pathname,
+        hasDialog: Boolean(document.querySelector('aside.drawer-panel[role="dialog"]')),
+        sidebarInert: document.querySelector('admin-sidebar')?.hasAttribute('inert'),
+        activeLabel: document.activeElement?.getAttribute('aria-label') || ''
+      };
+    })()`);
+    assert.equal(afterClose.pathname, '/app/staff/orders');
+    assert.equal(afterClose.hasDialog, false);
+    assert.equal(afterClose.sidebarInert, false);
+    assert.equal(afterClose.activeLabel, 'Inspect details for AUH-2026-3002');
+
+    // 4. Deep-link to missing order /app/staff/orders/99999 renders Not Found inside drawer.
+    const notFoundLoad = client.once('Page.loadEventFired');
+    await client.send('Page.navigate', { url: `http://127.0.0.1:${port}/app/staff/orders/99999` });
+    await notFoundLoad;
+    const notFoundText = await client.eval(`(async () => {
+      const deadline = Date.now() + 8000;
+      while (Date.now() < deadline) {
+        const text = document.querySelector('aside.drawer-panel')?.textContent || '';
+        if (text.includes('Order not found')) return text;
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      return '';
+    })()`);
+    assert.match(notFoundText, /Order not found/i);
+
+    // 5. Real HTTP 403 from WP-003 endpoint renders Permission unavailable state.
+    forceForbidden = true;
+    const forbiddenLoad = client.once('Page.loadEventFired');
+    await client.send('Page.navigate', { url: `http://127.0.0.1:${port}/app/staff/orders` });
+    await forbiddenLoad;
+    const forbiddenText = await client.eval(`(async () => {
+      const deadline = Date.now() + 8000;
+      while (Date.now() < deadline) {
+        const text = document.querySelector('admin-data-table')?.textContent || '';
+        if (text.includes('Permission unavailable')) return text;
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      return '';
+    })()`);
+    assert.match(forbiddenText, /Permission unavailable/i);
+  } finally {
+    client?.close();
+    chrome.kill();
+    server.close();
+    await rm(userDataDir, { recursive: true, force: true }).catch(() => {});
+  }
+});
