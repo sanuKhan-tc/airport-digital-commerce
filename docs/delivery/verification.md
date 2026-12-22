@@ -8,7 +8,8 @@
 | FE-002 merge | Pass — [PR #5](https://github.com/sanuKhan-tc/airport-digital-commerce/pull/5), merge `3905878` |
 | ADM-002 merge | Pass — [PR #4](https://github.com/sanuKhan-tc/airport-digital-commerce/pull/4), updated against both catalog merges, merge `b4b698c` |
 | Chromium CI startup fix | Pass — [PR #7](https://github.com/sanuKhan-tc/airport-digital-commerce/pull/7), merge `53ff0b6`; headless DevTools startup wait increased to 30 seconds after intermittent 10-second timeouts |
-| Integrated GitHub Actions | Pass — [master run 51059361896](https://github.com/sanuKhan-tc/airport-digital-commerce/actions/runs/51059361896): PHP lint, Composer audit/validation/tests/standards, npm check/build, plugin packaging, admin browser tests and storefront browser tests |
+| Storefront browser synchronization | Pass — [PR #9](https://github.com/sanuKhan-tc/airport-digital-commerce/pull/9), merge `73132a5`; waits for category results and retries transient page-context errors during navigation |
+| Integrated GitHub Actions | Pass — [master run 51061716972](https://github.com/sanuKhan-tc/airport-digital-commerce/actions/runs/51061716972): PHP lint, Composer audit/validation/tests/standards, npm check/build, plugin packaging, admin browser tests and storefront browser tests |
 | WordPress staging checks | Pending — deployment runbook still requires staging provisioning; no staging endpoint or WordPress environment variables are configured in the verification shell. The WP-002 local REST/product integration attempt timed out against XAMPP; rerun it after the site is responsive. |
 
 ## Initial scaffold
