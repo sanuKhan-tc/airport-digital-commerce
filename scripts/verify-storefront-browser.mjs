@@ -135,8 +135,12 @@ async function run() {
     const waitForCondition = async (expr, timeoutMs = 4000) => {
       const start = Date.now();
       while (Date.now() - start < timeoutMs) {
-        const val = await cdp.eval(expr);
-        if (val) return val;
+        try {
+          const val = await cdp.eval(expr);
+          if (val) return val;
+        } catch {
+          // Navigation briefly destroys the page execution context.
+        }
         await new Promise((r) => setTimeout(r, 100));
       }
       return false;
@@ -227,12 +231,14 @@ async function run() {
     // Filter by Fragrance category
     await cdp.eval(`Array.from(document.querySelectorAll('.catalog-pill')).find((b) => b.textContent.includes('Fragrance'))?.click()`);
     await waitForCondition(`window.location.search.includes('category=fragrance')`);
+    await waitForCondition(`document.querySelectorAll('.zayed-product-card').length === 4`);
     const fragranceCount = await cdp.eval(`document.querySelectorAll('.zayed-product-card').length`);
     assert.equal(fragranceCount, 4, 'Fragrance filter should show 4 fragrance products');
 
     // Filter by Alcohol category
     await cdp.eval(`Array.from(document.querySelectorAll('.catalog-pill')).find((b) => b.textContent.includes('Alcohol'))?.click()`);
     await waitForCondition(`window.location.search.includes('category=alcohol')`);
+    await waitForCondition(`document.querySelectorAll('.zayed-product-card').length === 4`);
     const alcoholCount = await cdp.eval(`document.querySelectorAll('.zayed-product-card').length`);
     assert.equal(alcoholCount, 4, 'Alcohol filter should show 4 alcohol products');
 
