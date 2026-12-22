@@ -94,7 +94,7 @@ final class ProductMetadata {
 	}
 
 	private function posted_key( $raw ) {
-		if ( null === $raw ) {
+		if ( null === $raw || '' === $raw ) {
 			return '';
 		}
 		if ( ! is_string( $raw ) || strlen( $raw ) > 64 || ! preg_match( '/^[a-zA-Z0-9][a-zA-Z0-9_-]*$/', $raw ) ) {

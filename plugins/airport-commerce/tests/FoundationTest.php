@@ -54,6 +54,17 @@ final class FoundationTest extends TestCase {
 		self::assertSame( array( 'edit_products', 0 ), $GLOBALS['airport_test_capability_calls'][0] );
 	}
 
+	public function test_empty_pickup_reference_allows_product_save_and_clears_old_value() {
+		$product = new WC_Product();
+		$product->meta[ ProductMetadata::PICKUP_META ] = 'gate-a';
+		$_POST[ ProductMetadata::PICKUP_META ] = '';
+
+		( new ProductMetadata() )->save( $product );
+
+		self::assertSame( 7, $product->meta[ ProductMetadata::SITE_META ] );
+		self::assertArrayNotHasKey( ProductMetadata::PICKUP_META, $product->meta );
+	}
+
 	public function test_invalid_pickup_reference_is_rejected_before_product_changes() {
 		$product = new WC_Product();
 		$product->meta[ ProductMetadata::SITE_META ] = 7;
