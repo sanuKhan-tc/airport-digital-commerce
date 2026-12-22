@@ -61,6 +61,7 @@ The local WordPress core lives under `C:\xampp\htdocs\airport-commerce-test` and
 | `npm run test:admin:browser` | Pass — 1 browser test |
 | `node scripts/verify-storefront-browser.mjs` | Pass — SEO, link, search, RTL and mobile menu checks; rerun passed after one transient browser assertion failure |
 | `npm run package:plugin` | Pass — release archive contains catalog service, REST controller and Composer autoloader; Windows packaging now selects the native tar executable |
+| Hosted GitHub Actions | Pass — [run 51039496432](https://github.com/sanuKhan-tc/airport-digital-commerce/actions/runs/51039496432), all checks green; GitHub reports a non-blocking Node 20 deprecation warning for checkout/setup-node v4 |
 | Live WP REST integration / staging | Pending — WP-002 branch was not installed into the XAMPP site; staging remains unavailable |
 | Compliance and shared contract approval | Pending — airport-specific alcohol age, destination, customs and quantity policy; Gemini consumer review of catalog-v1 contract |
 
