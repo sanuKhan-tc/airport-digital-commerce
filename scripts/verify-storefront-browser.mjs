@@ -135,8 +135,12 @@ async function run() {
     const waitForCondition = async (expr, timeoutMs = 4000) => {
       const start = Date.now();
       while (Date.now() - start < timeoutMs) {
-        const val = await cdp.eval(expr);
-        if (val) return val;
+        try {
+          const val = await cdp.eval(expr);
+          if (val) return val;
+        } catch {
+          // Navigation briefly destroys the page execution context.
+        }
         await new Promise((r) => setTimeout(r, 100));
       }
       return false;
