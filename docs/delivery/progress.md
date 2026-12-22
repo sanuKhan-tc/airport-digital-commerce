@@ -18,6 +18,7 @@
 | P1-04 Staff role matrix | Pending | Operations approval required |
 | WP-001 WordPress plugin foundation | Implemented | [PR #2](https://github.com/sanuKhan-tc/airport-digital-commerce/pull/2), local XAMPP multisite verified, staging pending |
 | WP-002 Catalog Contract and WooCommerce Backend Foundation | Implemented | [PR #6](https://github.com/sanuKhan-tc/airport-digital-commerce/pull/6) merged; protected WooCommerce CRUD read service, catalog contract and PHPUnit coverage. Live REST/WooCommerce integration, staging, GraphQL schema and compliance policy remain pending in [verification](verification.md#wp-002--catalog-contract-and-woocommerce-backend-foundation) |
+| WP-003 Staff Order Read API | In progress | [Order OpenAPI contract](../contracts/orders-v1.yaml), protected HPOS-aware WooCommerce CRUD read endpoints; validation and review evidence pending |
 
 ## Verification log
 

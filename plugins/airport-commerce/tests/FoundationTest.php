@@ -1,11 +1,13 @@
 <?php
 use AirportCommerce\AuditLogger;
 use AirportCommerce\CatalogService;
+use AirportCommerce\OrderService;
 use AirportCommerce\ProductMetadata;
 use AirportCommerce\Plugin;
 use AirportCommerce\Requirements;
 use AirportCommerce\REST\StaffController;
 use AirportCommerce\REST\CatalogController;
+use AirportCommerce\REST\OrderController;
 use AirportCommerce\Schema;
 use PHPUnit\Framework\TestCase;
 
@@ -19,6 +21,7 @@ final class FoundationTest extends TestCase {
 		$GLOBALS['airport_test_capability_results'] = array();
 		$GLOBALS['airport_test_capability_calls'] = array();
 		$GLOBALS['airport_test_routes'] = array();
+		$GLOBALS['airport_test_filters'] = array();
 		$GLOBALS['airport_test_options'] = array();
 		$GLOBALS['airport_test_site_options'] = array();
 		$GLOBALS['airport_test_is_multisite'] = false;
@@ -29,6 +32,9 @@ final class FoundationTest extends TestCase {
 		$GLOBALS['airport_test_wc_products'] = array();
 		$GLOBALS['airport_test_wc_product_by_id'] = array();
 		$GLOBALS['airport_test_wc_products_by_site'] = array();
+		$GLOBALS['airport_test_orders_by_site'] = array();
+		$GLOBALS['airport_test_order_result'] = null;
+		$GLOBALS['airport_test_order_query_error'] = false;
 		$GLOBALS['airport_test_terms'] = array();
 		$GLOBALS['airport_test_taxonomies'] = array( 'product_cat', 'product_brand' );
 		$GLOBALS['wpdb']->columns = array();
@@ -216,6 +222,127 @@ final class FoundationTest extends TestCase {
 		$result = $GLOBALS['airport_test_routes'][2][2]['callback']();
 		self::assertInstanceOf( WP_Error::class, $result );
 		self::assertSame( 'catalog_terms_unavailable', $result->code );
+	}
+
+	public function test_staff_order_routes_require_staff_and_woocommerce_order_capabilities() {
+		$controller = new OrderController();
+		$controller->register();
+		$routes = array_column( $GLOBALS['airport_test_routes'], 1 );
+		self::assertContains( '/staff/orders', $routes );
+		self::assertContains( '/staff/orders/(?P<order_id>\\d+)', $routes );
+		$list_route = $GLOBALS['airport_test_routes'][0][2];
+		$GLOBALS['airport_test_capability_results'] = array( 'manage_airport_staff' => false, 'edit_shop_orders' => true );
+		self::assertFalse( $list_route['permission_callback']() );
+		self::assertSame( array( 'manage_airport_staff', null ), end( $GLOBALS['airport_test_capability_calls'] ) );
+		$GLOBALS['airport_test_capability_results'] = array( 'manage_airport_staff' => true, 'edit_shop_orders' => false );
+		self::assertFalse( $list_route['permission_callback']() );
+		self::assertSame( array( 'edit_shop_orders', null ), end( $GLOBALS['airport_test_capability_calls'] ) );
+		$GLOBALS['airport_test_capability_results'] = array( 'manage_airport_staff' => true, 'edit_shop_orders' => true );
+		self::assertTrue( $list_route['permission_callback']() );
+
+		$detail_request = new class {
+			public function get_param( $name ) { return 91; }
+		};
+		$GLOBALS['airport_test_orders_by_site'][7][91] = new WC_Order();
+		$GLOBALS['airport_test_capability_results']['edit_shop_order:91'] = false;
+		$denied = $controller->order( $detail_request );
+		self::assertInstanceOf( WP_Error::class, $denied );
+		self::assertSame( 'staff_order_forbidden', $denied->code );
+		$cached_denial = $GLOBALS['airport_test_filters']['rest_post_dispatch'][0]( $denied, null, new class { public function get_route() { return '/airport-commerce/v1/staff/orders/91'; } } );
+		self::assertSame( 'private, no-store', $cached_denial->headers['Cache-Control'] );
+		$GLOBALS['airport_test_capability_results']['edit_shop_order:91'] = true;
+		self::assertSame( 'A-0091', $controller->order( $detail_request )->data['number'] );
+		self::assertSame( array( 'edit_shop_order', 91 ), end( $GLOBALS['airport_test_capability_calls'] ) );
+	}
+
+	public function test_order_list_uses_scoped_hpos_query_and_supported_filters() {
+		$order = new WC_Order();
+		$order->items = array( new WC_Order_Item_Product() );
+		$GLOBALS['airport_test_orders_by_site'] = array(
+			7 => array( 91 => $order ),
+			8 => array(),
+		);
+		$request = new class {
+			public function get_param( $name ) {
+				return array( 'page' => 2, 'per_page' => 10, 'search' => 'A-0091', 'status' => 'processing', 'fulfillment_status' => '' )[ $name ];
+			}
+		};
+
+		$controller = new OrderController();
+		$controller->register();
+		$result = $controller->orders( $request );
+
+		self::assertSame( 1, count( $result->data['items'] ) );
+		self::assertSame( 2, $result->data['page'] );
+		self::assertSame( 7, get_current_blog_id() );
+		self::assertSame( 'shop_order', $GLOBALS['airport_test_order_args']['type'] );
+		self::assertSame( 2, $GLOBALS['airport_test_order_args']['page'] );
+		self::assertSame( 10, $GLOBALS['airport_test_order_args']['limit'] );
+		self::assertSame( 'A-0091', $GLOBALS['airport_test_order_args']['s'] );
+		self::assertSame( array( 'wc-processing' ), $GLOBALS['airport_test_order_args']['status'] );
+		$cached = $GLOBALS['airport_test_filters']['rest_post_dispatch'][0]( $result, null, new class { public function get_route() { return '/airport-commerce/v1/staff/orders'; } } );
+		self::assertSame( 'private, no-store', $cached->headers['Cache-Control'] );
+		$GLOBALS['airport_test_site_id'] = 8;
+		self::assertSame( array(), $controller->orders( $request )->data['items'] );
+	}
+
+	public function test_order_contract_contains_minimal_line_items_and_no_customer_or_payment_data() {
+		$order = new WC_Order();
+		$order->items = array( new WC_Order_Item_Product() );
+		$result = ( new OrderService() )->order( $order );
+
+		self::assertSame( array( 'id', 'number', 'createdAt', 'status', 'fulfillmentStatus', 'currency', 'total', 'lineItems' ), array_keys( $result ) );
+		self::assertSame( 'processing', $result['status'] );
+		self::assertSame( 'AED', $result['currency'] );
+		self::assertSame( '24.50', $result['total'] );
+		self::assertNull( $result['fulfillmentStatus'] );
+		self::assertSame(
+			array( 'id' => 7, 'productId' => 42, 'name' => 'Test perfume', 'quantity' => 2, 'total' => '24.50' ),
+			$result['lineItems'][0]
+		);
+		self::assertArrayNotHasKey( 'customer', $result );
+		self::assertArrayNotHasKey( 'billing', $result );
+		self::assertArrayNotHasKey( 'paymentMethod', $result );
+	}
+
+	public function test_order_detail_is_site_local_and_missing_order_is_not_found() {
+		$GLOBALS['airport_test_orders_by_site'] = array( 7 => array(), 8 => array( 91 => new WC_Order() ) );
+		$result = ( new OrderService() )->order( wc_get_order( 91 ) );
+		self::assertInstanceOf( WP_Error::class, $result );
+		self::assertSame( 'staff_order_not_found', $result->code );
+		$GLOBALS['airport_test_site_id'] = 8;
+		self::assertSame( 91, ( new OrderService() )->order( wc_get_order( 91 ) )['id'] );
+	}
+
+	public function test_order_query_errors_are_safe_and_order_status_is_validated() {
+		$controller = new OrderController();
+		$controller->register();
+		$list_args = $GLOBALS['airport_test_routes'][0][2]['args'];
+		self::assertTrue( $list_args['status']['validate_callback']( 'processing' ) );
+		self::assertFalse( $list_args['status']['validate_callback']( 'not-a-status' ) );
+		self::assertFalse( $list_args['fulfillment_status']['validate_callback']( 'unsupported' ) );
+		self::assertFalse( $list_args['page']['validate_callback']( 0 ) );
+		self::assertFalse( $list_args['per_page']['validate_callback']( 101 ) );
+		self::assertFalse( $list_args['search']['validate_callback']( str_repeat( 'x', 101 ) ) );
+		$GLOBALS['airport_test_order_query_error'] = true;
+		$request = new class {
+			public function get_param( $name ) { return array( 'page' => 1, 'per_page' => 20, 'search' => '', 'status' => '', 'fulfillment_status' => '' )[ $name ]; }
+		};
+		$error = $controller->orders( $request );
+		self::assertInstanceOf( WP_Error::class, $error );
+		self::assertSame( 'staff_orders_unavailable', $error->code );
+		self::assertSame( 'private, no-store', $GLOBALS['airport_test_filters']['rest_post_dispatch'][0]( $error, null, new class { public function get_route() { return '/airport-commerce/v1/staff/orders'; } } )->headers['Cache-Control'] );
+		$GLOBALS['airport_test_order_query_error'] = false;
+		$GLOBALS['airport_test_order_result'] = new WP_Error( 'private_database_detail' );
+		self::assertSame( 'staff_orders_unavailable', $controller->orders( $request )->code );
+	}
+
+	public function test_non_order_types_are_not_returned() {
+		$order = new WC_Order();
+		$order->type = 'shop_order_refund';
+		$result = ( new OrderService() )->order( $order );
+		self::assertInstanceOf( WP_Error::class, $result );
+		self::assertSame( 'staff_order_not_found', $result->code );
 	}
 
 	public function test_audit_events_store_only_scoped_identifiers() {

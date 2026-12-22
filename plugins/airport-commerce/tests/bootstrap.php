@@ -44,6 +44,26 @@ class WC_Product_Variable extends WC_Product {
 	public function get_type() { return 'variable'; }
 	public function get_children() { return array( 43 ); }
 }
+class WC_Order {
+	public $id = 91;
+	public $type = 'shop_order';
+	public $items = array();
+	public function get_id() { return $this->id; }
+	public function get_type() { return $this->type; }
+	public function get_items( $type = '' ) { return $this->items; }
+	public function get_order_number() { return 'A-0091'; }
+	public function get_date_created() { return new DateTimeImmutable( '2026-12-22T12:00:00+04:00' ); }
+	public function get_status() { return 'processing'; }
+	public function get_currency() { return 'AED'; }
+	public function get_total() { return '24.50'; }
+}
+class WC_Order_Item_Product {
+	public function get_id() { return 7; }
+	public function get_product_id() { return 42; }
+	public function get_name() { return 'Test perfume'; }
+	public function get_quantity() { return 2; }
+	public function get_total() { return '24.50'; }
+}
 class AirportCommerceTestDatabase {
 	public $prefix = 'wp_7_';
 	public $inserted = array();
@@ -65,6 +85,7 @@ $GLOBALS['airport_test_capability'] = true;
 $GLOBALS['airport_test_capability_results'] = array();
 $GLOBALS['airport_test_capability_calls'] = array();
 $GLOBALS['airport_test_routes'] = array();
+$GLOBALS['airport_test_filters'] = array();
 $GLOBALS['airport_test_options'] = array();
 $GLOBALS['airport_test_site_options'] = array();
 $GLOBALS['airport_test_is_multisite'] = false;
@@ -76,6 +97,9 @@ $GLOBALS['airport_test_dbdelta_succeeds'] = true;
 $GLOBALS['airport_test_wc_products'] = array();
 $GLOBALS['airport_test_wc_product_by_id'] = array();
 $GLOBALS['airport_test_wc_products_by_site'] = array();
+$GLOBALS['airport_test_orders_by_site'] = array();
+$GLOBALS['airport_test_order_result'] = null;
+$GLOBALS['airport_test_order_query_error'] = false;
 $GLOBALS['airport_test_terms'] = array();
 $GLOBALS['airport_test_taxonomies'] = array( 'product_cat', 'product_brand' );
 
@@ -83,6 +107,15 @@ function get_bloginfo( $field ) { return '6.8'; }
 function absint( $value ) { return abs( (int) $value ); }
 function wc_get_product( $product_id ) { return $GLOBALS['airport_test_wc_products_by_site'][ get_current_blog_id() ][ $product_id ] ?? $GLOBALS['airport_test_wc_product_by_id'][ $product_id ] ?? false; }
 function wc_get_products( $args ) { $GLOBALS['airport_test_wc_product_args'] = $args; $products = $GLOBALS['airport_test_wc_products_by_site'][ get_current_blog_id() ] ?? $GLOBALS['airport_test_wc_products']; return (object) array( 'products' => array_values( $products ), 'total' => count( $products ), 'max_num_pages' => 1 ); }
+function wc_get_orders( $args ) {
+	$GLOBALS['airport_test_order_args'] = $args;
+	if ( $GLOBALS['airport_test_order_query_error'] ) {
+		throw new RuntimeException( 'Private database error.' );
+	}
+	return null !== $GLOBALS['airport_test_order_result'] ? $GLOBALS['airport_test_order_result'] : (object) array( 'orders' => array_values( $GLOBALS['airport_test_orders_by_site'][ get_current_blog_id() ] ?? array() ), 'total' => count( $GLOBALS['airport_test_orders_by_site'][ get_current_blog_id() ] ?? array() ), 'max_num_pages' => 1 );
+}
+function wc_get_order( $order_id ) { return $GLOBALS['airport_test_orders_by_site'][ get_current_blog_id() ][ $order_id ] ?? false; }
+function wc_get_order_statuses() { return array( 'wc-pending' => 'Pending', 'wc-processing' => 'Processing', 'wc-completed' => 'Completed', 'wc-cancelled' => 'Cancelled' ); }
 function get_woocommerce_currency() { return 'AED'; }
 function taxonomy_exists( $taxonomy ) { return in_array( $taxonomy, $GLOBALS['airport_test_taxonomies'], true ); }
 function get_the_terms( $object_id, $taxonomy ) { return $GLOBALS['airport_test_terms'][ $taxonomy ] ?? array(); }
@@ -150,9 +183,21 @@ function __( $text ) { return $text; }
 function esc_html__( $text ) { return $text; }
 function esc_html( $text ) { return $text; }
 function register_rest_route( $namespace, $route, $args ) { $GLOBALS['airport_test_routes'][] = array( $namespace, $route, $args ); }
+function add_filter( $tag, $callback, $priority = 10, $accepted_args = 1 ) { $GLOBALS['airport_test_filters'][ $tag ][] = $callback; }
 function wp_get_current_user() { return (object) array( 'ID' => 19, 'display_name' => 'Airport Staff' ); }
 function rest_ensure_response( $data ) {
+	if ( $data instanceof WP_Error ) {
+		return $data;
+	}
 	return new class( $data ) {
+		public $data;
+		public $headers = array();
+		public function __construct( $data ) { $this->data = $data; }
+		public function header( $key, $value ) { $this->headers[ $key ] = $value; }
+	};
+}
+function rest_convert_error_to_response( $error ) {
+	return new class( $error ) {
 		public $data;
 		public $headers = array();
 		public function __construct( $data ) { $this->data = $data; }
@@ -165,5 +210,7 @@ require_once dirname( __DIR__ ) . '/src/Schema.php';
 require_once dirname( __DIR__ ) . '/src/AuditLogger.php';
 require_once dirname( __DIR__ ) . '/src/ProductMetadata.php';
 require_once dirname( __DIR__ ) . '/src/CatalogService.php';
+require_once dirname( __DIR__ ) . '/src/OrderService.php';
 require_once dirname( __DIR__ ) . '/src/REST/StaffController.php';
 require_once dirname( __DIR__ ) . '/src/REST/CatalogController.php';
+require_once dirname( __DIR__ ) . '/src/REST/OrderController.php';

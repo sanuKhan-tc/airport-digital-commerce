@@ -121,3 +121,19 @@ The local WordPress core lives under `C:\xampp\htdocs\airport-commerce-test` and
 | `npm test` | Pass — 15/15 Node tests (`scripts/airport.test.mjs`, `scripts/admin.test.mjs`, `scripts/storefront.test.mjs`), covering catalog category/brand filters, search, sorting, pagination, stock states, PDP lookup, gallery asset disk presence, and root-relative fragment links |
 | `node scripts/verify-storefront-browser.mjs` | Pass — Verified in live headless Edge (CDP) against production build: `/shopping` `noindex, nofollow`, pagination (Page 1→2), Fragrance & Alcohol category filters, root-relative nested fragment link (`/#shuttle-services`), `/shopping/product/montblanc-star-oud` gallery thumbnail switching & stock state, alcohol PDP provisional mock 21+ notice, HTTP `404` + localized 404 page on `/shopping/product/does-not-exist`, `/ar/shopping` RTL, client-side EN→AR/RTL switch, and 390px mobile layout with zero horizontal overflow + focus traps |
 | Boundary compliance | Pages Router + FaustWP + Apollo Client 3 preserved; mock pages remain `noindex, nofollow`; no cart, checkout, payment, booking, WordPress plugin, or Angular changes |
+
+## WP-003 — Staff Order Read API (`feature/wp-003-staff-order-api`)
+
+| Check | Result |
+| --- | --- |
+| PHP lint | Pass — all 15 plugin PHP files, PHP 8.2.12 |
+| `composer test` | Pass — 27 tests, 129 assertions covering staff/order capabilities, site-local queries, pagination and filters, minimal line items, missing orders, safe errors and private no-store headers |
+| `composer validate --strict` | Pass |
+| `composer audit --locked` | Pass — no advisories |
+| `composer standards` | Local Windows run blocked by CRLF line endings across tracked plugin PHP files; both new PHP source files pass targeted PHPCS. Hosted Linux CI remains the full WordPress-Extra standards check. |
+| `npm run check` | Pass — storefront and admin TypeScript checks, 19 Node tests |
+| `npm run build` | Pass — Next.js storefront and Angular admin production builds |
+| `npm run test:admin:browser` | Pass — 2/2 browser tests |
+| `node scripts/verify-storefront-browser.mjs` | Pass — storefront browser regression checks |
+| `npm run package:plugin` | Pass — plugin release package created |
+| Live WordPress/WooCommerce order integration | Pending — unauthenticated XAMPP REST probe timed out without a response; no staging endpoint is configured. HPOS and native fulfillment behavior still need live request verification. |

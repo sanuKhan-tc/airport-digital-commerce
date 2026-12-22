@@ -7,7 +7,7 @@
 | CMS and catalog | WordPress / WooCommerce child site | Public approved fields |
 | Stock and pricing | WooCommerce or approved inventory service | Public display, server validation |
 | Booking capacity | Booking service or custom plugin | Authorized reservation operations |
-| Orders and fulfillment | WooCommerce and category operations | Customer ownership or staff capability |
+| Orders and fulfillment | WooCommerce and category operations | Customer ownership or staff capability; staff reads require `manage_airport_staff` plus WooCommerce order permissions |
 | Payments | Payment provider | Verified server callbacks |
 | Traveler details | Approved protected data store | Minimum necessary access |
 | Staff identity | WordPress starter | Capability-protected REST |
