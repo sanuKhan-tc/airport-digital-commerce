@@ -14,6 +14,8 @@ Angular development uses the CLI server, usually port 4200 under `/app/staff/`. 
 
 Run `npm run check` for TypeScript checks and Node tests. Run `npm run build` for both applications. The Angular build places deployable assets inside the plugin at `plugins/airport-commerce/admin/browser/`. PHP and WordPress integration checks require a separate WordPress test environment.
 
+For the WordPress plugin, run `composer install`, `composer test` and `composer standards` from `plugins/airport-commerce`. `npm run package:plugin` creates the Composer autoloader for the release archive. Keep generated `vendor/`, Angular assets and release archives out of Git.
+
 ## Layout
 
 | Path | Purpose | Owner |

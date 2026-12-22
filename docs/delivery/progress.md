@@ -12,6 +12,7 @@
 | P1-02 Hosting and domain configuration | Pending | WP Engine account configuration required |
 | P1-03 Integration contracts | Pending | Schema and provider decisions required |
 | P1-04 Staff role matrix | Pending | Operations approval required |
+| WP-001 WordPress plugin foundation | In progress | Feature branch implementation; local PHP checks recorded in verification log, WordPress integration pending |
 
 ## Verification log
 

@@ -14,8 +14,24 @@ jobs:
         with:
           node-version-file: .nvmrc
           cache: npm
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.2'
+          tools: composer
       - run: php -l plugins/airport-commerce/airport-commerce.php
       - run: php -l plugins/airport-commerce/includes/staff.php
+      - run: find plugins/airport-commerce/src plugins/airport-commerce/tests -type f -name '*.php' -print0 | xargs -0 -n1 php -l
+      - run: composer install --no-interaction
+        working-directory: plugins/airport-commerce
+      - run: composer audit --locked
+        working-directory: plugins/airport-commerce
+      - run: composer validate --strict
+        working-directory: plugins/airport-commerce
+      - run: composer test
+        working-directory: plugins/airport-commerce
+      - run: composer standards
+        working-directory: plugins/airport-commerce
       - run: npm ci
       - run: npm run check
       - run: npm run build
+      - run: npm run package:plugin

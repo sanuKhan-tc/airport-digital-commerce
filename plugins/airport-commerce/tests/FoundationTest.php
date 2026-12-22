@@ -1,0 +1,103 @@
+<?php
+use AirportCommerce\AuditLogger;
+use AirportCommerce\ProductMetadata;
+use AirportCommerce\Plugin;
+use AirportCommerce\Requirements;
+use AirportCommerce\REST\StaffController;
+use AirportCommerce\Schema;
+use PHPUnit\Framework\TestCase;
+
+final class FoundationTest extends TestCase {
+	protected function setUp(): void {
+		$_POST = array( 'airport_commerce_product_metadata_nonce' => 'valid-nonce' );
+		$GLOBALS['airport_test_options'] = array();
+		$GLOBALS['airport_test_dbdelta_succeeds'] = true;
+		$GLOBALS['airport_test_capability'] = true;
+		$GLOBALS['airport_test_routes'] = array();
+		$GLOBALS['wpdb']->columns = array();
+		$GLOBALS['wpdb']->inserted = array();
+	}
+
+	public function test_product_metadata_is_bound_to_the_current_site_and_validated() {
+		$product = new WC_Product();
+		$_POST[ ProductMetadata::OWNER_META ] = '  Retail Ops  ';
+		$_POST[ ProductMetadata::PICKUP_META ] = 'Gate-A_2';
+
+		( new ProductMetadata() )->save( $product );
+
+		self::assertSame( 7, $product->meta[ ProductMetadata::SITE_META ] );
+		self::assertSame( 'Retail Ops', $product->meta[ ProductMetadata::OWNER_META ] );
+		self::assertSame( 'gate-a_2', $product->meta[ ProductMetadata::PICKUP_META ] );
+		self::assertSame( 'product_metadata_updated', $GLOBALS['wpdb']->inserted[1]['event'] );
+	}
+
+	public function test_invalid_pickup_reference_is_rejected_before_product_changes() {
+		$product = new WC_Product();
+		$product->meta[ ProductMetadata::SITE_META ] = 7;
+		$_POST[ ProductMetadata::PICKUP_META ] = 'gate one';
+
+		$this->expectException( RuntimeException::class );
+		( new ProductMetadata() )->save( $product );
+	}
+
+	public function test_malformed_nonce_and_missing_edit_capability_fail_closed() {
+		$product = new WC_Product();
+		$_POST['airport_commerce_product_metadata_nonce'] = array( 'invalid' );
+		( new ProductMetadata() )->save( $product );
+		self::assertArrayNotHasKey( ProductMetadata::SITE_META, $product->meta );
+
+		$_POST['airport_commerce_product_metadata_nonce'] = 'valid-nonce';
+		$GLOBALS['airport_test_capability'] = false;
+		( new ProductMetadata() )->save( $product );
+		self::assertArrayNotHasKey( ProductMetadata::SITE_META, $product->meta );
+	}
+
+	public function test_staff_route_requires_capability_and_disables_caching() {
+		$controller = new StaffController();
+		$controller->register();
+		$route = $GLOBALS['airport_test_routes'][0][2];
+
+		$GLOBALS['airport_test_capability'] = false;
+		self::assertFalse( $route['permission_callback']() );
+		$GLOBALS['airport_test_capability'] = true;
+		$response = $route['callback']();
+		self::assertSame( 'private, no-store', $response->headers['Cache-Control'] );
+		self::assertSame( array( 'id' => 19, 'displayName' => 'Airport Staff' ), $response->data );
+	}
+
+	public function test_audit_events_store_only_scoped_identifiers() {
+		self::assertTrue( ( new AuditLogger() )->record( 'product_metadata_updated', 'product', 91 ) );
+		list( $table, $data ) = $GLOBALS['wpdb']->inserted;
+		self::assertSame( 'wp_7_airport_commerce_audit', $table );
+		self::assertSame( 7, $data['site_id'] );
+		self::assertSame( 19, $data['actor_user_id'] );
+		self::assertArrayNotHasKey( 'customer_email', $data );
+		self::assertFalse( ( new AuditLogger() )->record( 'order updated', 'order', 91 ) );
+		self::assertFalse( ( new AuditLogger() )->record( 'customer_email_jane', 'product', 91 ) );
+	}
+
+	public function test_requirements_detect_missing_woocommerce() {
+		self::assertSame( array(), Requirements::errors() );
+		self::assertFalse( Requirements::woocommerce_available() );
+	}
+
+	public function test_activation_reports_missing_woocommerce_without_fatal_error() {
+		$this->expectException( RuntimeException::class );
+		$this->expectExceptionMessage( 'WooCommerce must be active' );
+		Plugin::activate();
+	}
+
+	public function test_schema_version_advances_only_after_table_creation() {
+		Schema::maybe_upgrade();
+		self::assertSame( '1', $GLOBALS['airport_test_options']['airport_commerce_db_version'] );
+		self::assertContains( 'site_id', $GLOBALS['wpdb']->columns );
+	}
+
+	public function test_schema_failure_leaves_version_ready_for_retry() {
+		$GLOBALS['airport_test_dbdelta_succeeds'] = false;
+
+		Schema::maybe_upgrade();
+
+		self::assertArrayNotHasKey( 'airport_commerce_db_version', $GLOBALS['airport_test_options'] );
+	}
+}

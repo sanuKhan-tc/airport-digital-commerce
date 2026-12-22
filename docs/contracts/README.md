@@ -4,6 +4,10 @@
 
 GET /wp-json/airport-commerce/v1/staff/me requires a logged-in WordPress user with manage_airport_staff and a valid REST nonce for cookie authentication. Returns id and displayName. The shell supplies the endpoint and nonce. This is a starter identity endpoint, not a staff directory.
 
+The WooCommerce product editor stores `_airport_site_id` from the active WordPress child site, plus optional `_airport_operational_owner` and `_airport_pickup_location_id` references. Owner labels are plain text capped at 100 bytes. Pickup references accept a 1–64 character airport-local key using letters, numbers, hyphens and underscores. Product metadata changes require an edit capability and a dedicated nonce. The pickup reference is format-validated only. A location registry and cross-record reference check require an approved pickup contract.
+
+Audit foundation records actor ID, child-site ID, event key, object type and object ID in a site-prefixed table. It does not accept arbitrary payloads and never records field values, credentials or customer contact data. Audit retention and access policy remain pending approval.
+
 ## Pending contracts
 
 | Contract | Authority | Required evidence |
