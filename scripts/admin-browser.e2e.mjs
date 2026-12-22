@@ -132,7 +132,7 @@ class CdpClient {
 }
 
 async function waitForDevToolsPort(port) {
-  const deadline = Date.now() + 10000;
+  const deadline = Date.now() + 30000;
   while (Date.now() < deadline) {
     try {
       const res = await fetch(`http://127.0.0.1:${port}/json/list`);
