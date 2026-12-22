@@ -30,4 +30,4 @@ No live WordPress, payment, booking or production deployment was tested.
 | `composer validate --strict` | Pass |
 | `composer audit --locked` | Pass, no advisories found |
 | WordPress/WooCommerce integration | Pending, no local WordPress test site available |
-| `npm ci`, `npm run check`, `npm run build`, `npm run package:plugin` (GitHub Actions, Node 24) | Pass, [CI run](https://github.com/sanuKhan-tc/airport-digital-commerce/actions/runs/51019840679) |
+| `npm ci`, `npm run check`, `npm run build`, `npm run package:plugin` (GitHub Actions, Node 24) | Pass, [CI run](https://github.com/sanuKhan-tc/airport-digital-commerce/actions/runs/51022526519) |

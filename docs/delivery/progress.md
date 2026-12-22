@@ -12,7 +12,7 @@
 | P1-02 Hosting and domain configuration | Pending | WP Engine account configuration required |
 | P1-03 Integration contracts | Pending | Schema and provider decisions required |
 | P1-04 Staff role matrix | Pending | Operations approval required |
-| WP-001 WordPress plugin foundation | In progress | [PR #2](https://github.com/sanuKhan-tc/airport-digital-commerce/pull/2), [CI run](https://github.com/sanuKhan-tc/airport-digital-commerce/actions/runs/51019840679) passed, WordPress integration pending |
+| WP-001 WordPress plugin foundation | In progress | [PR #2](https://github.com/sanuKhan-tc/airport-digital-commerce/pull/2), [CI run](https://github.com/sanuKhan-tc/airport-digital-commerce/actions/runs/51022526519) passed, WordPress integration pending |
 
 ## Verification log
 
