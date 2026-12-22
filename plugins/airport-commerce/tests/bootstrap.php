@@ -41,28 +41,67 @@ $GLOBALS['wpdb'] = $GLOBALS['airport_test_database'];
 $GLOBALS['airport_test_site_id'] = 7;
 $GLOBALS['airport_test_user_id'] = 19;
 $GLOBALS['airport_test_capability'] = true;
+$GLOBALS['airport_test_capability_calls'] = array();
 $GLOBALS['airport_test_routes'] = array();
 $GLOBALS['airport_test_options'] = array();
+$GLOBALS['airport_test_site_options'] = array();
+$GLOBALS['airport_test_is_multisite'] = false;
+$GLOBALS['airport_test_site_ids'] = array();
+$GLOBALS['airport_test_blog_stack'] = array();
+$GLOBALS['airport_test_flushes'] = array();
+$GLOBALS['airport_test_route_registered'] = false;
 $GLOBALS['airport_test_dbdelta_succeeds'] = true;
 
 function get_bloginfo( $field ) { return '6.8'; }
 function wc_get_product() { return true; }
-function current_user_can( $capability, $object_id = null ) { return $GLOBALS['airport_test_capability']; }
+function current_user_can( $capability, $object_id = null ) {
+	$GLOBALS['airport_test_capability_calls'][] = array( $capability, $object_id );
+	return $GLOBALS['airport_test_capability'];
+}
 function wp_die( $message ) { throw new RuntimeException( $message ); }
 function get_role( $name ) {
 	return new class {
 		public function add_cap( $capability ) {}
 	};
 }
-function is_multisite() { return false; }
-function airport_commerce_register_staff_route() {}
-function flush_rewrite_rules() {}
+function is_multisite() { return $GLOBALS['airport_test_is_multisite']; }
+function get_sites( $args ) { return $GLOBALS['airport_test_site_ids']; }
+function switch_to_blog( $site_id ) {
+	$GLOBALS['airport_test_blog_stack'][] = $GLOBALS['airport_test_site_id'];
+	$GLOBALS['airport_test_site_id'] = (int) $site_id;
+	$GLOBALS['airport_test_site_options'][ $site_id ] = $GLOBALS['airport_test_site_options'][ $site_id ] ?? array();
+}
+function restore_current_blog() {
+	$GLOBALS['airport_test_site_id'] = array_pop( $GLOBALS['airport_test_blog_stack'] );
+}
+function airport_commerce_register_staff_route() { $GLOBALS['airport_test_route_registered'] = true; }
+function flush_rewrite_rules( $hard = true ) {
+	$GLOBALS['airport_test_flushes'][] = array( $GLOBALS['airport_test_site_id'], $hard, $GLOBALS['airport_test_route_registered'] );
+}
 function is_wp_error( $value ) { return $value instanceof WP_Error; }
 function wp_verify_nonce( $nonce, $action ) { return 'valid-nonce' === $nonce && 'airport_commerce_product_metadata' === $action; }
 function get_current_blog_id() { return $GLOBALS['airport_test_site_id']; }
 function get_current_user_id() { return $GLOBALS['airport_test_user_id']; }
-function get_option( $name, $default = false ) { return isset( $GLOBALS['airport_test_options'][ $name ] ) ? $GLOBALS['airport_test_options'][ $name ] : $default; }
-function update_option( $name, $value, $autoload = null ) { $GLOBALS['airport_test_options'][ $name ] = $value; return true; }
+function get_option( $name, $default = false ) {
+	$options = $GLOBALS['airport_test_is_multisite'] ? ( $GLOBALS['airport_test_site_options'][ $GLOBALS['airport_test_site_id'] ] ?? array() ) : $GLOBALS['airport_test_options'];
+	return isset( $options[ $name ] ) ? $options[ $name ] : $default;
+}
+function update_option( $name, $value, $autoload = null ) {
+	if ( $GLOBALS['airport_test_is_multisite'] ) {
+		$GLOBALS['airport_test_site_options'][ $GLOBALS['airport_test_site_id'] ][ $name ] = $value;
+	} else {
+		$GLOBALS['airport_test_options'][ $name ] = $value;
+	}
+	return true;
+}
+function delete_option( $name ) {
+	if ( $GLOBALS['airport_test_is_multisite'] ) {
+		unset( $GLOBALS['airport_test_site_options'][ $GLOBALS['airport_test_site_id'] ][ $name ] );
+	} else {
+		unset( $GLOBALS['airport_test_options'][ $name ] );
+	}
+	return true;
+}
 function sanitize_text_field( $value ) { return trim( strip_tags( $value ) ); }
 function sanitize_key( $value ) { return preg_replace( '/[^a-z0-9_-]/', '', strtolower( $value ) ); }
 function wp_nonce_field( $action, $name ) { return ''; }

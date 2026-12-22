@@ -25,7 +25,7 @@ No live WordPress, payment, booking or production deployment was tested.
 | Check | Result |
 | --- | --- |
 | PHP lint (PHP 8.2.12) | Pass for plugin entry point, source, and test fixtures |
-| `composer test` (PHPUnit 10.5.67) | Pass, 11 tests and 31 assertions |
+| `composer test` (PHPUnit 10.5.67) | Pass, 13 tests and 41 assertions |
 | `composer standards` (WordPress-Extra) | Pass |
 | `composer validate --strict` | Pass |
 | `composer audit --locked` | Pass, no advisories found |

@@ -13,7 +13,15 @@ final class FoundationTest extends TestCase {
 		$GLOBALS['airport_test_options'] = array();
 		$GLOBALS['airport_test_dbdelta_succeeds'] = true;
 		$GLOBALS['airport_test_capability'] = true;
+		$GLOBALS['airport_test_capability_calls'] = array();
 		$GLOBALS['airport_test_routes'] = array();
+		$GLOBALS['airport_test_options'] = array();
+		$GLOBALS['airport_test_site_options'] = array();
+		$GLOBALS['airport_test_is_multisite'] = false;
+		$GLOBALS['airport_test_site_ids'] = array();
+		$GLOBALS['airport_test_blog_stack'] = array();
+		$GLOBALS['airport_test_flushes'] = array();
+		$GLOBALS['airport_test_route_registered'] = false;
 		$GLOBALS['wpdb']->columns = array();
 		$GLOBALS['wpdb']->inserted = array();
 	}
@@ -28,6 +36,7 @@ final class FoundationTest extends TestCase {
 		self::assertSame( 7, $product->meta[ ProductMetadata::SITE_META ] );
 		self::assertSame( 'Retail Ops', $product->meta[ ProductMetadata::OWNER_META ] );
 		self::assertSame( 'gate-a_2', $product->meta[ ProductMetadata::PICKUP_META ] );
+		self::assertSame( array( 'edit_post', 42 ), $GLOBALS['airport_test_capability_calls'][0] );
 		self::assertSame( array(), $GLOBALS['wpdb']->inserted );
 		self::assertTrue( ( new ProductMetadata() )->after_save( 42, $product ) );
 		self::assertSame( 'product_saved', $GLOBALS['wpdb']->inserted[1]['event'] );
@@ -42,6 +51,7 @@ final class FoundationTest extends TestCase {
 
 		self::assertSame( 'Retail Ops', $product->meta[ ProductMetadata::OWNER_META ] );
 		self::assertSame( 'gate-a', $product->meta[ ProductMetadata::PICKUP_META ] );
+		self::assertSame( array( 'edit_products', 0 ), $GLOBALS['airport_test_capability_calls'][0] );
 	}
 
 	public function test_invalid_pickup_reference_is_rejected_before_product_changes() {
@@ -107,6 +117,33 @@ final class FoundationTest extends TestCase {
 		Plugin::activate();
 		self::assertSame( '0.2.0', $GLOBALS['airport_test_options']['airport_commerce_version'] );
 		self::assertFalse( Requirements::woocommerce_available() );
+	}
+
+	public function test_network_activation_schedules_rewrite_refresh_for_each_site() {
+		$GLOBALS['airport_test_is_multisite'] = true;
+		$GLOBALS['airport_test_site_ids'] = array( 7, 8 );
+
+		Plugin::activate( true );
+
+		self::assertTrue( $GLOBALS['airport_test_site_options'][7]['airport_commerce_rewrite_flush_pending'] );
+		self::assertTrue( $GLOBALS['airport_test_site_options'][8]['airport_commerce_rewrite_flush_pending'] );
+		self::assertSame( array(), $GLOBALS['airport_test_flushes'] );
+		self::assertSame( 7, $GLOBALS['airport_test_site_id'] );
+	}
+
+	public function test_new_site_flushes_rewrites_once_after_registering_route() {
+		$GLOBALS['airport_test_is_multisite'] = true;
+		Plugin::initialize_site( (object) array( 'blog_id' => 8 ) );
+
+		self::assertTrue( $GLOBALS['airport_test_site_options'][8]['airport_commerce_rewrite_flush_pending'] );
+		self::assertSame( 7, $GLOBALS['airport_test_site_id'] );
+
+		$GLOBALS['airport_test_site_id'] = 8;
+		Plugin::register_routes();
+		Plugin::register_routes();
+
+		self::assertSame( array( array( 8, false, true ) ), $GLOBALS['airport_test_flushes'] );
+		self::assertFalse( get_option( 'airport_commerce_rewrite_flush_pending', false ) );
 	}
 
 	public function test_schema_version_advances_only_after_table_creation() {

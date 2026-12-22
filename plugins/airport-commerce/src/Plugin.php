@@ -23,7 +23,7 @@ final class Plugin {
 			return;
 		}
 
-		add_action( 'init', 'airport_commerce_register_staff_route' );
+		add_action( 'init', array( __CLASS__, 'register_routes' ) );
 		add_filter(
 			'query_vars',
 			static function ( $vars ) {
@@ -68,8 +68,14 @@ final class Plugin {
 				}
 			}
 		}
+	}
+
+	public static function register_routes() {
 		airport_commerce_register_staff_route();
-		flush_rewrite_rules();
+		if ( get_option( 'airport_commerce_rewrite_flush_pending', false ) ) {
+			flush_rewrite_rules( false );
+			delete_option( 'airport_commerce_rewrite_flush_pending' );
+		}
 	}
 
 	public static function initialize_site( $site ) {
@@ -101,5 +107,6 @@ final class Plugin {
 		}
 		Schema::maybe_upgrade();
 		update_option( 'airport_commerce_version', AIRPORT_COMMERCE_VERSION, false );
+		update_option( 'airport_commerce_rewrite_flush_pending', true, false );
 	}
 }
