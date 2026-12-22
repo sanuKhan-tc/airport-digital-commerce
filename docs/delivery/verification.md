@@ -19,3 +19,13 @@
 The full audit reports findings for @faustwp/cli, archiver, readdir-glob and minimatch. The suggested automatic fix downgrades the CLI across a major version. Keep the CLI in development dependencies, review upstream fixes and assess build-environment exposure before release. Audit results can change as advisories are updated.
 
 No live WordPress, payment, booking or production deployment was tested.
+
+## ADM-001 — Angular Admin Foundation (`feature/adm-001-angular-shell`)
+
+| Check | Result |
+| --- | --- |
+| Figma MCP inspection | Inspected Evaly `Dashboard` (`17:2902`), `Order Management` (`28:3067`), and `Menu` (`17:3827`) frames |
+| `npm run check` (Node 26.5.0) | Pass — `@airport/storefront` + `@airport/admin` (`ngc`) typecheck and 8/8 Node tests (`scripts/airport.test.mjs`, `scripts/admin.test.mjs`) |
+| `npm run build:admin` (Node 26.5.0) | Pass — Angular production build + `prepare-admin.mjs` asset rewrite (`337 kB` raw / `83.5 kB` transfer) |
+| Headless Chrome visual & route verification | Pass — Verified rendered production bundle across `/app/staff/`, `/app/staff/orders`, `/app/staff/management/user`, `/app/staff/shuttle/routes`, and 390px mobile viewport against Evaly Figma layout |
+| Security boundary check | Verified no `localStorage`/`sessionStorage` usage, WP REST nonce header boundary preserved, and synthetic-only mock datasets |
