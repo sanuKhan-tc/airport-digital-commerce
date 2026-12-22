@@ -2,10 +2,20 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { ArrowRightIcon, DirhamIcon } from '@/components/icons'
 import type { HomepageProduct } from '@/lib/adapters/homepage-adapter'
+import { getStockLabel, type StockStatus } from '@/lib/adapters/catalog-adapter'
 import { cn } from '@/lib/cn'
 
+type ProductCardData = Pick<
+  HomepageProduct,
+  'id' | 'brand' | 'name' | 'price' | 'previousPrice' | 'badge' | 'tag' | 'image' | 'href'
+> & {
+  stockStatus?: StockStatus
+  stockQuantity?: number
+  ageRestricted?: boolean
+}
+
 type ProductCardProps = {
-  product: HomepageProduct
+  product: ProductCardData
   ctaLabel: string
   isArabic?: boolean
 }
@@ -17,11 +27,19 @@ function discountPercent(price: number, previousPrice: number) {
 export function ProductCard({ product, ctaLabel, isArabic = false }: ProductCardProps) {
   const off =
     product.previousPrice != null ? discountPercent(product.price, product.previousPrice) : null
+  const locale = isArabic ? 'ar' : 'en'
+  const stockStatus = product.stockStatus
+  const stockLabel = stockStatus ? getStockLabel(stockStatus, locale, product.stockQuantity) : null
 
   return (
     <article className="zayed-product-card">
       <div className="zayed-product-card__media">
         {product.badge ? <span className="zayed-product-card__badge">{product.badge}</span> : null}
+        {product.ageRestricted ? (
+          <span className="zayed-product-card__age-badge" aria-label={isArabic ? 'للبالغين 21+ فقط' : '21+ only'}>
+            21+
+          </span>
+        ) : null}
         <Link href={product.href} className="zayed-product-card__art" aria-label={product.name}>
           <Image
             src={product.image}
@@ -37,16 +55,32 @@ export function ProductCard({ product, ctaLabel, isArabic = false }: ProductCard
 
       <div
         className={cn(
-          'zayed-product-card__band',
-          product.tag && 'zayed-product-card__band--tagged',
+          'zayed-product-card__band justify-between gap-2',
+          (product.tag || stockLabel) && 'zayed-product-card__band--tagged',
         )}
       >
-        {product.tag ? <span className="zayed-product-card__tag">{product.tag}</span> : null}
+        {product.tag ? <span className="zayed-product-card__tag">{product.tag}</span> : <span />}
+        {stockLabel && stockStatus ? (
+          <span
+            className={cn(
+              'zayed-stock-pill',
+              stockStatus === 'in_stock' && 'zayed-stock-pill--in',
+              stockStatus === 'low_stock' && 'zayed-stock-pill--low',
+              stockStatus === 'out_of_stock' && 'zayed-stock-pill--out',
+            )}
+          >
+            {stockLabel}
+          </span>
+        ) : null}
       </div>
 
       <div className="zayed-product-card__details">
         <p className="zayed-product-card__brand">{product.brand}</p>
-        <h3 className="zayed-product-card__name fs-body-sm text-ink-900">{product.name}</h3>
+        <h3 className="zayed-product-card__name fs-body-sm text-ink-900">
+          <Link href={product.href} className="hover:text-brand-700">
+            {product.name}
+          </Link>
+        </h3>
         <div className="zayed-product-card__price">
           <strong className="inline-flex items-center gap-1 text-ink-900">
             <DirhamIcon size={12} className="shrink-0" aria-hidden />

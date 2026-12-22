@@ -9,7 +9,8 @@
 | P0-04 WordPress capability boundary | Implemented, staging verification pending | plugins/airport-commerce |
 | P0-05 Architecture and delivery documentation | Implemented | docs/ |
 | P0-06 Automated checks | Implemented | scripts/ and CI workflow |
-| FE-001 Storefront Design System and Homepage | Implemented | `feature/fe-001-storefront-homepage`: Zayed V2 tokens, Graphik/Graphik Arabic fonts, reusable UI & storefront components, Pages Router + Faust + Apollo 3 homepage with EN/AR + RTL, typed adapter with mock data, 10/10 tests and production build verified |
+| FE-001 Storefront Design System and Homepage | Accepted | [PR #3](https://github.com/sanuKhan-tc/airport-digital-commerce/pull/3) merged (`5b33ffd`), CI verified |
+| FE-002 Zayed V2 Catalog and Product Details | Implemented | `feature/fe-002-catalog-experience`: `/shopping` catalog listing (Fragrance & Alcohol categories, brand filter, search, sort, pagination, stock states, EN/AR + RTL), `/shopping/product/[slug]` PDP with image gallery and unavailable state, homepage & nested fragment links wired, 15/15 unit tests + live browser regression suite + build verified |
 | P1-01 Storefront design access | In progress | Copied Zayed V2 link updated; delivered Zayed V2 assets integrated into FE-001; live Figma MCP inspection still gated by Starter-plan quota |
 | P1-02 Hosting and domain configuration | Pending | WP Engine account configuration required |
 | P1-03 Integration contracts | Pending | Schema and provider decisions required |

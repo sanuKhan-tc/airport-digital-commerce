@@ -89,3 +89,14 @@ The local WordPress core lives under `C:\xampp\htdocs\airport-commerce-test` and
 | Headless Edge visual verification | Pass — Captured and inspected desktop EN (`1440×1200`), desktop AR/RTL (`1440×1200`), and mobile EN (`390×900`) screenshots; added `<meta name="viewport">` in `_app.tsx` and `min-width: 0` grid guard after mobile inspection |
 | Headless browser regression suite (`node scripts/verify-storefront-browser.mjs`) | Pass — Verified in live headless Edge (CDP) against production build: `noindex, nofollow` with no hardcoded canonical in mock mode, zero unimplemented internal links (all hash targets verified in DOM), search dialog `Tab`/`Shift+Tab` focus trap and `Escape` focus restoration, client-side `العربية` switch updating `html[dir="rtl"]`/`html[lang="ar"]` and localized Arabic services/pillars, and 390px mobile menu focus trap and restoration |
 | Figma MCP live inspection | Blocked by Starter-plan monthly tool-call quota on `mW08CjFVgPzMLOBagV3Xpg`; sourced approved Zayed V2 tokens, fonts, and imagery from the user-extracted package |
+
+## FE-002 — Zayed V2 Catalog and Product Details (`feature/fe-002-catalog-experience`)
+
+| Check | Result |
+| --- | --- |
+| Figma MCP inspection (`mW08CjFVgPzMLOBagV3Xpg` / `2746:4037`) | Blocked by Starter-plan monthly tool-call quota; reused approved Zayed V2 tokens, fonts, and verified `/assets/shopping/` assets from `master` |
+| `npm run typecheck -w @airport/storefront` | Pass — 0 TypeScript errors |
+| `npm run build -w @airport/storefront` | Pass — `next build --webpack` compiled in 3.4s, 24/24 static Pages Router pages generated (`/`, `/shopping`, and 16 EN+AR `/shopping/product/[slug]` pages) |
+| `npm test` | Pass — 15/15 Node tests (`scripts/airport.test.mjs`, `scripts/admin.test.mjs`, `scripts/storefront.test.mjs`), covering catalog category/brand filters, search, sorting, pagination, stock states, PDP lookup, gallery asset disk presence, and root-relative fragment links |
+| `node scripts/verify-storefront-browser.mjs` | Pass — Verified in live headless Edge (CDP) against production build: `/shopping` `noindex, nofollow`, pagination (Page 1→2), Fragrance & Alcohol category filters, root-relative nested fragment link (`/#shuttle-services`), `/shopping/product/montblanc-star-oud` gallery thumbnail switching & stock state, alcohol PDP provisional mock 21+ notice, HTTP `404` + localized 404 page on `/shopping/product/does-not-exist`, `/ar/shopping` RTL, client-side EN→AR/RTL switch, and 390px mobile layout with zero horizontal overflow + focus traps |
+| Boundary compliance | Pages Router + FaustWP + Apollo Client 3 preserved; mock pages remain `noindex, nofollow`; no cart, checkout, payment, booking, WordPress plugin, or Angular changes |

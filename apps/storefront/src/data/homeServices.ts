@@ -38,7 +38,7 @@ const HOME_SERVICES_EN: HomeService[] = [
     icon: RouteIcon,
     title: 'Airport Express',
     description: 'Shuttle between AUH Terminal A, Abu Dhabi, and Dubai Ibn Battuta.',
-    href: '#shuttle-services',
+    href: '/#shuttle-services',
     available: true,
   },
   {
@@ -46,7 +46,7 @@ const HOME_SERVICES_EN: HomeService[] = [
     icon: CoffeeCupIcon,
     title: 'Duty Free & Retail',
     description: 'Browse fragrances, gifts, and travel-exclusive airport picks.',
-    href: '#featured-products',
+    href: '/shopping',
     available: true,
   },
   {
@@ -111,7 +111,7 @@ const HOME_SERVICES_AR: HomeService[] = [
     icon: RouteIcon,
     title: 'حافلة المطار إكسبريس',
     description: 'حافلات مباشرة بين مبنى المسافرين A وأبوظبي ودبي ابن بطوطة.',
-    href: '#shuttle-services',
+    href: '/#shuttle-services',
     available: true,
   },
   {
@@ -119,7 +119,7 @@ const HOME_SERVICES_AR: HomeService[] = [
     icon: CoffeeCupIcon,
     title: 'السوق الحرة والتسوق',
     description: 'تصفح العطور والهدايا والمختارات الحصرية للمسافرين.',
-    href: '#featured-products',
+    href: '/shopping',
     available: true,
   },
   {
@@ -184,7 +184,7 @@ const HOME_CATEGORIES_EN: HomeCategory[] = [
     icon: RouteIcon,
     title: 'Parking & Transport',
     description: 'Airport Express shuttles, parking, taxis and transfers.',
-    href: '#shuttle-services',
+    href: '/#shuttle-services',
     available: true,
   },
   {
@@ -192,7 +192,7 @@ const HOME_CATEGORIES_EN: HomeCategory[] = [
     icon: CoffeeCupIcon,
     title: 'Shop, Dine & Experience',
     description: 'Duty-free retail, luxury brands, dining and lounges.',
-    href: '#shop-categories',
+    href: '/shopping',
     available: true,
   },
   {
@@ -221,7 +221,7 @@ const HOME_CATEGORIES_AR: HomeCategory[] = [
     icon: RouteIcon,
     title: 'المواقف والمواصلات',
     description: 'حافلات المطار إكسبريس والمواقف وسيارات الأجرة والتنقلات.',
-    href: '#shuttle-services',
+    href: '/#shuttle-services',
     available: true,
   },
   {
@@ -229,7 +229,7 @@ const HOME_CATEGORIES_AR: HomeCategory[] = [
     icon: CoffeeCupIcon,
     title: 'التسوق والمطاعم والتجارب',
     description: 'السوق الحرة والعلامات الفاخرة والمطاعم وصالات المسافرين.',
-    href: '#shop-categories',
+    href: '/shopping',
     available: true,
   },
   {
