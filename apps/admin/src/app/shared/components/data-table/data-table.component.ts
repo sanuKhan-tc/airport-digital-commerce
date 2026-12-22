@@ -92,6 +92,14 @@ export interface TableColumn<T> {
     <div class="table-card">
       @if (loading()) {
         <admin-state-panel mode="loading" [title]="loadingMessage()" />
+      } @else if (forbiddenMessage()) {
+        <admin-state-panel
+          mode="forbidden"
+          title="Permission unavailable"
+          [description]="forbiddenMessage()"
+          [actionLabel]="forbiddenActionLabel()"
+          (action)="retry.emit()"
+        />
       } @else if (errorMessage()) {
         <admin-state-panel
           mode="error"
@@ -169,6 +177,8 @@ export class DataTableComponent<T extends object> {
   readonly sort = input<SortState>({ column: null, direction: null });
   readonly loading = input<boolean>(false);
   readonly loadingMessage = input<string>('Loading records...');
+  readonly forbiddenMessage = input<string>('');
+  readonly forbiddenActionLabel = input<string>('Re-verify access');
   readonly errorMessage = input<string>('');
   readonly emptyTitle = input<string>('No matching records');
   readonly emptyDescription = input<string>('Try adjusting your search query or active filters.');

@@ -15,6 +15,14 @@ import {
   MOCK_SHUTTLE_VEHICLES,
   MOCK_STAFF_USERS
 } from '../apps/admin/src/app/core/mock-data.ts';
+import {
+  CatalogFetchError,
+  MOCK_CATALOG_PRODUCTS,
+  deriveStockStatus,
+  filterCatalogProducts,
+  getUniqueBrands,
+  parseCatalogResponse
+} from '../apps/admin/src/app/core/catalog.adapter.ts';
 
 test('table-utils filters by search query and predicates', () => {
   const result = filterItems(
@@ -142,6 +150,56 @@ test('direction toggle is explicitly labeled as an RTL layout preview', async ()
   assert.match(content, /RTL Preview/);
   assert.match(content, /\[attr\.aria-pressed\]="direction\(\)\s*===\s*'rtl'"/);
   assert.equal(content.includes('AR · RTL'), false);
+});
+
+test('catalog adapter derives stock levels, extracts sorted brands, and filters by search/category/brand/stock', () => {
+  assert.equal(deriveStockStatus(0), 'Out of Stock');
+  assert.equal(deriveStockStatus(5), 'Low Stock');
+  assert.equal(deriveStockStatus(25), 'In Stock');
+
+  const brands = getUniqueBrands(MOCK_CATALOG_PRODUCTS);
+  assert.ok(brands.length >= 4);
+  assert.deepEqual(brands, [...brands].sort((a, b) => a.localeCompare(b)));
+
+  const byVariationSku = filterCatalogProducts(MOCK_CATALOG_PRODUCTS, {
+    query: 'DF-AUH-001-100ML',
+    category: 'all',
+    brand: 'all',
+    stockLevel: 'all'
+  });
+  assert.equal(byVariationSku.length, 1);
+  assert.equal(byVariationSku[0].sku, 'DF-AUH-001');
+
+  const byMultiFilter = filterCatalogProducts(MOCK_CATALOG_PRODUCTS, {
+    query: '',
+    category: 'Airport Shuttle',
+    brand: 'AUH Ground Mobility',
+    stockLevel: 'Out of Stock'
+  });
+  assert.equal(byMultiFilter.length, 1);
+  assert.equal(byMultiFilter[0].sku, 'SHU-AUH-005');
+});
+
+test('catalog adapter validates WP-002 REST payloads and mock metadata conforms to WP-001 bounds', () => {
+  const parsed = parseCatalogResponse({ items: MOCK_CATALOG_PRODUCTS });
+  assert.equal(parsed.length, MOCK_CATALOG_PRODUCTS.length);
+
+  assert.throws(() => parseCatalogResponse({ items: [{ sku: 'BAD' }] }), CatalogFetchError);
+  assert.throws(() => parseCatalogResponse(null), CatalogFetchError);
+
+  for (const item of MOCK_CATALOG_PRODUCTS) {
+    assert.ok(Buffer.byteLength(item.operationalOwner, 'utf8') <= 100);
+    assert.match(item.pickupLocationId, /^[A-Za-z0-9_-]{1,64}$/);
+    assert.ok(item.variations.length >= 1);
+  }
+});
+
+test('admin styles consume approved Zayed V2 design tokens', async () => {
+  const stylesPath = fileURLToPath(new URL('../apps/admin/src/styles.css', import.meta.url));
+  const styles = await readFile(stylesPath, 'utf8');
+  assert.match(styles, /var\(--color-brand-700/);
+  assert.match(styles, /var\(--color-action-700/);
+  assert.match(styles, /var\(--color-surface-muted/);
 });
 
 test('admin source code never uses localStorage or sessionStorage', async () => {

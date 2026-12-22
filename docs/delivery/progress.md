@@ -6,6 +6,7 @@
 | P0-02 Storefront scaffold | Implemented | apps/storefront |
 | P0-03 Angular shell and staff route | Implemented | apps/admin and plugin mount |
 | ADM-001 Angular Admin Foundation | Implemented | `feature/adm-001-angular-shell`: reusable standalone UI components, 7 staff routes, WP REST nonce session adapter, tests and build verified |
+| ADM-002 Staff Catalog Read Management | Implemented | `feature/adm-002-catalog-management`: Zayed V2 branded catalog view, search/category/brand/stock filters, sortable paginated table, deep-linked read-only detail drawer, typed WP-002 adapter, loading/empty/error/permission-unavailable states, unit & browser E2E verified |
 | P0-04 WordPress capability boundary | Implemented, staging verification pending | plugins/airport-commerce |
 | P0-05 Architecture and delivery documentation | Implemented | docs/ |
 | P0-06 Automated checks | Implemented | scripts/ and CI workflow |

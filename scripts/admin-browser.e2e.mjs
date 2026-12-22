@@ -329,5 +329,140 @@ test('mobile RTL drawer opens visibly, traps modal focus with inert background, 
     client?.close();
     chrome.kill();
     server.close();
+    await rm(userDataDir, { recursive: true, force: true }).catch(() => {});
+  }
+});
+
+test('catalog management filters products, opens detail drawer via deep link, and renders all states', async () => {
+  const hasBuild = await exists(join(browserDir, 'index.html'));
+  assert.equal(
+    hasBuild,
+    true,
+    'Built admin bundle missing at plugins/airport-commerce/admin/browser/index.html. Run npm run build:admin first.'
+  );
+
+  const browserPath = await findBrowser();
+  assert.ok(
+    browserPath,
+    'Chromium/Chrome binary not found. Set CHROME_PATH or install Chromium/Chrome.'
+  );
+
+  const { server, port } = await startStaticServer();
+  const debugPort = 9333 + Math.floor(Math.random() * 400);
+  const userDataDir = await mkdtemp(join(tmpdir(), 'airport-admin-catalog-cdp-'));
+  const chrome = spawn(
+    browserPath,
+    [
+      '--headless=new',
+      '--disable-gpu',
+      '--no-sandbox',
+      '--disable-dev-shm-usage',
+      `--user-data-dir=${userDataDir}`,
+      `--remote-debugging-port=${debugPort}`,
+      '--window-size=1280,900',
+      'about:blank'
+    ],
+    { stdio: 'ignore' }
+  );
+
+  let client;
+  try {
+    const wsUrl = await waitForDevToolsPort(debugPort);
+    const ws = new WebSocket(wsUrl);
+    await new Promise((resolve, reject) => {
+      ws.addEventListener('open', resolve, { once: true });
+      ws.addEventListener('error', reject, { once: true });
+    });
+    client = new CdpClient(ws);
+
+    await client.send('Page.enable');
+    const loaded = client.once('Page.loadEventFired');
+    await client.send('Page.navigate', { url: `http://127.0.0.1:${port}/app/staff/products` });
+    await loaded;
+
+    const ready = await client.eval(`(async () => {
+      const deadline = Date.now() + 8000;
+      while (Date.now() < deadline) {
+        if (document.querySelector('tbody tr') && document.querySelector('#filter-brand')) {
+          return true;
+        }
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      return false;
+    })()`);
+    assert.equal(ready, true, 'Catalog management table failed to render');
+
+    // 1. Filter by brand and stock level.
+    const filteredCount = await client.eval(`(async () => {
+      const brandSelect = document.querySelector('#filter-brand');
+      brandSelect.value = 'AUH Ground Mobility';
+      brandSelect.dispatchEvent(new Event('change'));
+      const stockSelect = document.querySelector('#filter-stock');
+      stockSelect.value = 'Out of Stock';
+      stockSelect.dispatchEvent(new Event('change'));
+      await new Promise((r) => setTimeout(r, 150));
+      return {
+        rows: document.querySelectorAll('tbody tr').length,
+        firstText: document.querySelector('tbody tr')?.textContent || ''
+      };
+    })()`);
+    assert.equal(filteredCount.rows, 1, 'Expected 1 product for AUH Ground Mobility + Out of Stock');
+    assert.match(filteredCount.firstText, /SHU-AUH-005/);
+
+    // 2. Open product detail drawer and verify deep-link URL, owner, variations, and dialog focus.
+    const drawerState = await client.eval(`(async () => {
+      document.querySelector('button[aria-label="Inspect details for SHU-AUH-005"]').click();
+      await new Promise((r) => setTimeout(r, 150));
+      const dialog = document.querySelector('aside.drawer-panel[role="dialog"]');
+      return {
+        pathname: window.location.pathname,
+        hasDialog: Boolean(dialog),
+        ariaModal: dialog?.getAttribute('aria-modal'),
+        text: dialog?.textContent || '',
+        activeLabel: document.activeElement?.getAttribute('aria-label') || ''
+      };
+    })()`);
+    assert.equal(drawerState.pathname, '/app/staff/products/SHU-AUH-005');
+    assert.equal(drawerState.hasDialog, true);
+    assert.equal(drawerState.ariaModal, 'true');
+    assert.match(drawerState.text, /AUH Shuttle Dispatch Desk/);
+    assert.match(drawerState.text, /AUH-CW-BAY-05/);
+    assert.match(drawerState.text, /SHU-AUH-005-STD/);
+    assert.equal(drawerState.activeLabel, 'Close product details');
+
+    // 3. Escape closes the product detail drawer and returns URL to /app/staff/products.
+    await client.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await client.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    const afterClose = await client.eval(`(async () => {
+      await new Promise((r) => setTimeout(r, 150));
+      return {
+        pathname: window.location.pathname,
+        hasDialog: Boolean(document.querySelector('aside.drawer-panel[role="dialog"]'))
+      };
+    })()`);
+    assert.equal(afterClose.pathname, '/app/staff/products');
+    assert.equal(afterClose.hasDialog, false);
+
+    // 4. Verify loading, empty, error, and permission-unavailable states render cleanly.
+    const states = await client.eval(`(async () => {
+      const sel = document.querySelector('#catalog-state-preview');
+      const results = {};
+      for (const mode of ['loading', 'empty', 'error', 'forbidden']) {
+        sel.value = mode;
+        sel.dispatchEvent(new Event('change'));
+        await new Promise((r) => setTimeout(r, 100));
+        results[mode] = document.querySelector('admin-data-table')?.textContent?.trim() || '';
+      }
+      return results;
+    })()`);
+    assert.match(states.loading, /Loading airport catalog records/i);
+    assert.match(states.empty, /No matching catalog products/i);
+    assert.match(states.error, /Unable to load records/i);
+    assert.match(states.forbidden, /Permission unavailable/i);
+  } finally {
+    client?.close();
+    chrome.kill();
+    server.close();
+    await rm(userDataDir, { recursive: true, force: true }).catch(() => {});
   }
 });

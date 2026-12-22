@@ -183,7 +183,7 @@ import { StatusBadgeComponent } from '../status-badge/status-badge.component';
       width: 2.375rem;
       height: 2.375rem;
       border-radius: var(--radius-pill);
-      background: linear-gradient(135deg, var(--admin-primary), #3b82f6);
+      background: linear-gradient(135deg, var(--admin-primary), var(--admin-accent));
       color: #ffffff;
       font-size: 0.8125rem;
       font-weight: 700;

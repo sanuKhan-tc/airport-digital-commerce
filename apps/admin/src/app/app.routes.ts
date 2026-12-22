@@ -26,6 +26,11 @@ export const routes: Routes = [
     data: { title: 'Products' }
   },
   {
+    path: 'products/:sku',
+    component: ProductsPageComponent,
+    data: { title: 'Products' }
+  },
+  {
     path: 'shuttle/routes',
     component: ShuttleRoutesPageComponent,
     data: { title: 'Shuttle Routes' }
