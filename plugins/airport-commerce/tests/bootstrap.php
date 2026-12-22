@@ -9,7 +9,7 @@ class WP_REST_Server {
 
 class WP_Error {
 	public $code;
-	public function __construct( $code ) {
+	public function __construct( $code, $message = '', $data = array() ) {
 		$this->code = $code;
 	}
 }
@@ -22,6 +22,27 @@ class WC_Product {
 	public function update_meta_data( $key, $value ) { $this->meta[ $key ] = $value; }
 	public function delete_meta_data( $key ) { unset( $this->meta[ $key ] ); }
 	public function save_meta_data() {}
+	public function is_type( $type ) { return false; }
+	public function get_children() { return array(); }
+	public function get_type() { return 'simple'; }
+	public function get_name() { return 'Test product'; }
+	public function get_sku() { return 'TEST-1'; }
+	public function get_price() { return '12.50'; }
+	public function get_regular_price() { return '15.00'; }
+	public function get_sale_price() { return '12.50'; }
+	public function get_stock_quantity() { return 3; }
+	public function get_stock_status() { return 'instock'; }
+	public function managing_stock() { return true; }
+	public function get_backorders() { return 'no'; }
+	public function is_purchasable() { return true; }
+}
+class WC_Product_Variation extends WC_Product {
+	public function get_attributes() { return array( 'attribute_pa_size' => '50ml' ); }
+}
+class WC_Product_Variable extends WC_Product {
+	public function is_type( $type ) { return 'variable' === $type; }
+	public function get_type() { return 'variable'; }
+	public function get_children() { return array( 43 ); }
 }
 class AirportCommerceTestDatabase {
 	public $prefix = 'wp_7_';
@@ -51,9 +72,19 @@ $GLOBALS['airport_test_blog_stack'] = array();
 $GLOBALS['airport_test_flushes'] = array();
 $GLOBALS['airport_test_route_registered'] = false;
 $GLOBALS['airport_test_dbdelta_succeeds'] = true;
+$GLOBALS['airport_test_wc_products'] = array();
+$GLOBALS['airport_test_wc_product_by_id'] = array();
+$GLOBALS['airport_test_wc_products_by_site'] = array();
+$GLOBALS['airport_test_terms'] = array();
+$GLOBALS['airport_test_taxonomies'] = array( 'product_cat', 'product_brand' );
 
 function get_bloginfo( $field ) { return '6.8'; }
-function wc_get_product() { return true; }
+function wc_get_product( $product_id ) { return $GLOBALS['airport_test_wc_products_by_site'][ get_current_blog_id() ][ $product_id ] ?? $GLOBALS['airport_test_wc_product_by_id'][ $product_id ] ?? false; }
+function wc_get_products( $args ) { $GLOBALS['airport_test_wc_product_args'] = $args; $products = $GLOBALS['airport_test_wc_products_by_site'][ get_current_blog_id() ] ?? $GLOBALS['airport_test_wc_products']; return (object) array( 'products' => array_values( $products ), 'total' => count( $products ), 'max_num_pages' => 1 ); }
+function get_woocommerce_currency() { return 'AED'; }
+function taxonomy_exists( $taxonomy ) { return in_array( $taxonomy, $GLOBALS['airport_test_taxonomies'], true ); }
+function get_the_terms( $object_id, $taxonomy ) { return $GLOBALS['airport_test_terms'][ $taxonomy ] ?? array(); }
+function get_terms( $args ) { return $GLOBALS['airport_test_terms'][ $args['taxonomy'] ] ?? array(); }
 function current_user_can( $capability, $object_id = null ) {
 	$GLOBALS['airport_test_capability_calls'][] = array( $capability, $object_id );
 	return $GLOBALS['airport_test_capability'];
@@ -124,4 +155,6 @@ require_once dirname( __DIR__ ) . '/src/Requirements.php';
 require_once dirname( __DIR__ ) . '/src/Schema.php';
 require_once dirname( __DIR__ ) . '/src/AuditLogger.php';
 require_once dirname( __DIR__ ) . '/src/ProductMetadata.php';
+require_once dirname( __DIR__ ) . '/src/CatalogService.php';
 require_once dirname( __DIR__ ) . '/src/REST/StaffController.php';
+require_once dirname( __DIR__ ) . '/src/REST/CatalogController.php';

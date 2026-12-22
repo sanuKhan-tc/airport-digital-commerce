@@ -44,6 +44,26 @@ No live WordPress, payment, booking or production deployment was tested.
 
 The local WordPress core lives under `C:\xampp\htdocs\airport-commerce-test` and is not tracked in Git. The plugin directory is junction-mapped to the repository plugin. Local admin credentials are stored outside the web root with an ACL restricted to the current user, SYSTEM, and local administrators.
 
+## WP-002 — Catalog Contract and WooCommerce Backend Foundation (`feature/wp-002-catalog-foundation`)
+
+| Check | Result |
+| --- | --- |
+| Branch base | Pass — based on `origin/master` at `2c95b3b0f813d9790acd12a7c39976c698f7864a` |
+| Local schema inspection | Pass — XAMPP reports WordPress 7.2 and WooCommerce 11.4.1; WPGraphQL and WooGraphQL are absent; `product_cat` and `product_brand` are registered |
+| GraphQL integration | Blocked by missing plugins/schema — no GraphQL operation or external field was invented; staff reads use versioned REST and WooCommerce CRUD |
+| PHP lint | Pass — all 13 plugin PHP files, PHP 8.2.12 |
+| `composer test` | Pass — 21 tests, 79 assertions; includes authorization, child-site product lookup, variation, validation, safe error handling, price/stock and taxonomy cases |
+| `composer standards` | Pass — WordPress-Extra |
+| `composer validate --strict` | Pass |
+| `composer audit --locked` | Pass — no advisories |
+| `npm run check` | Pass — storefront and admin type checks; 14 Node tests |
+| `npm run build` | Pass — Next.js and Angular production builds |
+| `npm run test:admin:browser` | Pass — 1 browser test |
+| `node scripts/verify-storefront-browser.mjs` | Pass — SEO, link, search, RTL and mobile menu checks; rerun passed after one transient browser assertion failure |
+| `npm run package:plugin` | Pass — release archive contains catalog service, REST controller and Composer autoloader; Windows packaging now selects the native tar executable |
+| Live WP REST integration / staging | Pending — WP-002 branch was not installed into the XAMPP site; staging remains unavailable |
+| Compliance and shared contract approval | Pending — airport-specific alcohol age, destination, customs and quantity policy; Gemini consumer review of catalog-v1 contract |
+
 ## ADM-001 — Angular Admin Foundation (`feature/adm-001-angular-shell`)
 
 | Check | Result |

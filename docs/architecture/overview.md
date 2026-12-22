@@ -29,6 +29,7 @@ The integration layer is a target boundary. Its deployment and provider contract
 | /app/staff/* | WordPress + Angular | Authenticated staff shell and client routes |
 | /app/staff/management/user | Angular | Staff user management placeholder |
 | /wp-json/airport-commerce/v1/staff/me | WordPress | Capability-protected session identity |
+| /wp-json/airport-commerce/v1/staff/catalog/* | WordPress + WooCommerce | Staff-only child-site catalog reads |
 
 The staff route lives on the WordPress child-site origin. Configure ingress so the WordPress origin owns this path and the storefront domain routing is explicit. A separate public storefront domain may link staff to the WordPress origin. Same-origin proxying requires an approved cookie and routing design.
 
@@ -39,6 +40,8 @@ Resolve a single airport from trusted host configuration. Scope sessions and cac
 ## Backend integration
 
 Use verified WPGraphQL/WooGraphQL schema for public content and products. Route sensitive mutations through a server boundary with protected credentials. Define typed adapters for cart, booking and payment. Store raw tokens only in the approved server session mechanism. Preserve a single customer order while tracking category fulfillment internally.
+
+Staff catalog reads use WooCommerce CRUD APIs in the active multisite child site's request context. The `edit_products` capability protects product, category and brand endpoints. REST responses are private and non-cacheable. No WPGraphQL or WooGraphQL operations may be added until those plugins and their installed schema are verified in the target environment.
 
 ## Failure handling
 
