@@ -1,0 +1,24 @@
+# Commerce and booking design
+
+## Product flow
+
+Browse a bounded catalog, select a valid variation, confirm availability and add to the airport cart. Search and filter parameters must be shareable and canonicalized. Return typed errors for unavailable products.
+
+## Service flow
+
+Lounge requires eligibility, guest count and slot capacity. Shuttle requires pickup, drop-off, date, time and seat capacity. A shared booking adapter should represent service, slot, airport, passengers, price snapshot and reservation expiry when supported.
+
+## Checkout sequence
+
+1. Load the server-authoritative cart and validate airport and currency.
+2. Revalidate stock, capacity, coupons, policy and required traveler inputs.
+3. Reserve resources according to the approved backend contract.
+4. Create an idempotent order and payment session.
+5. Verify payment server-side and finalize reservations idempotently.
+6. Return one customer-facing order reference.
+
+Handle expired holds, payment cancellation, duplicate callbacks and partial failures explicitly. Compensation and reconciliation require an agreed backend contract.
+
+## Account and privacy
+
+Customer authentication is separate from Faust editor authentication. Return the minimum authorized fields. Mask sensitive traveler data. Require reauthentication where the approved identity model demands it. Never persist sensitive traveler data in localStorage.

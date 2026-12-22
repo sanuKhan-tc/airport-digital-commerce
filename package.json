@@ -1,0 +1,21 @@
+{
+  "name": "airport-digital-commerce",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=24 <25"
+  },
+  "scripts": {
+    "dev:storefront": "npm run dev -w @airport/storefront",
+    "dev:admin": "npm run dev -w @airport/admin",
+    "build": "npm run build -w @airport/storefront && npm run build -w @airport/admin",
+    "typecheck": "npm run typecheck -w @airport/storefront && npm run typecheck -w @airport/admin",
+    "test": "node --test scripts/*.test.mjs",
+    "check": "npm run typecheck && npm test",
+    "build:admin": "npm run build -w @airport/admin",
+    "package:plugin": "node scripts/package-plugin.mjs"
+  }
+}
