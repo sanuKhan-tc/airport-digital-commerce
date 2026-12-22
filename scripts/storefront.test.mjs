@@ -4,6 +4,12 @@ import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getHomepageContent } from '../apps/storefront/src/lib/adapters/homepage-adapter.ts';
+import {
+  getAllProductSlugs,
+  getCatalogProducts,
+  getProductBySlug,
+  queryCatalog,
+} from '../apps/storefront/src/lib/adapters/catalog-adapter.ts';
 import { primaryNavigation, footerLegalLinks } from '../apps/storefront/src/data/navigation.ts';
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url));
@@ -23,7 +29,7 @@ function walkFiles(dir) {
   return results;
 }
 
-test('homepage adapter returns bilingual mock content with local /assets paths', async () => {
+test('homepage adapter returns bilingual mock content with local /assets paths and wired catalog links', async () => {
   for (const locale of ['en', 'ar']) {
     const content = await getHomepageContent(locale);
     assert.equal(content.locale, locale);
@@ -33,6 +39,20 @@ test('homepage adapter returns bilingual mock content with local /assets paths',
     assert.ok(content.featuredProducts.length >= 6);
     assert.ok(content.shuttleServices.length >= 3);
     assert.ok(content.brands.length >= 6);
+
+    for (const product of content.featuredProducts) {
+      assert.ok(
+        product.href.startsWith('/shopping/product/'),
+        `Homepage product should link to PDP, got ${product.href}`,
+      );
+    }
+
+    for (const cat of content.categories) {
+      assert.ok(
+        cat.href.startsWith('/shopping?category='),
+        `Homepage category should link to /shopping?category=, got ${cat.href}`,
+      );
+    }
 
     const assetUrls = [
       ...content.campaigns.map((c) => c.image),
@@ -51,15 +71,81 @@ test('homepage adapter returns bilingual mock content with local /assets paths',
   }
 });
 
-test('navigation marks unimplemented routes unavailable and scopes available links to implemented anchors', () => {
+test('catalog adapter supports category/brand filters, search, sorting, pagination, stock states, and PDP lookup', () => {
+  const slugs = getAllProductSlugs();
+  assert.ok(slugs.length >= 8);
+
+  for (const locale of ['en', 'ar']) {
+    const all = getCatalogProducts(locale);
+    const stockStates = new Set(all.map((p) => p.stockStatus));
+    assert.ok(stockStates.has('in_stock'));
+    assert.ok(stockStates.has('low_stock'));
+    assert.ok(stockStates.has('out_of_stock'));
+
+    const page1 = queryCatalog(locale, { page: 1, pageSize: 6 });
+    const page2 = queryCatalog(locale, { page: 2, pageSize: 6 });
+    assert.equal(page1.items.length, 6);
+    assert.equal(page1.totalPages, 2);
+    assert.equal(page2.items.length, all.length - 6);
+
+    const fragrance = queryCatalog(locale, { category: 'fragrance' });
+    assert.ok(fragrance.totalItems >= 3);
+    assert.ok(fragrance.items.every((p) => p.category === 'fragrance'));
+
+    const alcohol = queryCatalog(locale, { category: 'alcohol' });
+    assert.ok(alcohol.totalItems >= 3);
+    assert.ok(alcohol.items.every((p) => p.category === 'alcohol' && p.ageRestricted));
+
+    const byBrand = queryCatalog(locale, { brand: 'chivas' });
+    assert.equal(byBrand.totalItems, 1);
+    assert.equal(byBrand.items[0].slug, 'chivas-regal-12');
+
+    const bySku = queryCatalog(locale, { q: 'MB-SO-125' });
+    assert.equal(bySku.totalItems, 1);
+    assert.equal(bySku.items[0].slug, 'montblanc-star-oud');
+
+    const priceAsc = queryCatalog(locale, { sort: 'price-asc', pageSize: 20 });
+    for (let i = 1; i < priceAsc.items.length; i += 1) {
+      assert.ok(priceAsc.items[i].price >= priceAsc.items[i - 1].price);
+    }
+
+    const empty = queryCatalog(locale, { q: 'nonexistent-query-xyz' });
+    assert.equal(empty.totalItems, 0);
+    assert.equal(empty.items.length, 0);
+
+    const pdp = getProductBySlug(locale, 'montblanc-star-oud');
+    assert.ok(pdp);
+    assert.ok(pdp.gallery.length >= 2);
+    assert.ok(pdp.specs.length >= 4);
+    for (const img of pdp.gallery) {
+      const diskPath = join(storefrontPublic, img.replace(/^\//, ''));
+      assert.equal(existsSync(diskPath), true, `Missing gallery asset: ${diskPath}`);
+    }
+
+    assert.equal(getProductBySlug(locale, 'does-not-exist'), null);
+  }
+});
+
+test('navigation uses root-relative fragment links so nested pages resolve cleanly', () => {
   const allItems = [
-    ...primaryNavigation.flatMap((category) => category.items),
+    ...primaryNavigation.flatMap((category) => [
+      { label: category.label, href: category.href, available: category.available },
+      ...category.items,
+    ]),
     ...footerLegalLinks,
   ];
   for (const item of allItems) {
     if (item.available) {
+      assert.equal(
+        item.href.startsWith('#'),
+        false,
+        `Available nav item "${item.label}" must use root-relative /#... instead of bare fragment ${item.href}`,
+      );
       assert.ok(
-        item.href === '/' || item.href.startsWith('#'),
+        item.href === '/' ||
+          item.href.startsWith('/#') ||
+          item.href === '/shopping' ||
+          item.href.startsWith('/shopping?'),
         `Available nav item "${item.label}" points to unimplemented route: ${item.href}`,
       );
     }

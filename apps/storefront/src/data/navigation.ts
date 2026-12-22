@@ -33,10 +33,10 @@ export const primaryNavigation: NavCategory[] = [
   },
   {
     label: 'Parking & Transport',
-    href: '#shuttle-services',
+    href: '/#shuttle-services',
     available: true,
     items: [
-      { label: 'Airport Express', href: '#shuttle-services', available: true },
+      { label: 'Airport Express', href: '/#shuttle-services', available: true },
       { label: 'Pre-book Parking', href: '/parking-and-transport/pre-book-parking', available: false },
       { label: 'Options, Rates & Special Offers', href: '/parking-and-transport/options-rates-and-special-offers', available: false },
       { label: 'Parking Map', href: '/parking-and-transport/parking-map', available: false },
@@ -48,12 +48,13 @@ export const primaryNavigation: NavCategory[] = [
   },
   {
     label: 'Shop, Dine & Experience',
-    href: '#shop-categories',
+    href: '/shopping',
     available: true,
     items: [
-      { label: 'Shop by Category', href: '#shop-categories', available: true },
-      { label: 'Duty Free', href: '#featured-products', available: true },
-      { label: 'Luxury Brands', href: '#featured-brands', available: true },
+      { label: 'All Duty Free', href: '/shopping', available: true },
+      { label: 'Fragrance', href: '/shopping?category=fragrance', available: true },
+      { label: 'Alcohol (21+)', href: '/shopping?category=alcohol', available: true },
+      { label: 'Luxury Brands', href: '/#featured-brands', available: true },
       { label: 'Restaurants & Cafes', href: '/shop-dine-and-experience/restaurants-and-cafes', available: false },
       { label: 'Lounges', href: '/shop-dine-and-experience/lounges', available: false },
       { label: 'Find My Location', href: '/shop-dine-and-experience/find-my-location', available: false },

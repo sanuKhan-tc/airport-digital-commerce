@@ -29,7 +29,7 @@ export function Header() {
   const [isPinned, setIsPinned] = useState(true)
   const lastY = useRef(0)
 
-  const prefersDark = pathname === '/'
+  const prefersDark = pathname === '/' || pathname === '/shopping'
   const menuOpen = activeCategory !== null || isMobileMenuOpen
 
   useEffect(() => {
