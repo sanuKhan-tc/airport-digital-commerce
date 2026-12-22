@@ -14,6 +14,7 @@
     "build": "npm run build -w @airport/storefront && npm run build -w @airport/admin",
     "typecheck": "npm run typecheck -w @airport/storefront && npm run typecheck -w @airport/admin",
     "test": "node --test scripts/*.test.mjs",
+    "test:admin:browser": "node --test scripts/admin-browser.e2e.mjs",
     "check": "npm run typecheck && npm test",
     "build:admin": "npm run build -w @airport/admin",
     "package:plugin": "node scripts/package-plugin.mjs"
