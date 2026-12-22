@@ -19,3 +19,15 @@
 The full audit reports findings for @faustwp/cli, archiver, readdir-glob and minimatch. The suggested automatic fix downgrades the CLI across a major version. Keep the CLI in development dependencies, review upstream fixes and assess build-environment exposure before release. Audit results can change as advisories are updated.
 
 No live WordPress, payment, booking or production deployment was tested.
+
+## FE-001 — Storefront Design System and Homepage (`feature/fe-001-storefront-homepage`)
+
+| Check | Result |
+| --- | --- |
+| Architecture compliance | Preserved Next.js Pages Router, `@faustwp/core` 4.1.2, and `@apollo/client` v3; removed conflicting App Router (`src/app/`), Apollo 4, checkout/account routes, and stray lockfiles |
+| `npm run typecheck -w @airport/storefront` | Pass — 0 TypeScript errors |
+| `npm run build -w @airport/storefront` | Pass — `next build --webpack` compiled in 4.6s, 6/6 static pages generated (`/`, `/[...wordpressNode]`, `/404`, `/api/faust/[[...route]]`) |
+| `npm test` | Pass — 10/10 Node tests (`scripts/airport.test.mjs`, `scripts/admin.test.mjs`, `scripts/storefront.test.mjs`), verifying bilingual mock adapter, local `/assets/` disk presence, zero temporary Figma URLs, zero `next/navigation`, and zero browser storage |
+| Production HTTP smoke (`next start -p 3101`) | Pass — `/` returned HTTP 200 (`dir="ltr"`, EN title) and `/ar` returned HTTP 200 (`dir="rtl"`, AR title) |
+| Headless Edge visual verification | Pass — Captured and inspected desktop EN (`1440×1200`), desktop AR/RTL (`1440×1200`), and mobile EN (`390×900`) screenshots; added `<meta name="viewport">` in `_app.tsx` and `min-width: 0` grid guard after mobile inspection |
+| Figma MCP live inspection | Blocked by Starter-plan monthly tool-call quota on `mW08CjFVgPzMLOBagV3Xpg`; sourced approved Zayed V2 tokens, fonts, and imagery from the user-extracted package |

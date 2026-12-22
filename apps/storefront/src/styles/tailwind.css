@@ -1,0 +1,92 @@
+@import 'tailwindcss';
+
+/*
+ * Single source of truth for the color palette.
+ * Every color used across the app is a CSS variable defined here, so the
+ * entire visual theme can be re-skinned by editing the values in this file
+ * only. Tailwind v4 turns each `--color-*` token below into matching
+ * utilities automatically (e.g. `--color-brand-700` -> `bg-brand-700`,
+ * `text-brand-700`, `border-brand-700`, ...).
+ *
+ * `@theme static` is required because SCSS also reads these vars
+ * (`var(--color-brand-950)`, etc.). Plain `@theme` only emits tokens that
+ * Tailwind detects in class names, which drops SCSS-only colors and makes
+ * the hero green band transparent.
+ */
+@theme static {
+  --font-sans: var(--font-graphik), var(--font-graphik-arabic), system-ui, -apple-system, 'Segoe UI', Roboto,
+    sans-serif;
+
+  /* Brand teal — header, footer, hero band, primary chrome */
+  --color-brand-950: #002a26;
+  --color-brand-900: #003630;
+  --color-brand-800: #003e39;
+  --color-brand-700: #00534c;
+  --color-brand-600: #0a6c63;
+  --color-brand-500: #158577;
+  --color-brand-100: #e1f4f0;
+  --color-brand-50: #f3fbf9;
+
+  /* Action — buttons, links, interactive icon glyphs */
+  --color-action-700: #232a54;
+  --color-action-600: #2e3768;
+  --color-action-500: #3c477f;
+  --color-action-100: #dff2f3;
+  --color-action-50: #edf8f9;
+
+  /* Accent — promo badges/tags */
+  --color-accent-400: #f3c14c;
+  --color-accent-500: #e8ad24;
+
+  /* Neutrals */
+  --color-ink-900: #101c1b;
+  --color-ink-700: #33413f;
+  --color-ink-500: #5c6b69;
+  --color-ink-300: #9caaa8;
+  /* Figma: Text/text-secondary */
+  --color-text-secondary: rgba(29, 29, 29, 0.8);
+  --color-line-200: #e3ecea;
+  --color-line-100: #eef5f3;
+  /* Figma: Border/border-subtle */
+  --color-line-subtle: rgb(29 29 29 / 0.16);
+  --color-surface: #ffffff;
+  --color-surface-muted: #f7fafa;
+  --color-surface-subtle: #f3f4f5;
+  /* Soft page band behind hero slant + service cards (Figma body fill) */
+  --color-surface-band: #efeeed;
+  /* Secondary — warm taupe used for icons and secondary accents */
+  --color-secondary: #746661;
+
+  --color-success-500: #1a8f5c;
+  --color-warning-500: #e8ad24;
+  --color-danger-500: #d64545;
+  --color-facebook: #1877f2;
+
+  --radius-card: 0.875rem;
+  --radius-pill: 999px;
+
+  /* Overridden per breakpoint via --container-page in _typography.scss */
+  --container-page: 80rem;
+}
+
+@layer base {
+  * {
+    border-color: var(--color-line-200);
+  }
+
+  html {
+    text-rendering: optimizeLegibility;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    color: var(--color-ink-900);
+    background-color: var(--color-surface);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--color-action-600);
+    outline-offset: 2px;
+  }
+}
