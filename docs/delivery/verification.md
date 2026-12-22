@@ -25,9 +25,9 @@ No live WordPress, payment, booking or production deployment was tested.
 | Check | Result |
 | --- | --- |
 | PHP lint (PHP 8.2.12) | Pass for plugin entry point, source, and test fixtures |
-| `composer test` (PHPUnit 10.5.67) | Pass, 9 tests and 24 assertions |
+| `composer test` (PHPUnit 10.5.67) | Pass, 11 tests and 31 assertions |
 | `composer standards` (WordPress-Extra) | Pass |
 | `composer validate --strict` | Pass |
 | `composer audit --locked` | Pass, no advisories found |
 | WordPress/WooCommerce integration | Pending, no local WordPress test site available |
-| `npm ci`, `npm run check`, `npm run build`, `npm run package:plugin` (GitHub Actions, Node 24) | Pass, [CI run](https://github.com/sanuKhan-tc/airport-digital-commerce/actions/runs/51017364012) |
+| `npm ci`, `npm run check`, `npm run build`, `npm run package:plugin` (GitHub Actions, Node 24) | Pass, [CI run](https://github.com/sanuKhan-tc/airport-digital-commerce/actions/runs/51019840679) |
