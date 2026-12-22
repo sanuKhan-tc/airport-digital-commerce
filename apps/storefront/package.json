@@ -12,6 +12,7 @@
   "dependencies": {
     "@apollo/client": "^3.14.0",
     "@faustwp/core": "4.1.2",
+    "clsx": "^2.1.1",
     "graphql": "^16.11.0",
     "next": "16.5.3",
     "react": "19.3.1",
@@ -19,9 +20,13 @@
   },
   "devDependencies": {
     "@faustwp/cli": "^4.1.2",
+    "@tailwindcss/postcss": "^4.3.3",
     "@types/node": "^24.0.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "postcss": "^8.5.22",
+    "sass": "^1.101.3",
+    "tailwindcss": "^4.3.3",
     "typescript": "~6.0.3"
   }
 }

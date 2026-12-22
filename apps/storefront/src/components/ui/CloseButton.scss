@@ -1,0 +1,44 @@
+.ui-close-btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: #f3f4f5;
+  color: var(--color-ink-800, #2a2a2a);
+  cursor: pointer;
+  line-height: 0;
+  transition:
+    background 0.15s ease,
+    color 0.15s ease,
+    transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+
+  &:hover,
+  &:focus-visible {
+    background: #e8eaec;
+    color: var(--color-ink-900, #1d1d1d);
+    outline: none;
+    transform: rotate(90deg);
+  }
+
+  &__icon {
+    display: block;
+    /* Keep the glyph on the pixel grid so the X crosshair stays crisp. */
+    shape-rendering: geometricPrecision;
+  }
+
+  &--on-dark {
+    background: rgb(255 255 255 / 14%);
+    color: #fff;
+
+    &:hover,
+    &:focus-visible {
+      background: rgb(255 255 255 / 24%);
+      color: #fff;
+    }
+  }
+}

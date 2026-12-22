@@ -1,17 +1,66 @@
-/* Provisional values. Replace with approved Figma variables after design review. */
+/* Zayed V2 approved design tokens (shared across storefront and staff surfaces). */
 :root {
-  --font-family: system-ui, -apple-system, "Segoe UI", Arial, sans-serif;
-  --color-primary: #1763d1;
-  --color-ink: #18212b;
-  --color-muted: #526170;
-  --color-background: #f4f6f8;
+  /* Typography */
+  --font-family: var(--font-graphik, system-ui), var(--font-graphik-arabic, system-ui), -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  /* Brand teal — header, footer, hero band, primary chrome */
+  --color-brand-950: #002a26;
+  --color-brand-900: #003630;
+  --color-brand-800: #003e39;
+  --color-brand-700: #00534c;
+  --color-brand-600: #0a6c63;
+  --color-brand-500: #158577;
+  --color-brand-100: #e1f4f0;
+  --color-brand-50: #f3fbf9;
+
+  /* Action — buttons, links, interactive icon glyphs */
+  --color-action-700: #232a54;
+  --color-action-600: #2e3768;
+  --color-action-500: #3c477f;
+  --color-action-100: #dff2f3;
+  --color-action-50: #edf8f9;
+
+  /* Accent — promo badges/tags */
+  --color-accent-400: #f3c14c;
+  --color-accent-500: #e8ad24;
+
+  /* Secondary — warm taupe used for wordmark and secondary accents */
+  --color-secondary: #746661;
+
+  /* Neutrals */
+  --color-ink-900: #101c1b;
+  --color-ink-700: #33413f;
+  --color-ink-500: #5c6b69;
+  --color-ink-300: #9caaa8;
+  --color-text-secondary: rgba(29, 29, 29, 0.8);
+  --color-line-200: #e3ecea;
+  --color-line-100: #eef5f3;
+  --color-line-subtle: rgb(29 29 29 / 0.16);
   --color-surface: #ffffff;
-  --color-border: #d7dde4;
-  --space-1: .25rem;
-  --space-2: .5rem;
-  --space-3: .75rem;
+  --color-surface-muted: #f7fafa;
+  --color-surface-subtle: #f3f4f5;
+  --color-surface-band: #efeeed;
+
+  /* Semantic */
+  --color-success-500: #1a8f5c;
+  --color-warning-500: #e8ad24;
+  --color-danger-500: #d64545;
+
+  /* Radii & layout */
+  --radius-card: 0.875rem;
+  --radius-pill: 999px;
+  --radius: 0.5rem;
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
   --space-4: 1rem;
   --space-6: 1.5rem;
   --space-8: 2rem;
-  --radius: .75rem;
+
+  /* Legacy/shared semantic aliases used by apps/admin */
+  --color-primary: var(--color-brand-700);
+  --color-ink: var(--color-ink-900);
+  --color-muted: var(--color-ink-500);
+  --color-background: var(--color-surface-band);
+  --color-border: var(--color-line-200);
 }

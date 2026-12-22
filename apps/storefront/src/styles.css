@@ -1,4 +1,0 @@
-* { box-sizing: border-box; }
-body { margin: 0; font-family: var(--font-family); color: var(--color-ink); background: var(--color-background); }
-.starter { max-width: 64rem; margin-inline: auto; padding: 4rem 1.5rem; }
-.eyebrow { color: var(--color-primary); font-weight: 700; }
