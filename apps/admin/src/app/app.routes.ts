@@ -1,4 +1,4 @@
-import { Routes } from '@angular/router';
+import { Routes, type UrlMatchResult, type UrlSegment } from '@angular/router';
 import { DashboardPageComponent } from './features/dashboard/dashboard.page';
 import { OrdersPageComponent } from './features/orders/orders.page';
 import { ProductsPageComponent } from './features/products/products.page';
@@ -7,6 +7,16 @@ import { ShuttleSchedulesPageComponent } from './features/shuttle/shuttle-schedu
 import { ShuttleVehiclesPageComponent } from './features/shuttle/shuttle-vehicles.page';
 import { StaffUsersPageComponent } from './features/staff-users/staff-users.page';
 import { NotFoundPageComponent } from './features/not-found/not-found.page';
+
+export function productsRouteMatcher(segments: UrlSegment[]): UrlMatchResult | null {
+  if (segments.length === 1 && segments[0].path === 'products') {
+    return { consumed: segments };
+  }
+  if (segments.length === 2 && segments[0].path === 'products' && /^\d+$/.test(segments[1].path)) {
+    return { consumed: segments, posParams: { id: segments[1] } };
+  }
+  return null;
+}
 
 export const routes: Routes = [
   {
@@ -21,7 +31,7 @@ export const routes: Routes = [
     data: { title: 'Staff Users' }
   },
   {
-    path: 'products',
+    matcher: productsRouteMatcher,
     component: ProductsPageComponent,
     data: { title: 'Products' }
   },

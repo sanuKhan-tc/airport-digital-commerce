@@ -329,5 +329,308 @@ test('mobile RTL drawer opens visibly, traps modal focus with inert background, 
     client?.close();
     chrome.kill();
     server.close();
+    await rm(userDataDir, { recursive: true, force: true }).catch(() => {});
+  }
+});
+
+test('catalog management paginates, makes background inert for detail drawer, and renders WP-002 REST responses', async () => {
+  const hasBuild = await exists(join(browserDir, 'index.html'));
+  assert.equal(
+    hasBuild,
+    true,
+    'Built admin bundle missing at plugins/airport-commerce/admin/browser/index.html. Run npm run build:admin first.'
+  );
+
+  const browserPath = await findBrowser();
+  assert.ok(
+    browserPath,
+    'Chromium/Chrome binary not found. Set CHROME_PATH or install Chromium/Chrome.'
+  );
+
+  // Serve the built Angular bundle WITH WordPress-injected data-session-url + data-rest-nonce
+  // (and intentionally WITHOUT data-catalog-url) plus stubbed WP-002 REST endpoints.
+  const rawIndex = await readFile(join(browserDir, 'index.html'), 'utf8');
+  const wpInjectedIndex = rawIndex
+    .replaceAll('__AIRPORT_ADMIN_ASSETS__', '/app/staff')
+    .replace(
+      '<airport-admin>',
+      '<airport-admin data-session-url="/wp-json/airport-commerce/v1/staff/me" data-rest-nonce="wp-test-nonce">'
+    );
+
+  const wpCatalogPages = {
+    1: {
+      items: [
+        {
+          id: 501,
+          type: 'variable',
+          name: 'WP-002 Live Oud Reserve',
+          sku: 'WP-OUD-501',
+          airportSiteId: 2,
+          categories: [{ id: 10, name: 'Duty Free', slug: 'duty-free' }],
+          brands: [{ id: 101, name: 'Al Diwan', slug: 'al-diwan' }],
+          price: { currency: 'AED', current: '410.00', regular: '450.00', sale: '410.00' },
+          inventory: { status: 'instock', quantity: 9, managed: true, backorders: 'no', purchasable: true },
+          variations: [
+            {
+              id: 5011,
+              attributes: { size: '100ml' },
+              sku: 'WP-OUD-501-100',
+              price: { currency: 'AED', current: '410.00', regular: '450.00', sale: '410.00' },
+              inventory: { status: 'instock', quantity: 9, managed: true, backorders: 'no', purchasable: true }
+            }
+          ]
+        }
+      ],
+      page: 1,
+      perPage: 5,
+      total: 6,
+      totalPages: 2
+    },
+    2: {
+      items: [
+        {
+          id: 502,
+          type: 'simple',
+          name: 'WP-002 Live Shuttle Pass',
+          sku: 'WP-SHU-502',
+          airportSiteId: 2,
+          categories: [{ id: 30, name: 'Airport Shuttle', slug: 'airport-shuttle' }],
+          brands: [{ id: 102, name: 'AUH Mobility', slug: 'auh-mobility' }],
+          price: { currency: 'USD', current: '45.00', regular: '45.00', sale: '' },
+          inventory: { status: 'outofstock', quantity: 0, managed: true, backorders: 'no', purchasable: false },
+          variations: []
+        }
+      ],
+      page: 2,
+      perPage: 5,
+      total: 6,
+      totalPages: 2
+    }
+  };
+
+  const wpRequests = [];
+  const server = http.createServer(async (req, res) => {
+    const reqUrl = new URL(req.url || '/', 'http://127.0.0.1');
+    const urlPath = reqUrl.pathname;
+
+    if (urlPath.startsWith('/wp-json/airport-commerce/v1/')) {
+      wpRequests.push({ path: urlPath, search: reqUrl.search, nonce: req.headers['x-wp-nonce'] });
+      if (req.headers['x-wp-nonce'] !== 'wp-test-nonce') {
+        res.writeHead(403, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ code: 'rest_forbidden' }));
+        return;
+      }
+      if (urlPath === '/wp-json/airport-commerce/v1/staff/me') {
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'private, no-store' });
+        res.end(JSON.stringify({ id: 7, displayName: 'Ops Reviewer' }));
+        return;
+      }
+      if (urlPath === '/wp-json/airport-commerce/v1/staff/catalog/categories') {
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'private, no-store' });
+        res.end(JSON.stringify([
+          { id: 10, name: 'Duty Free', slug: 'duty-free' },
+          { id: 30, name: 'Airport Shuttle', slug: 'airport-shuttle' }
+        ]));
+        return;
+      }
+      if (urlPath === '/wp-json/airport-commerce/v1/staff/catalog/brands') {
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'private, no-store' });
+        res.end(JSON.stringify([
+          { id: 101, name: 'Al Diwan', slug: 'al-diwan' },
+          { id: 102, name: 'AUH Mobility', slug: 'auh-mobility' }
+        ]));
+        return;
+      }
+      if (urlPath === '/wp-json/airport-commerce/v1/staff/catalog/products') {
+        const page = Number(reqUrl.searchParams.get('page') || '1');
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'private, no-store' });
+        res.end(JSON.stringify(wpCatalogPages[page] || wpCatalogPages[1]));
+        return;
+      }
+      if (urlPath === '/wp-json/airport-commerce/v1/staff/catalog/products/502') {
+        res.writeHead(200, { 'Content-Type': 'application/json', 'Cache-Control': 'private, no-store' });
+        res.end(JSON.stringify(wpCatalogPages[2].items[0]));
+        return;
+      }
+      res.writeHead(404);
+      res.end('{}');
+      return;
+    }
+
+    if (!urlPath.startsWith('/app/staff')) {
+      res.writeHead(404);
+      res.end('Not found');
+      return;
+    }
+
+    const rel = urlPath.replace(/^\/app\/staff\/?/, '');
+    if (rel && extname(rel)) {
+      try {
+        const file = await readFile(join(browserDir, rel));
+        res.writeHead(200, { 'Content-Type': mimeTypes[extname(rel)] || 'application/octet-stream' });
+        res.end(file);
+        return;
+      } catch {
+        res.writeHead(404);
+        res.end('Asset not found');
+        return;
+      }
+    }
+
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' });
+    res.end(wpInjectedIndex);
+  });
+
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+
+  const debugPort = 9333 + Math.floor(Math.random() * 400);
+  const userDataDir = await mkdtemp(join(tmpdir(), 'airport-admin-catalog-cdp-'));
+  const chrome = spawn(
+    browserPath,
+    [
+      '--headless=new',
+      '--disable-gpu',
+      '--no-sandbox',
+      '--disable-dev-shm-usage',
+      `--user-data-dir=${userDataDir}`,
+      `--remote-debugging-port=${debugPort}`,
+      '--window-size=1280,900',
+      'about:blank'
+    ],
+    { stdio: 'ignore' }
+  );
+
+  let client;
+  try {
+    const wsUrl = await waitForDevToolsPort(debugPort);
+    const ws = new WebSocket(wsUrl);
+    await new Promise((resolve, reject) => {
+      ws.addEventListener('open', resolve, { once: true });
+      ws.addEventListener('error', reject, { once: true });
+    });
+    client = new CdpClient(ws);
+
+    await client.send('Page.enable');
+    const loaded = client.once('Page.loadEventFired');
+    await client.send('Page.navigate', { url: `http://127.0.0.1:${port}/app/staff/products` });
+    await loaded;
+
+    const ready = await client.eval(`(async () => {
+      const deadline = Date.now() + 8000;
+      while (Date.now() < deadline) {
+        const text = document.querySelector('tbody tr')?.textContent || '';
+        if (text.includes('WP-OUD-501')) return true;
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      return false;
+    })()`);
+    assert.equal(ready, true, 'Admin did not load live WP-002 catalog from derived data-session-url');
+
+    // 1. Verify live WP REST badge, server total=6, and nonce-authenticated request.
+    const page1State = await client.eval(`(() => ({
+      bodyText: document.body.textContent || '',
+      firstRow: document.querySelector('tbody tr')?.textContent || ''
+    }))()`);
+    assert.match(page1State.bodyText, /WP REST · Read-Only/);
+    assert.match(page1State.firstRow, /AED 410\.00/);
+    assert.match(page1State.firstRow, /Low Stock/);
+    assert.ok(
+      wpRequests.some((r) => r.path === '/wp-json/airport-commerce/v1/staff/catalog/products' && r.nonce === 'wp-test-nonce'),
+      'Expected X-WP-Nonce request to derived /staff/catalog/products endpoint'
+    );
+
+    // 2. Click page 2 and verify server pagination fetches page=2 with USD currency product.
+    const page2State = await client.eval(`(async () => {
+      document.querySelector('button[aria-label="Page 2"]').click();
+      const deadline = Date.now() + 5000;
+      while (Date.now() < deadline) {
+        const text = document.querySelector('tbody tr')?.textContent || '';
+        if (text.includes('WP-SHU-502')) return text;
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      return '';
+    })()`);
+    assert.match(page2State, /WP-SHU-502/);
+    assert.match(page2State, /USD 45\.00/);
+
+    // 3. Open product detail drawer for numeric product ID 502 and verify background is inert.
+    const drawerState = await client.eval(`(async () => {
+      document.querySelector('button[aria-label="Inspect details for WP-SHU-502"]').click();
+      await new Promise((r) => setTimeout(r, 150));
+      const dialog = document.querySelector('aside.drawer-panel[role="dialog"]');
+      return {
+        pathname: window.location.pathname,
+        hasDialog: Boolean(dialog),
+        ariaModal: dialog?.getAttribute('aria-modal'),
+        skipInert: document.querySelector('.skip-link')?.hasAttribute('inert'),
+        sidebarInert: document.querySelector('admin-sidebar')?.hasAttribute('inert'),
+        topNavInert: document.querySelector('admin-top-nav')?.hasAttribute('inert'),
+        pageStackInert: document.querySelector('admin-products-page > .page-stack')?.hasAttribute('inert'),
+        text: dialog?.textContent || '',
+        activeLabel: document.activeElement?.getAttribute('aria-label') || ''
+      };
+    })()`);
+    assert.equal(drawerState.pathname, '/app/staff/products/502');
+    assert.equal(drawerState.hasDialog, true);
+    assert.equal(drawerState.ariaModal, 'true');
+    assert.equal(drawerState.skipInert, true, 'Skip link must be inert while product drawer is open');
+    assert.equal(drawerState.sidebarInert, true, 'Sidebar must be inert while product drawer is open');
+    assert.equal(drawerState.topNavInert, true, 'Top nav must be inert while product drawer is open');
+    assert.equal(drawerState.pageStackInert, true, 'Catalog page content must be inert while product drawer is open');
+    assert.match(drawerState.text, /USD 45\.00/);
+    assert.match(drawerState.text, /Not provided by endpoint/);
+    assert.equal(drawerState.activeLabel, 'Close product details');
+
+    // 4. Verify Tab stays trapped inside open product drawer.
+    for (let i = 0; i < 4; i++) {
+      await client.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
+      await client.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9 });
+      const insideDrawer = await client.eval(
+        `Boolean(document.activeElement && document.querySelector('aside.drawer-panel')?.contains(document.activeElement))`
+      );
+      assert.equal(insideDrawer, true, 'Tab escaped product detail modal drawer into background');
+    }
+
+    // 5. Escape closes the product detail drawer, clears inert, and restores focus to Inspect button.
+    await client.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    await client.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
+    const afterClose = await client.eval(`(async () => {
+      await new Promise((r) => setTimeout(r, 150));
+      return {
+        pathname: window.location.pathname,
+        hasDialog: Boolean(document.querySelector('aside.drawer-panel[role="dialog"]')),
+        sidebarInert: document.querySelector('admin-sidebar')?.hasAttribute('inert'),
+        pageStackInert: document.querySelector('admin-products-page > .page-stack')?.hasAttribute('inert'),
+        activeLabel: document.activeElement?.getAttribute('aria-label') || ''
+      };
+    })()`);
+    assert.equal(afterClose.pathname, '/app/staff/products');
+    assert.equal(afterClose.hasDialog, false);
+    assert.equal(afterClose.sidebarInert, false);
+    assert.equal(afterClose.pageStackInert, false);
+    assert.equal(afterClose.activeLabel, 'Inspect details for WP-SHU-502');
+
+    // 6. Verify loading, empty, error, and permission-unavailable states render cleanly.
+    const states = await client.eval(`(async () => {
+      const sel = document.querySelector('#catalog-state-preview');
+      const results = {};
+      for (const mode of ['loading', 'empty', 'error', 'forbidden']) {
+        sel.value = mode;
+        sel.dispatchEvent(new Event('change'));
+        await new Promise((r) => setTimeout(r, 100));
+        results[mode] = document.querySelector('admin-data-table')?.textContent?.trim() || '';
+      }
+      return results;
+    })()`);
+    assert.match(states.loading, /Loading airport catalog records/i);
+    assert.match(states.empty, /No matching catalog products/i);
+    assert.match(states.error, /Unable to load records/i);
+    assert.match(states.forbidden, /Permission unavailable/i);
+  } finally {
+    client?.close();
+    chrome.kill();
+    server.close();
+    await rm(userDataDir, { recursive: true, force: true }).catch(() => {});
   }
 });

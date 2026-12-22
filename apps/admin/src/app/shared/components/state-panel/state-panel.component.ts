@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, input, output } from '@angular/core';
 import { IconComponent } from '../icon/icon.component';
 
-export type StatePanelMode = 'loading' | 'empty' | 'error';
+export type StatePanelMode = 'loading' | 'empty' | 'error' | 'forbidden';
 
 @Component({
   selector: 'admin-state-panel',
@@ -30,6 +30,10 @@ export type StatePanelMode = 'loading' | 'empty' | 'error';
     .state-icon.error {
       background: var(--status-danger-bg);
       color: var(--status-danger-ink);
+    }
+    .state-icon.forbidden {
+      background: var(--status-warning-bg);
+      color: var(--status-warning-ink);
     }
     .state-title {
       margin: 0;
@@ -84,9 +88,9 @@ export type StatePanelMode = 'loading' | 'empty' | 'error';
         }
       </div>
     } @else {
-      <div class="state-box" [attr.role]="mode() === 'error' ? 'alert' : 'status'" aria-live="polite">
-        <div class="state-icon" [class.error]="mode() === 'error'">
-          <admin-icon [name]="mode() === 'error' ? 'alert' : 'empty'" [size]="24" />
+      <div class="state-box" [attr.role]="mode() === 'error' || mode() === 'forbidden' ? 'alert' : 'status'" aria-live="polite">
+        <div class="state-icon" [class.error]="mode() === 'error'" [class.forbidden]="mode() === 'forbidden'">
+          <admin-icon [name]="mode() === 'error' ? 'alert' : mode() === 'forbidden' ? 'shield' : 'empty'" [size]="24" />
         </div>
         <h3 class="state-title">{{ title() }}</h3>
         @if (description()) {

@@ -1,33 +1,35 @@
-/* Scoped admin tokens derived from packages/design-tokens/tokens.css.
- * Provisional brand values are inherited from tokens.css and replaced only after design approval.
- * Logical CSS properties are used throughout to support English (LTR) and Arabic (RTL).
+/* Scoped admin tokens derived from Zayed V2 design tokens in packages/design-tokens/tokens.css.
+ * Logical CSS properties are used throughout to support English (LTR) and Arabic (RTL) layouts.
  */
 :root {
-  --admin-bg: #f6f7fb;
+  --admin-bg: var(--color-surface-muted, #f7fafa);
   --admin-surface: var(--color-surface, #ffffff);
-  --admin-surface-subtle: #f3f4f8;
-  --admin-surface-hover: #f8f9fc;
-  --admin-border: #e5e7ef;
-  --admin-border-strong: var(--color-border, #d7dde4);
-  --admin-ink: var(--color-ink, #18212b);
-  --admin-ink-secondary: #475467;
-  --admin-muted: var(--color-muted, #526170);
-  --admin-primary: var(--color-primary, #1763d1);
-  --admin-primary-hover: #1250ab;
-  --admin-primary-soft: rgba(23, 99, 209, 0.1);
-  --admin-accent: #0e7490;
+  --admin-surface-subtle: var(--color-brand-50, #f3fbf9);
+  --admin-surface-hover: var(--color-line-100, #eef5f3);
+  --admin-border: var(--color-line-200, #e3ecea);
+  --admin-border-strong: #c8d8d5;
+  --admin-ink: var(--color-ink-900, #101c1b);
+  --admin-ink-secondary: var(--color-ink-700, #33413f);
+  --admin-muted: var(--color-ink-500, #5c6b69);
+  --admin-primary: var(--color-brand-700, #00534c);
+  --admin-primary-hover: var(--color-brand-800, #003e39);
+  --admin-primary-soft: var(--color-brand-100, #e1f4f0);
+  --admin-action: var(--color-action-700, #232a54);
+  --admin-accent: var(--color-brand-500, #158577);
+  --admin-gold: var(--color-accent-500, #e8ad24);
+  --admin-taupe: var(--color-secondary, #746661);
 
   /* Semantic status palette (WCAG AA compliant contrast) */
   --status-success-bg: #dcfce7;
-  --status-success-ink: #166534;
+  --status-success-ink: #14532d;
   --status-warning-bg: #fef3c7;
   --status-warning-ink: #92400e;
-  --status-info-bg: #dbeafe;
-  --status-info-ink: #1e40af;
+  --status-info-bg: var(--color-action-100, #dff2f3);
+  --status-info-ink: var(--color-action-700, #232a54);
   --status-danger-bg: #fee2e2;
   --status-danger-ink: #991b1b;
-  --status-neutral-bg: #f1f5f9;
-  --status-neutral-ink: #475569;
+  --status-neutral-bg: #eef2f2;
+  --status-neutral-ink: #33413f;
 
   /* Evaly-derived structural scale */
   --sidebar-width: 16.25rem;
@@ -35,13 +37,13 @@
   --topbar-height: 4rem;
   --radius-sm: 0.375rem;
   --radius-md: 0.5rem;
-  --radius-lg: 1rem;
+  --radius-lg: var(--radius-card, 0.875rem);
   --radius-pill: 9999px;
 
-  --shadow-xs: 0 1px 2px rgba(24, 33, 43, 0.05);
-  --shadow-sm: 0 2px 8px rgba(24, 33, 43, 0.05);
-  --shadow-md: 0 6px 20px rgba(24, 33, 43, 0.08);
-  --shadow-primary: 0 2px 6px rgba(23, 99, 209, 0.28);
+  --shadow-xs: 0 1px 2px rgba(0, 42, 38, 0.05);
+  --shadow-sm: 0 2px 8px rgba(0, 42, 38, 0.05);
+  --shadow-md: 0 8px 24px rgba(0, 42, 38, 0.1);
+  --shadow-primary: 0 2px 6px rgba(0, 83, 76, 0.24);
 
   --transition-fast: 150ms ease;
 }

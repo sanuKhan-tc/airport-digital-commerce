@@ -6,6 +6,7 @@
 | P0-02 Storefront scaffold | Implemented | apps/storefront |
 | P0-03 Angular shell and staff route | Implemented | apps/admin and plugin mount |
 | ADM-001 Angular Admin Foundation | Implemented | `feature/adm-001-angular-shell`: reusable standalone UI components, 7 staff routes, WP REST nonce session adapter, tests and build verified |
+| ADM-002 Staff Catalog Read Management | Implemented | `feature/adm-002-catalog-management`: Zayed V2 branded catalog view, search/category/brand/stock filters, sortable paginated table, deep-linked read-only detail drawer, typed WP-002 adapter, loading/empty/error/permission-unavailable states, unit & browser E2E verified |
 | P0-04 WordPress capability boundary | Implemented, staging verification pending | plugins/airport-commerce |
 | P0-05 Architecture and delivery documentation | Implemented | docs/ |
 | P0-06 Automated checks | Implemented | scripts/ and CI workflow |
@@ -16,7 +17,7 @@
 | P1-03 Integration contracts | Pending | Schema and provider decisions required |
 | P1-04 Staff role matrix | Pending | Operations approval required |
 | WP-001 WordPress plugin foundation | Implemented | [PR #2](https://github.com/sanuKhan-tc/airport-digital-commerce/pull/2), local XAMPP multisite verified, staging pending |
-| WP-002 Catalog Contract and WooCommerce Backend Foundation | In progress | [Catalog REST contract](../contracts/catalog-v1.yaml), protected WooCommerce CRUD read service and PHPUnit coverage; schema verification and full CI evidence pending in [verification](verification.md#wp-002--catalog-contract-and-woocommerce-backend-foundation) |
+| WP-002 Catalog Contract and WooCommerce Backend Foundation | Implemented | [PR #6](https://github.com/sanuKhan-tc/airport-digital-commerce/pull/6) merged; protected WooCommerce CRUD read service, catalog contract and PHPUnit coverage. Live REST/WooCommerce integration, staging, GraphQL schema and compliance policy remain pending in [verification](verification.md#wp-002--catalog-contract-and-woocommerce-backend-foundation) |
 
 ## Verification log
 

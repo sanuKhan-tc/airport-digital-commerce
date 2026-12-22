@@ -141,13 +141,13 @@ export class DashboardCardComponent {
   readonly strokeColor = computed(() => {
     switch (this.metric().accent) {
       case 'success':
-        return '#16a34a';
+        return '#1a8f5c';
       case 'warning':
-        return '#d97706';
+        return '#e8ad24';
       case 'info':
-        return '#0e7490';
+        return '#232a54';
       default:
-        return '#1763d1';
+        return '#00534c';
     }
   });
 
