@@ -1,5 +1,6 @@
 <?php
 define( 'ABSPATH', __DIR__ . '/fixtures/' );
+define( 'AIRPORT_COMMERCE_VERSION', '0.2.0' );
 require_once dirname( __DIR__ ) . '/vendor/autoload.php';
 
 class WP_REST_Server {
@@ -47,6 +48,14 @@ function get_bloginfo( $field ) { return '6.8'; }
 function wc_get_product() { return true; }
 function current_user_can( $capability, $object_id = null ) { return $GLOBALS['airport_test_capability']; }
 function wp_die( $message ) { throw new RuntimeException( $message ); }
+function get_role( $name ) {
+	return new class {
+		public function add_cap( $capability ) {}
+	};
+}
+function is_multisite() { return false; }
+function airport_commerce_register_staff_route() {}
+function flush_rewrite_rules() {}
 function is_wp_error( $value ) { return $value instanceof WP_Error; }
 function wp_verify_nonce( $nonce, $action ) { return 'valid-nonce' === $nonce && 'airport_commerce_product_metadata' === $action; }
 function get_current_blog_id() { return $GLOBALS['airport_test_site_id']; }

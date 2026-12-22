@@ -92,10 +92,10 @@ final class FoundationTest extends TestCase {
 		self::assertFalse( Requirements::woocommerce_available() );
 	}
 
-	public function test_activation_reports_missing_woocommerce_without_fatal_error() {
-		$this->expectException( RuntimeException::class );
-		$this->expectExceptionMessage( 'WooCommerce must be active' );
+	public function test_activation_is_safe_without_woocommerce() {
 		Plugin::activate();
+		self::assertSame( '0.2.0', $GLOBALS['airport_test_options']['airport_commerce_version'] );
+		self::assertFalse( Requirements::woocommerce_available() );
 	}
 
 	public function test_schema_version_advances_only_after_table_creation() {

@@ -48,10 +48,6 @@ final class Plugin {
 		if ( $errors ) {
 			wp_die( esc_html( implode( ' ', $errors ) ), esc_html__( 'Airport Commerce requirements', 'airport-commerce' ), array( 'response' => 500 ) );
 		}
-		if ( ! Requirements::woocommerce_available() ) {
-			wp_die( esc_html__( 'WooCommerce must be active before Airport Commerce can be activated.', 'airport-commerce' ), esc_html__( 'Airport Commerce requirements', 'airport-commerce' ), array( 'response' => 500 ) );
-		}
-
 		$site_ids = $network_wide && is_multisite()
 			? get_sites(
 				array(
