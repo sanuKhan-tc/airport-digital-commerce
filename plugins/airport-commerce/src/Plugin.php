@@ -2,6 +2,7 @@
 namespace AirportCommerce;
 
 use AirportCommerce\REST\StaffController;
+use AirportCommerce\REST\CatalogController;
 
 final class Plugin {
 	public static function boot() {
@@ -40,6 +41,7 @@ final class Plugin {
 
 		if ( Requirements::woocommerce_available() ) {
 			( new ProductMetadata() )->register();
+			add_action( 'rest_api_init', array( new CatalogController(), 'register' ) );
 		}
 	}
 

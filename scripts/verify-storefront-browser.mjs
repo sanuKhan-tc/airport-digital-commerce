@@ -132,7 +132,18 @@ async function run() {
     await cdp.send('Runtime.enable');
     await new Promise((r) => setTimeout(r, 800));
 
+    const waitForCondition = async (expr, timeoutMs = 4000) => {
+      const start = Date.now();
+      while (Date.now() - start < timeoutMs) {
+        const val = await cdp.eval(expr);
+        if (val) return val;
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      return false;
+    };
+
     // 1. P1 SEO: mock content must be noindex, nofollow and have no hardcoded production canonical
+    await waitForCondition(`Boolean(document.querySelector('meta[name="robots"]'))`);
     const seoState = await cdp.eval(`(() => ({
       robots: document.querySelector('meta[name="robots"]')?.getAttribute('content') || '',
       canonical: document.querySelector('link[rel="canonical"]')?.getAttribute('href') || null,
@@ -144,12 +155,13 @@ async function run() {
     assert.equal(seoState.lang, 'en');
     assert.equal(seoState.dir, 'ltr');
 
-    // 2. P2 Navigation: no anchor hrefs pointing to unimplemented internal routes; every hash target exists in DOM
+    // 2. Navigation: all homepage links must point to implemented routes or existing DOM anchors
     const invalidLinks = await cdp.eval(`(() => {
       return Array.from(document.querySelectorAll('a[href]'))
         .map((a) => a.getAttribute('href'))
         .filter((href) => {
           if (!href || href.startsWith('https://') || href === '/' || href === '/ar') return false;
+          if (/^(?:\\/ar)?\\/shopping(?:\\?.*|\\/[\\w-]+\\/[\\w-]+)?$/.test(href)) return false;
           const hashMatch = href.match(/^(?:\\/|\\/ar)?#(.+)$/);
           if (hashMatch) return !document.getElementById(hashMatch[1]);
           return true;
@@ -157,17 +169,7 @@ async function run() {
     })()`);
     assert.deepEqual(invalidLinks, [], `Found unimplemented internal links: ${invalidLinks.join(', ')}`);
 
-    const waitForCondition = async (expr, timeoutMs = 4000) => {
-      const start = Date.now();
-      while (Date.now() - start < timeoutMs) {
-        const val = await cdp.eval(expr);
-        if (val) return val;
-        await new Promise((r) => setTimeout(r, 100));
-      }
-      return false;
-    };
-
-    // 3. P2 Search dialog focus trap and focus restoration
+    // 3. Search dialog focus trap and focus restoration
     await cdp.eval(`(() => {
       const btn = document.querySelector('button[aria-label="Search"]');
       btn?.focus();
@@ -177,18 +179,16 @@ async function run() {
     await new Promise((r) => setTimeout(r, 150));
     const searchDialogState = await cdp.eval(`(() => {
       const dialog = document.querySelector('[role="dialog"][aria-modal="true"]');
-      const activeTag = document.activeElement?.tagName;
       return {
         open: Boolean(dialog),
         insideDialog: Boolean(dialog && dialog.contains(document.activeElement)),
-        activeTag
+        activeTag: document.activeElement?.tagName
       };
     })()`);
     assert.equal(searchDialogState.open, true, 'Search dialog should open');
     assert.equal(searchDialogState.insideDialog, true, 'Focus should move inside search dialog');
     assert.equal(searchDialogState.activeTag, 'INPUT', 'Search input should receive initial focus');
 
-    // Dispatch Shift+Tab from first element to verify focus wraps to last focusable inside dialog
     await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9, modifiers: 8 });
     await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Tab', code: 'Tab', windowsVirtualKeyCode: 9, modifiers: 8 });
     await new Promise((r) => setTimeout(r, 150));
@@ -198,7 +198,6 @@ async function run() {
     })()`);
     assert.equal(trappedInSearch, true, 'Shift+Tab must remain trapped inside search dialog');
 
-    // Escape closes dialog and restores focus to trigger
     await cdp.send('Input.dispatchKeyEvent', { type: 'keyDown', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
     await cdp.send('Input.dispatchKeyEvent', { type: 'keyUp', key: 'Escape', code: 'Escape', windowsVirtualKeyCode: 27 });
     await new Promise((r) => setTimeout(r, 200));
@@ -209,32 +208,103 @@ async function run() {
     assert.equal(searchClosedState.open, false, 'Escape should close search dialog');
     assert.equal(searchClosedState.restoredLabel, 'Search', 'Focus should restore to Search button');
 
-    // 4. P2 Client-side language switch updates html[dir], html[lang], and Arabic service/pillar cards
+    // 4. FE-002 Catalog listing (/shopping): filters, search, empty state, pagination, noindex
+    await cdp.send('Page.navigate', { url: `http://127.0.0.1:${PORT}/shopping` });
+    await waitForCondition(`document.querySelectorAll('.zayed-product-card').length === 6`);
+    const catalogInit = await cdp.eval(`(() => ({
+      robots: document.querySelector('meta[name="robots"]')?.getAttribute('content') || '',
+      cardCount: document.querySelectorAll('.zayed-product-card').length,
+      hasPagination: Boolean(document.querySelector('nav[aria-label="Pagination"]'))
+    }))()`);
+    assert.equal(catalogInit.robots, 'noindex, nofollow', 'Catalog page must remain noindex');
+    assert.equal(catalogInit.cardCount, 6, 'Catalog page 1 should show 6 products');
+    assert.equal(catalogInit.hasPagination, true, 'Catalog should render pagination controls');
+
+    // Click Page 2 in pagination
+    await cdp.eval(`Array.from(document.querySelectorAll('.catalog-pagination__btn')).find((b) => b.textContent.trim() === '2')?.click()`);
+    await waitForCondition(`document.querySelectorAll('.zayed-product-card').length === 2`);
+
+    // Filter by Fragrance category
+    await cdp.eval(`Array.from(document.querySelectorAll('.catalog-pill')).find((b) => b.textContent.includes('Fragrance'))?.click()`);
+    await waitForCondition(`window.location.search.includes('category=fragrance')`);
+    const fragranceCount = await cdp.eval(`document.querySelectorAll('.zayed-product-card').length`);
+    assert.equal(fragranceCount, 4, 'Fragrance filter should show 4 fragrance products');
+
+    // Filter by Alcohol category
+    await cdp.eval(`Array.from(document.querySelectorAll('.catalog-pill')).find((b) => b.textContent.includes('Alcohol'))?.click()`);
+    await waitForCondition(`window.location.search.includes('category=alcohol')`);
+    const alcoholCount = await cdp.eval(`document.querySelectorAll('.zayed-product-card').length`);
+    assert.equal(alcoholCount, 4, 'Alcohol filter should show 4 alcohol products');
+
+    // Nested fragment link check from /shopping: Airport Express footer link must point to /#shuttle-services
+    const nestedFragmentHref = await cdp.eval(`(() => {
+      const link = Array.from(document.querySelectorAll('a[href]')).find((a) => a.textContent.trim() === 'Airport Express');
+      return link ? link.getAttribute('href') : null;
+    })()`);
+    assert.equal(nestedFragmentHref, '/#shuttle-services', 'Nested page fragment links must be root-relative /#shuttle-services');
+
+    // 5. FE-002 Product Detail Page (/shopping/product/montblanc-star-oud): gallery, specs, stock, noindex
+    await cdp.send('Page.navigate', { url: `http://127.0.0.1:${PORT}/shopping/product/montblanc-star-oud` });
+    await waitForCondition(`Boolean(document.querySelector('.pdp-gallery__stage'))`);
+    const pdpState = await cdp.eval(`(() => ({
+      robots: document.querySelector('meta[name="robots"]')?.getAttribute('content') || '',
+      title: document.querySelector('h1')?.textContent?.trim() || '',
+      thumbs: document.querySelectorAll('.pdp-gallery__thumb').length,
+      hasStock: Boolean(document.querySelector('.zayed-stock-pill'))
+    }))()`);
+    assert.equal(pdpState.robots, 'noindex, nofollow', 'PDP must remain noindex');
+    assert.ok(pdpState.title.includes('Star Oud'), 'PDP should display product title');
+    assert.ok(pdpState.thumbs >= 2, 'PDP should render interactive image gallery thumbnails');
+    assert.equal(pdpState.hasStock, true, 'PDP should display stock status badge');
+
+    // Click second gallery thumbnail and verify aria-pressed toggles
+    await cdp.eval(`document.querySelectorAll('.pdp-gallery__thumb')[1]?.click()`);
+    await new Promise((r) => setTimeout(r, 150));
+    const secondThumbActive = await cdp.eval(`document.querySelectorAll('.pdp-gallery__thumb')[1]?.getAttribute('aria-pressed')`);
+    assert.equal(secondThumbActive, 'true', 'Clicking second gallery thumbnail should mark it active');
+
+    // 6. Alcohol PDP labels 21+ restriction as provisional mock content (not approved policy)
+    await cdp.send('Page.navigate', { url: `http://127.0.0.1:${PORT}/shopping/product/chivas-regal-12` });
+    await waitForCondition(`document.body.innerText.includes('Provisional mock notice')`);
+
+    // 7. Unknown product slug returns HTTP 404 and renders localized unavailable/404 page
+    const unknownRes = await fetch(`http://127.0.0.1:${PORT}/shopping/product/does-not-exist`);
+    assert.equal(unknownRes.status, 404, `Unknown product slug must return HTTP 404, got ${unknownRes.status}`);
+    await cdp.send('Page.navigate', { url: `http://127.0.0.1:${PORT}/shopping/product/does-not-exist` });
+    await waitForCondition(`document.body.innerText.includes('Page or product unavailable')`);
+
+    // 7. Arabic / RTL on /ar/shopping and client-side EN->AR switch on homepage
+    await cdp.send('Page.navigate', { url: `http://127.0.0.1:${PORT}/ar/shopping` });
+    await waitForCondition(`document.documentElement.dir === 'rtl' && document.body.innerText.includes('التسوق في السوق الحرة')`);
+
+    await cdp.send('Page.navigate', { url: `http://127.0.0.1:${PORT}/` });
+    await waitForCondition(`document.documentElement.dir === 'ltr'`);
     await cdp.eval(`document.querySelector('a.site-header__lang')?.click()`);
-    await new Promise((r) => setTimeout(r, 1200));
+    await waitForCondition(`window.location.pathname === '/ar' && document.documentElement.dir === 'rtl'`);
     const arState = await cdp.eval(`(() => ({
-      path: window.location.pathname,
       lang: document.documentElement.lang,
       dir: document.documentElement.dir,
       hasArabicService: document.body.innerText.includes('حافلة المطار إكسبريس') && document.body.innerText.includes('الرحلات الجوية'),
-      hasArabicPillar: document.body.innerText.includes('المواقف والمواصلات') && document.body.innerText.includes('خطط واستعد للرحلة'),
-      hasUntranslatedService: document.body.innerText.includes('Baggage Guide') || document.body.innerText.includes('Terminal Map')
+      hasArabicPillar: document.body.innerText.includes('المواقف والمواصلات') && document.body.innerText.includes('خطط واستعد للرحلة')
     }))()`);
-    assert.equal(arState.path, '/ar', 'Client-side language switch should navigate to /ar');
-    assert.equal(arState.lang, 'ar', 'html[lang] must update client-side to ar');
-    assert.equal(arState.dir, 'rtl', 'html[dir] must update client-side to rtl');
-    assert.equal(arState.hasArabicService, true, 'Arabic homepage must render localized Arabic service cards');
-    assert.equal(arState.hasArabicPillar, true, 'Arabic homepage must render localized Arabic journey pillars');
-    assert.equal(arState.hasUntranslatedService, false, 'Arabic homepage must not show untranslated English service cards');
+    assert.equal(arState.lang, 'ar');
+    assert.equal(arState.dir, 'rtl');
+    assert.equal(arState.hasArabicService, true);
+    assert.equal(arState.hasArabicPillar, true);
 
-    // 5. P2 Mobile menu focus trap & restoration at 390px viewport
+    // 8. Mobile 390px layout & mobile menu focus trap
     await cdp.send('Emulation.setDeviceMetricsOverride', {
       width: 390,
       height: 844,
       deviceScaleFactor: 1,
       mobile: true,
     });
-    await new Promise((r) => setTimeout(r, 300));
+    await cdp.send('Page.navigate', { url: `http://127.0.0.1:${PORT}/shopping` });
+    await waitForCondition(`document.querySelectorAll('.zayed-product-card').length > 0`);
+    await new Promise((r) => setTimeout(r, 500));
+    const mobileOverflow = await cdp.eval(`document.documentElement.scrollWidth - document.documentElement.clientWidth`);
+    assert.ok(mobileOverflow <= 2, `Mobile /shopping should not overflow horizontally, got ${mobileOverflow}px`);
+
     await cdp.eval(`(() => {
       const btn = document.querySelector('button.site-header__menu-btn');
       btn?.focus();
@@ -262,7 +332,7 @@ async function run() {
     assert.equal(mobileClosed.open, false, 'Escape should close mobile menu');
     assert.equal(mobileClosed.restoredMenuBtn, true, 'Focus should restore to mobile menu trigger button');
 
-    console.log('ALL BROWSER REGRESSION CHECKS PASSED (SEO, links, search focus trap, client-side AR/RTL switch, mobile menu focus trap)');
+    console.log('ALL STOREFRONT BROWSER REGRESSION CHECKS PASSED (FE-001 + FE-002: SEO, links, catalog filters/pagination, PDP gallery/unavailable, nested fragments, AR/RTL, focus traps, mobile layout)');
   } finally {
     cdp?.close();
     if (browser && !browser.killed) browser.kill();

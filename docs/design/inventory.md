@@ -3,7 +3,7 @@
 | Surface | Planned screens | Reference | Status |
 | --- | --- | --- | --- |
 | Storefront | Home (design system, hero, campaigns, categories, featured products, shuttle services, brands, footer) | [Zayed V2](https://www.figma.com/design/mW08CjFVgPzMLOBagV3Xpg/Zayed-V2--Copy-?node-id=2746-4037) | Implemented (mock data, EN/AR + RTL) |
-| Storefront | Catalog, product detail, search results | Zayed V2 | Pending Phase 3 contracts |
+| Storefront | Catalog (`/shopping`), product detail (`/shopping/product/[slug]`), category/brand filters, search, sort, pagination | [Zayed V2](https://www.figma.com/design/mW08CjFVgPzMLOBagV3Xpg/Zayed-V2--Copy-?node-id=2746-4037) | Implemented (`FE-002`, mock data, EN/AR + RTL) |
 | Storefront | Lounge, Shuttle booking steps | Project requirements | Design pending |
 | Storefront | Cart, checkout, confirmation | Project requirements | Deferred (out of FE-001 scope) |
 | Storefront | Account, travelers, addresses, history | Project requirements | Design pending |

@@ -5,6 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/router'
 import { ChevronRightIcon, CloseIcon, SearchIcon } from '@/components/icons'
 import { primaryNavigation } from '@/data/navigation'
+import { getCatalogProducts } from '@/lib/adapters/catalog-adapter'
 import { getHomepageContentSync } from '@/lib/adapters/homepage-adapter'
 import { useFocusTrap } from '@/lib/useFocusTrap'
 
@@ -57,17 +58,19 @@ export function SiteSearchOverlay({ open, onClose, initialQuery = '' }: SiteSear
   }, [open, initialQuery, onClose])
 
   const content = useMemo(() => getHomepageContentSync(activeLocale), [activeLocale])
+  const catalogProducts = useMemo(() => getCatalogProducts(activeLocale), [activeLocale])
   const trimmed = query.trim().toLowerCase()
 
   const productHits = useMemo(() => {
-    if (!trimmed) return content.featuredProducts.slice(0, 4)
-    return content.featuredProducts.filter(
+    if (!trimmed) return catalogProducts.slice(0, 4)
+    return catalogProducts.filter(
       (item) =>
         item.name.toLowerCase().includes(trimmed) ||
         item.brand.toLowerCase().includes(trimmed) ||
+        item.sku.toLowerCase().includes(trimmed) ||
         item.category.toLowerCase().includes(trimmed),
     )
-  }, [content.featuredProducts, trimmed])
+  }, [catalogProducts, trimmed])
 
   const shuttleHits = useMemo(() => {
     if (!trimmed) return content.shuttleServices

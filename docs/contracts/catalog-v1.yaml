@@ -1,0 +1,138 @@
+openapi: 3.0.3
+info:
+  title: Airport Commerce Staff Catalog
+  version: 1.0.0
+  description: >-
+    Staff read contract served by the active WordPress Multisite child site.
+    Prices and stock values come from WooCommerce CRUD reads. No GraphQL
+    operations are defined because WPGraphQL and WooGraphQL are not installed
+    in the available local test environment.
+servers:
+  - url: /wp-json/airport-commerce/v1
+security:
+  - wordpressRestNonce: []
+paths:
+  /staff/catalog/products:
+    get:
+      operationId: listStaffCatalogProducts
+      description: Requires both manage_airport_staff and WooCommerce edit_products.
+      parameters:
+        - { in: query, name: page, schema: { type: integer, minimum: 1, maximum: 10000, default: 1 } }
+        - { in: query, name: per_page, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+        - { in: query, name: search, schema: { type: string, maxLength: 100 } }
+        - { in: query, name: category_id, schema: { type: integer, minimum: 0, maximum: 2147483647, default: 0 } }
+      responses:
+        '200':
+          description: Products from the active child site's WooCommerce store.
+          headers:
+            Cache-Control: { schema: { type: string, enum: ['private, no-store'] } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProductPage' }
+        '401': { description: Authentication required. }
+        '403': { description: manage_airport_staff and edit_products capabilities required. }
+  /staff/catalog/products/{product_id}:
+    get:
+      operationId: getStaffCatalogProduct
+      description: Product IDs resolve only in the active child site's WooCommerce store. Requires manage_airport_staff and object-specific edit_post for the product.
+      parameters:
+        - { in: path, name: product_id, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200':
+          description: Product details and current WooCommerce prices and inventory.
+          headers:
+            Cache-Control: { schema: { type: string, enum: ['private, no-store'] } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Product' }
+        '403': { description: manage_airport_staff and object-specific edit_post capabilities required. }
+        '404': { description: Product does not exist on the active child site. }
+  /staff/catalog/categories:
+    get:
+      operationId: listStaffCatalogCategories
+      responses:
+        '200':
+          description: Active child site's WooCommerce product categories.
+          headers:
+            Cache-Control: { schema: { type: string, enum: ['private, no-store'] } }
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Term' } }
+        '403': { description: manage_airport_staff and edit_products capabilities required. }
+  /staff/catalog/brands:
+    get:
+      operationId: listStaffCatalogBrands
+      description: Returns an empty array when the product_brand taxonomy is not registered.
+      responses:
+        '200':
+          description: Active child site's registered product_brand terms.
+          headers:
+            Cache-Control: { schema: { type: string, enum: ['private, no-store'] } }
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/Term' } }
+        '403': { description: manage_airport_staff and edit_products capabilities required. }
+components:
+  securitySchemes:
+    wordpressRestNonce:
+      type: apiKey
+      in: header
+      name: X-WP-Nonce
+      description: A valid WordPress authentication cookie is also required.
+  schemas:
+    ProductPage:
+      type: object
+      required: [items, page, perPage, total, totalPages]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Product' } }
+        page: { type: integer }
+        perPage: { type: integer }
+        total: { type: integer }
+        totalPages: { type: integer }
+    Term:
+      type: object
+      required: [id, name, slug]
+      properties:
+        id: { type: integer }
+        name: { type: string }
+        slug: { type: string }
+    Price:
+      type: object
+      required: [currency, current, regular, sale]
+      properties:
+        currency: { type: string, description: WooCommerce store currency code. }
+        current: { type: string, description: WooCommerce current price decimal string. }
+        regular: { type: string, description: WooCommerce regular price decimal string. }
+        sale: { type: string, description: WooCommerce sale price decimal string; empty when unset. }
+    Inventory:
+      type: object
+      required: [status, quantity, managed, backorders, purchasable]
+      properties:
+        status: { type: string, enum: [instock, outofstock, onbackorder] }
+        quantity: { type: number, nullable: true }
+        managed: { type: boolean }
+        backorders: { type: string, enum: [no, notify, yes] }
+        purchasable: { type: boolean }
+    Variation:
+      type: object
+      required: [id, attributes, sku, price, inventory]
+      properties:
+        id: { type: integer }
+        attributes: { type: object, additionalProperties: { type: string } }
+        sku: { type: string }
+        price: { $ref: '#/components/schemas/Price' }
+        inventory: { $ref: '#/components/schemas/Inventory' }
+    Product:
+      type: object
+      required: [id, type, name, sku, airportSiteId, categories, brands, price, inventory, variations]
+      properties:
+        id: { type: integer }
+        type: { type: string }
+        name: { type: string }
+        sku: { type: string }
+        airportSiteId: { type: integer, description: Active WordPress child site ID. }
+        categories: { type: array, items: { $ref: '#/components/schemas/Term' } }
+        brands: { type: array, items: { $ref: '#/components/schemas/Term' } }
+        price: { $ref: '#/components/schemas/Price' }
+        inventory: { $ref: '#/components/schemas/Inventory' }
+        variations: { type: array, items: { $ref: '#/components/schemas/Variation' } }

@@ -2,7 +2,7 @@
 
 ## Storefront
 
-[Zayed V2](https://www.figma.com/design/mW08CjFVgPzMLOBagV3Xpg/Zayed-V2--Copy-?node-id=2746-4037) is the customer design reference. Direct Figma MCP inspection on the connected Starter-tier account hit the monthly tool-call quota, so FE-001 ported the approved Zayed V2 design tokens (`#002a26`–`#f3fbf9` brand teal, `#232a54` action indigo, `#f3c14c` accent gold, `#746661` taupe wordmark, `#efeeed` surface band), self-hosted `Graphik` and `Graphik Arabic` font families, SVG icons, and static imagery from the delivered Zayed V2 storefront package into `packages/design-tokens/tokens.css` and `apps/storefront/public/assets/`.
+[Zayed V2](https://www.figma.com/design/mW08CjFVgPzMLOBagV3Xpg/Zayed-V2--Copy-?node-id=2746-4037) is the customer design reference. Direct Figma MCP inspection on the connected Starter-tier account hit the monthly tool-call quota, so FE-001 and FE-002 ported and extended the approved Zayed V2 design tokens (`#002a26`–`#f3fbf9` brand teal, `#232a54` action indigo, `#f3c14c` accent gold, `#746661` taupe wordmark, `#efeeed` surface band), self-hosted `Graphik` and `Graphik Arabic` font families, SVG icons, and static imagery from the delivered Zayed V2 storefront package into `packages/design-tokens/tokens.css` and `apps/storefront/public/assets/` (including `/shopping` catalog listing and `/shopping/product/[slug]` detail views).
 
 ## Staff
 

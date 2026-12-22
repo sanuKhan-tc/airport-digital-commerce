@@ -44,6 +44,28 @@ No live WordPress, payment, booking or production deployment was tested.
 
 The local WordPress core lives under `C:\xampp\htdocs\airport-commerce-test` and is not tracked in Git. The plugin directory is junction-mapped to the repository plugin. Local admin credentials are stored outside the web root with an ACL restricted to the current user, SYSTEM, and local administrators.
 
+## WP-002 — Catalog Contract and WooCommerce Backend Foundation (`feature/wp-002-catalog-foundation`)
+
+| Check | Result |
+| --- | --- |
+| Branch base | Pass — based on `origin/master` at `2c95b3b0f813d9790acd12a7c39976c698f7864a` |
+| Local schema inspection | Pass — XAMPP reports WordPress 7.2 and WooCommerce 11.4.1; WPGraphQL and WooGraphQL are absent; `product_cat` and `product_brand` are registered |
+| GraphQL integration | Blocked by missing plugins/schema — no GraphQL operation or external field was invented; staff reads use versioned REST and WooCommerce CRUD |
+| PHP lint | Pass — all 13 plugin PHP files, PHP 8.2.12 |
+| `composer test` | Pass — 21 tests, 83 assertions; includes staff and product-object capability checks, child-site lookup, WooCommerce category query argument, variation, validation, safe error handling, price/stock and taxonomy cases |
+| `composer standards` | Pass — WordPress-Extra |
+| `composer validate --strict` | Pass |
+| `composer audit --locked` | Pass — no advisories |
+| `npm run check` | Pass — storefront and admin type checks; 14 Node tests |
+| `npm run build` | Pass — Next.js and Angular production builds |
+| `npm run test:admin:browser` | Pass — 1 browser test |
+| `node scripts/verify-storefront-browser.mjs` | Pass — SEO, link, search, RTL and mobile menu checks; rerun passed after one transient browser assertion failure |
+| `npm run package:plugin` | Pass — release archive contains catalog service, REST controller and Composer autoloader; Windows packaging now selects the native tar executable |
+| Hosted GitHub Actions | Pass — [run 51052289963](https://github.com/sanuKhan-tc/airport-digital-commerce/actions/runs/51052289963), all checks green on rerun; the first attempt timed out waiting for Chromium DevTools during the admin browser test. GitHub also reports a non-blocking Node 20 deprecation warning for checkout/setup-node v4 |
+| Live WP REST / WooCommerce product integration | Pending — WP-002 branch is not installed into XAMPP, and the local site REST/PHP bootstrap timed out during this run. The installed WooCommerce 11.4.1 source confirms `product_category_id` filters `product_cat` by `term_id`; rerun product-query integration after the local site is responsive |
+| Staging | Pending — staging environment remains unavailable |
+| Compliance and shared contract approval | Pending — airport-specific alcohol age, destination, customs and quantity policy; Gemini consumer review of catalog-v1 contract |
+
 ## ADM-001 — Angular Admin Foundation (`feature/adm-001-angular-shell`)
 
 | Check | Result |
@@ -76,3 +98,14 @@ The local WordPress core lives under `C:\xampp\htdocs\airport-commerce-test` and
 | Headless Edge visual verification | Pass — Captured and inspected desktop EN (`1440×1200`), desktop AR/RTL (`1440×1200`), and mobile EN (`390×900`) screenshots; added `<meta name="viewport">` in `_app.tsx` and `min-width: 0` grid guard after mobile inspection |
 | Headless browser regression suite (`node scripts/verify-storefront-browser.mjs`) | Pass — Verified in live headless Edge (CDP) against production build: `noindex, nofollow` with no hardcoded canonical in mock mode, zero unimplemented internal links (all hash targets verified in DOM), search dialog `Tab`/`Shift+Tab` focus trap and `Escape` focus restoration, client-side `العربية` switch updating `html[dir="rtl"]`/`html[lang="ar"]` and localized Arabic services/pillars, and 390px mobile menu focus trap and restoration |
 | Figma MCP live inspection | Blocked by Starter-plan monthly tool-call quota on `mW08CjFVgPzMLOBagV3Xpg`; sourced approved Zayed V2 tokens, fonts, and imagery from the user-extracted package |
+
+## FE-002 — Zayed V2 Catalog and Product Details (`feature/fe-002-catalog-experience`)
+
+| Check | Result |
+| --- | --- |
+| Figma MCP inspection (`mW08CjFVgPzMLOBagV3Xpg` / `2746:4037`) | Blocked by Starter-plan monthly tool-call quota; reused approved Zayed V2 tokens, fonts, and verified `/assets/shopping/` assets from `master` |
+| `npm run typecheck -w @airport/storefront` | Pass — 0 TypeScript errors |
+| `npm run build -w @airport/storefront` | Pass — `next build --webpack` compiled in 3.4s, 24/24 static Pages Router pages generated (`/`, `/shopping`, and 16 EN+AR `/shopping/product/[slug]` pages) |
+| `npm test` | Pass — 15/15 Node tests (`scripts/airport.test.mjs`, `scripts/admin.test.mjs`, `scripts/storefront.test.mjs`), covering catalog category/brand filters, search, sorting, pagination, stock states, PDP lookup, gallery asset disk presence, and root-relative fragment links |
+| `node scripts/verify-storefront-browser.mjs` | Pass — Verified in live headless Edge (CDP) against production build: `/shopping` `noindex, nofollow`, pagination (Page 1→2), Fragrance & Alcohol category filters, root-relative nested fragment link (`/#shuttle-services`), `/shopping/product/montblanc-star-oud` gallery thumbnail switching & stock state, alcohol PDP provisional mock 21+ notice, HTTP `404` + localized 404 page on `/shopping/product/does-not-exist`, `/ar/shopping` RTL, client-side EN→AR/RTL switch, and 390px mobile layout with zero horizontal overflow + focus traps |
+| Boundary compliance | Pages Router + FaustWP + Apollo Client 3 preserved; mock pages remain `noindex, nofollow`; no cart, checkout, payment, booking, WordPress plugin, or Angular changes |

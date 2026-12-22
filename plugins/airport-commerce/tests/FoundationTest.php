@@ -1,9 +1,11 @@
 <?php
 use AirportCommerce\AuditLogger;
+use AirportCommerce\CatalogService;
 use AirportCommerce\ProductMetadata;
 use AirportCommerce\Plugin;
 use AirportCommerce\Requirements;
 use AirportCommerce\REST\StaffController;
+use AirportCommerce\REST\CatalogController;
 use AirportCommerce\Schema;
 use PHPUnit\Framework\TestCase;
 
@@ -12,7 +14,9 @@ final class FoundationTest extends TestCase {
 		$_POST = array( 'airport_commerce_product_metadata_nonce' => 'valid-nonce' );
 		$GLOBALS['airport_test_options'] = array();
 		$GLOBALS['airport_test_dbdelta_succeeds'] = true;
+		$GLOBALS['airport_test_site_id'] = 7;
 		$GLOBALS['airport_test_capability'] = true;
+		$GLOBALS['airport_test_capability_results'] = array();
 		$GLOBALS['airport_test_capability_calls'] = array();
 		$GLOBALS['airport_test_routes'] = array();
 		$GLOBALS['airport_test_options'] = array();
@@ -22,6 +26,11 @@ final class FoundationTest extends TestCase {
 		$GLOBALS['airport_test_blog_stack'] = array();
 		$GLOBALS['airport_test_flushes'] = array();
 		$GLOBALS['airport_test_route_registered'] = false;
+		$GLOBALS['airport_test_wc_products'] = array();
+		$GLOBALS['airport_test_wc_product_by_id'] = array();
+		$GLOBALS['airport_test_wc_products_by_site'] = array();
+		$GLOBALS['airport_test_terms'] = array();
+		$GLOBALS['airport_test_taxonomies'] = array( 'product_cat', 'product_brand' );
 		$GLOBALS['wpdb']->columns = array();
 		$GLOBALS['wpdb']->inserted = array();
 	}
@@ -106,6 +115,107 @@ final class FoundationTest extends TestCase {
 		$response = $route['callback']();
 		self::assertSame( 'private, no-store', $response->headers['Cache-Control'] );
 		self::assertSame( array( 'id' => 19, 'displayName' => 'Airport Staff' ), $response->data );
+	}
+
+	public function test_staff_catalog_routes_require_product_capability_and_no_store() {
+		( new CatalogController() )->register();
+		$routes = array_column( $GLOBALS['airport_test_routes'], 1 );
+		self::assertContains( '/staff/catalog/products', $routes );
+		self::assertContains( '/staff/catalog/products/(?P<product_id>\\d+)', $routes );
+		$GLOBALS['airport_test_capability_results'] = array( 'manage_airport_staff' => false, 'edit_products' => true );
+		self::assertFalse( $GLOBALS['airport_test_routes'][0][2]['permission_callback']() );
+		self::assertSame( array( 'manage_airport_staff', null ), end( $GLOBALS['airport_test_capability_calls'] ) );
+
+		$GLOBALS['airport_test_capability_calls'] = array();
+		$GLOBALS['airport_test_capability_results'] = array( 'manage_airport_staff' => true, 'edit_products' => false );
+		self::assertFalse( $GLOBALS['airport_test_routes'][0][2]['permission_callback']() );
+		self::assertSame( array( 'edit_products', null ), end( $GLOBALS['airport_test_capability_calls'] ) );
+
+		$GLOBALS['airport_test_capability_results'] = array( 'manage_airport_staff' => true, 'edit_products' => true );
+		foreach ( array( 0, 2, 3 ) as $route_index ) {
+			self::assertTrue( $GLOBALS['airport_test_routes'][ $route_index ][2]['permission_callback']() );
+		}
+		$request = new class {
+			public function get_param( $name ) { return 52; }
+		};
+		$GLOBALS['airport_test_capability_results'] = array( 'manage_airport_staff' => false, 'edit_post:52' => true );
+		self::assertFalse( $GLOBALS['airport_test_routes'][1][2]['permission_callback']( $request ) );
+		$GLOBALS['airport_test_capability_results']['manage_airport_staff'] = true;
+		$GLOBALS['airport_test_capability_results']['edit_post:52'] = false;
+		self::assertFalse( $GLOBALS['airport_test_routes'][1][2]['permission_callback']( $request ) );
+		$GLOBALS['airport_test_capability_results']['edit_post:52'] = true;
+		self::assertTrue( $GLOBALS['airport_test_routes'][1][2]['permission_callback']( $request ) );
+		self::assertSame( array( 'edit_post', 52 ), end( $GLOBALS['airport_test_capability_calls'] ) );
+
+		$request = new class {
+			public function get_param( $name ) { return array( 'page' => 1, 'per_page' => 20, 'search' => '', 'category_id' => 0 )[ $name ]; }
+		};
+		$response = ( new CatalogController() )->products( $request );
+		self::assertSame( 'private, no-store', $response->headers['Cache-Control'] );
+		$args = $GLOBALS['airport_test_routes'][0][2]['args'];
+		self::assertFalse( $args['page']['validate_callback']( 0 ) );
+		self::assertFalse( $args['page']['validate_callback']( 10001 ) );
+		self::assertFalse( $args['per_page']['validate_callback']( 101 ) );
+		self::assertFalse( $args['category_id']['validate_callback']( -1 ) );
+	}
+
+	public function test_catalog_products_use_current_site_and_woocommerce_values() {
+		$product = new WC_Product();
+		$GLOBALS['airport_test_wc_products'] = array( $product );
+		$GLOBALS['airport_test_terms']['product_cat'] = array( (object) array( 'term_id' => 4, 'name' => 'Fragrance', 'slug' => 'fragrance' ) );
+		$GLOBALS['airport_test_terms']['product_brand'] = array( (object) array( 'term_id' => 9, 'name' => 'Brand', 'slug' => 'brand' ) );
+
+		$result = ( new CatalogService() )->products( 2, 10, 'perfume', 4 );
+
+		self::assertSame( 7, $result['items'][0]['airportSiteId'] );
+		self::assertSame( '12.50', $result['items'][0]['price']['current'] );
+		self::assertSame( 'AED', $result['items'][0]['price']['currency'] );
+		self::assertSame( 3.0, $result['items'][0]['inventory']['quantity'] );
+		self::assertSame( 'Fragrance', $result['items'][0]['categories'][0]['name'] );
+		self::assertSame( 'Brand', $result['items'][0]['brands'][0]['name'] );
+		self::assertSame( 10, $GLOBALS['airport_test_wc_product_args']['limit'] );
+		self::assertSame( 10, $GLOBALS['airport_test_wc_product_args']['offset'] );
+		self::assertSame( 4, $GLOBALS['airport_test_wc_product_args']['product_category_id'] );
+		self::assertArrayNotHasKey( 'category', $GLOBALS['airport_test_wc_product_args'] );
+		self::assertTrue( $GLOBALS['airport_test_wc_product_args']['paginate'] );
+	}
+
+	public function test_catalog_detail_returns_not_found_for_missing_site_local_product() {
+		$result = ( new CatalogService() )->product( false );
+		self::assertInstanceOf( WP_Error::class, $result );
+		self::assertSame( 'catalog_product_not_found', $result->code );
+	}
+
+	public function test_product_ids_resolve_only_inside_the_active_child_site() {
+		$GLOBALS['airport_test_wc_products_by_site'] = array(
+			7 => array( 42 => new WC_Product() ),
+			8 => array(),
+		);
+		self::assertInstanceOf( WC_Product::class, wc_get_product( 42 ) );
+		$GLOBALS['airport_test_site_id'] = 8;
+		self::assertFalse( wc_get_product( 42 ) );
+		self::assertSame( 8, ( new CatalogService() )->product( new WC_Product() )['airportSiteId'] );
+	}
+
+	public function test_variable_product_returns_woocommerce_variations() {
+		$GLOBALS['airport_test_wc_product_by_id'][43] = new WC_Product_Variation( 43 );
+		$product = ( new CatalogService() )->product( new WC_Product_Variable() );
+		self::assertSame( 43, $product['variations'][0]['id'] );
+		self::assertSame( array( 'attribute_pa_size' => '50ml' ), $product['variations'][0]['attributes'] );
+		self::assertSame( '12.50', $product['variations'][0]['price']['current'] );
+	}
+
+	public function test_catalog_omits_brand_terms_when_taxonomy_is_not_installed() {
+		$GLOBALS['airport_test_taxonomies'] = array( 'product_cat' );
+		self::assertSame( array(), ( new CatalogService() )->product( new WC_Product() )['brands'] );
+	}
+
+	public function test_catalog_term_errors_return_a_safe_server_error() {
+		$GLOBALS['airport_test_terms']['product_cat'] = new WP_Error( 'database_detail' );
+		( new CatalogController() )->register();
+		$result = $GLOBALS['airport_test_routes'][2][2]['callback']();
+		self::assertInstanceOf( WP_Error::class, $result );
+		self::assertSame( 'catalog_terms_unavailable', $result->code );
 	}
 
 	public function test_audit_events_store_only_scoped_identifiers() {
