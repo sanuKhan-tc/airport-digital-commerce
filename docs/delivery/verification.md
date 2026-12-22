@@ -29,5 +29,17 @@ No live WordPress, payment, booking or production deployment was tested.
 | `composer standards` (WordPress-Extra) | Pass |
 | `composer validate --strict` | Pass |
 | `composer audit --locked` | Pass, no advisories found |
-| WordPress/WooCommerce integration | Pending, no local WordPress test site available |
+| WordPress/WooCommerce staging integration | Pending; local XAMPP multisite evidence is recorded below |
 | `npm ci`, `npm run check`, `npm run build`, `npm run package:plugin` (GitHub Actions, Node 24) | Pass, [CI run](https://github.com/sanuKhan-tc/airport-digital-commerce/actions/runs/51022526519) |
+
+### Local XAMPP multisite
+
+| Check | Result |
+| --- | --- |
+| Environment | Pass, PHP 8.2.12, [WordPress 7.2](https://wordpress.org/download/releases/), [WooCommerce 11.4.1](https://wordpress.org/plugins/woocommerce/), local multisite at `http://localhost:8080` |
+| Plugin activation and child-site provisioning | Pass, Airport Commerce and WooCommerce network-active; child site `/airport-test/` created with a site-local audit table |
+| Rewrite and REST authorization | Pass, `/app/staff/` returns the expected login redirect on main and child sites; unauthenticated staff REST requests return 401 on both |
+| WooCommerce product save | Pass on child site, draft product saved with empty pickup reference, `_airport_site_id=2`, and one `product_saved` audit record |
+| Rewrite refresh state | Pass, one-time pending option cleared on main and child sites after their route registration requests |
+
+The local WordPress core lives under `C:\xampp\htdocs\airport-commerce-test` and is not tracked in Git. The plugin directory is junction-mapped to the repository plugin. Local admin credentials are stored outside the web root with an ACL restricted to the current user, SYSTEM, and local administrators.
