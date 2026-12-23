@@ -5,11 +5,13 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { ArrowRightIcon, DirhamIcon } from '@/components/icons'
 import { Breadcrumb } from '@/components/ui/Breadcrumb'
-import { LinkButton } from '@/components/ui/Button'
+import { Button, LinkButton } from '@/components/ui/Button'
 import { Container } from '@/components/ui/Container'
 import { StatePanel } from '@/components/ui/StatePanel'
 import { Typography } from '@/components/ui/Typography'
 import { ProductCard } from '@/components/storefront/ProductCard'
+import { buildProductCartLineId } from '@/lib/adapters/mixed-cart-adapter'
+import { usePreviewCart } from '@/lib/context/PreviewCartContext'
 import { getStockLabel } from '@/lib/adapters/catalog-adapter'
 import {
   DEFAULT_CATALOG_TIMEOUT_MS,
@@ -101,6 +103,8 @@ export default function ProductDetailPage({
 }: ProductDetailPageProps) {
   const isArabic = locale === 'ar'
   const [selectedImageIndex, setSelectedImageIndex] = useState(0)
+  const [cartFeedback, setCartFeedback] = useState<string | null>(null)
+  const { addPreviewItem } = usePreviewCart()
   const isIndexable = !isMockData && Boolean(SITE_URL) && !adapterError
 
   if (adapterError || !product) {
@@ -307,7 +311,7 @@ export default function ProductDetailPage({
                 {product.description}
               </p>
 
-              {/* Collection / Stock / Mock preview disclosure (no cart/checkout) */}
+              {/* Collection / Stock / Connected preview cart action */}
               <div className="mt-6 rounded-xl border border-line-200 bg-surface-muted p-4 text-sm text-ink-700">
                 <p className="font-semibold text-ink-900">{product.collectionNote}</p>
                 {product.ageRestricted ? (
@@ -317,10 +321,69 @@ export default function ProductDetailPage({
                       : 'Provisional mock notice: 21+ age-restriction and duty-free allowance wording is placeholder content pending Legal and Operations approval.'}
                   </p>
                 ) : null}
+                <div className="mt-3 flex flex-wrap items-center gap-2.5">
+                  <Button
+                    type="button"
+                    variant="primary"
+                    disabled={product.availability.status === 'out_of_stock'}
+                    data-testid="pdp-add-preview-cart"
+                    onClick={() => {
+                      const outcome = addPreviewItem(
+                        {
+                          id: buildProductCartLineId(product.slug),
+                          kind: 'product',
+                          kindLabel: isArabic ? 'منتج سوق حرة' : 'Duty-Free Retail',
+                          airportCode: 'AUH',
+                          title: product.name,
+                          subtitle: `SKU: ${product.sku} · ${product.categoryLabel}`,
+                          href: `/shopping/product/${product.slug}`,
+                          unitPriceAed: current,
+                          currency: 'AED',
+                          quantity: 1,
+                          minQuantity: 1,
+                          maxQuantity: 10,
+                          unitLabel: isArabic ? 'قطعة' : 'item',
+                          status: 'preview_available',
+                          statusLabel: isArabic ? 'متوفر في المعاينة' : 'Mock Available',
+                          fulfillmentNote: product.collectionNote,
+                        },
+                        locale,
+                      )
+                      setCartFeedback(
+                        outcome.ok
+                          ? isArabic
+                            ? 'تمت إضافة المنتج إلى معاينة السلة (في ذاكرة الصفحة فقط).'
+                            : 'Added to preview cart (in page memory only).'
+                          : outcome.message,
+                      )
+                    }}
+                  >
+                    {product.availability.status === 'out_of_stock'
+                      ? isArabic
+                        ? 'غير متوفر حالياً'
+                        : 'Out of stock'
+                      : isArabic
+                        ? 'إضافة إلى معاينة السلة'
+                        : 'Add to preview cart'}
+                  </Button>
+                  <LinkButton href="/cart" variant="outline" data-testid="pdp-view-preview-cart">
+                    {isArabic ? 'عرض معاينة السلة' : 'View preview cart'}
+                  </LinkButton>
+                </div>
+                {cartFeedback ? (
+                  <p
+                    role="status"
+                    aria-live="polite"
+                    data-testid="pdp-cart-feedback"
+                    className="mt-2.5 text-xs font-semibold text-brand-800"
+                  >
+                    {cartFeedback}
+                  </p>
+                ) : null}
                 <p className="mt-2 text-xs text-brand-700">
                   {isArabic
-                    ? 'معاينة الكتالوج فقط — سيتم تفعيل سلة التسوق والدفع في المرحلتين 4 و5 بعد اعتماد عقود الواجهة الخلفية.'
-                    : 'Catalog preview only — Click & Collect cart and checkout will be enabled in Phases 4–5 after backend contract approval.'}
+                    ? 'معاينة الكتالوج والسلة في ذاكرة الصفحة فقط — بدون دفع أو حجز فعلي.'
+                    : 'In-memory preview only — no real order, hold, or payment is created.'}
                 </p>
               </div>
 

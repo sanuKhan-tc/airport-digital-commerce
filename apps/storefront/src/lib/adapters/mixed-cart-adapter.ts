@@ -119,6 +119,26 @@ export interface MixedCartPreviewAdapter {
 
 export const DEFAULT_MIXED_CART_TIMEOUT_MS = 8000
 
+export function buildProductCartLineId(productSlug: string): string {
+  return `cart-prod:${productSlug.trim().toLowerCase()}`
+}
+
+export function buildShuttleCartLineId(
+  routeSlug: string,
+  direction: string,
+  departureId: string,
+): string {
+  return `cart-shuttle:${routeSlug.trim().toLowerCase()}:${direction.trim().toLowerCase()}:${departureId.trim().toLowerCase()}`
+}
+
+export function buildLoungeCartLineId(
+  loungeSlug: string,
+  visitDate: string,
+  optionId: string,
+): string {
+  return `cart-lounge:${loungeSlug.trim().toLowerCase()}:${visitDate.trim()}:${optionId.trim().toLowerCase()}`
+}
+
 const DISCLAIMER_EN =
   'Synthetic mixed cart preview kept in page memory only. Indicative totals exclude unavailable or expired preview items. No real checkout, capacity hold, payment, or passenger PII is processed; live cart orchestration is pending WP-005.'
 

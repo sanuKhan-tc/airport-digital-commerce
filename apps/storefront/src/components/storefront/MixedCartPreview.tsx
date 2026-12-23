@@ -18,6 +18,7 @@ import {
   type MockMixedCartAdapterOptions,
 } from '@/lib/adapters/mixed-cart-adapter'
 import { cn } from '@/lib/cn'
+import { usePreviewCart } from '@/lib/context/PreviewCartContext'
 import type { Locale } from '../../../../../packages/contracts/src/airport'
 import styles from './MixedCartPreview.module.scss'
 
@@ -38,14 +39,24 @@ export function MixedCartPreview({
 }: MixedCartPreviewProps) {
   const router = useRouter()
   const isArabic = locale === 'ar'
+  const {
+    hasUserSelections,
+    getCartSnapshot,
+    setConnectedCart,
+    markItemExpiredPreview,
+  } = usePreviewCart()
+
+  const resolvedInitialCart = hasUserSelections ? getCartSnapshot(locale) : initialCart
 
   // Page-memory-only cart preview state (no browser storage, cookies, or traveler PII)
-  const [cart, setCart] = useState<MixedCartSnapshot | null>(initialCart)
+  const [cart, setCart] = useState<MixedCartSnapshot | null>(resolvedInitialCart)
   const [adapterError, setAdapterError] = useState<MixedCartErrorDetail | null>(initialError)
   const [busy, setBusy] = useState<boolean>(false)
   const [statusMessage, setStatusMessage] = useState<string | null>(null)
   const [qtyDrafts, setQtyDrafts] = useState<Record<string, string>>(() =>
-    Object.fromEntries((initialCart?.items ?? []).map((item) => [item.id, String(item.quantity)])),
+    Object.fromEntries(
+      (resolvedInitialCart?.items ?? []).map((item) => [item.id, String(item.quantity)]),
+    ),
   )
   const [qtyErrors, setQtyErrors] = useState<Record<string, string>>({})
   const [simRetryConsumed, setSimRetryConsumed] = useState<boolean>(false)
@@ -53,15 +64,16 @@ export function MixedCartPreview({
   const abortRef = useRef<AbortController | null>(null)
 
   useEffect(() => {
-    setCart(initialCart)
+    const nextCart = hasUserSelections ? getCartSnapshot(locale) : initialCart
+    setCart(nextCart)
     setAdapterError(initialError)
     setStatusMessage(null)
     setQtyDrafts(
-      Object.fromEntries((initialCart?.items ?? []).map((item) => [item.id, String(item.quantity)])),
+      Object.fromEntries((nextCart?.items ?? []).map((item) => [item.id, String(item.quantity)])),
     )
     setQtyErrors({})
     setSimRetryConsumed(false)
-  }, [initialCart, initialError, locale])
+  }, [getCartSnapshot, hasUserSelections, initialCart, initialError, locale])
 
   useEffect(() => {
     return () => {
@@ -94,6 +106,7 @@ export function MixedCartPreview({
 
   const syncCartState = (nextCart: MixedCartSnapshot) => {
     setCart(nextCart)
+    setConnectedCart(nextCart)
     setQtyDrafts(
       Object.fromEntries(nextCart.items.map((item) => [item.id, String(item.quantity)])),
     )
@@ -588,12 +601,55 @@ export function MixedCartPreview({
 
             <div
               role="note"
+              data-testid="cart-memory-notice"
               className="mt-4 rounded-lg border border-brand-200 bg-brand-50 p-3.5 text-xs leading-relaxed text-brand-900"
             >
-              {cart.disclaimer}
+              {cart.disclaimer}{' '}
+              {isArabic
+                ? 'تبقى الاختيارات محفوظة أثناء التنقل داخل الموقع وتُعاد إلى الحالة الافتراضية عند تحديث الصفحة بالكامل.'
+                : 'Selections stay in page memory across client navigation and reset on a full page refresh.'}
             </div>
 
             <div className="mt-5 space-y-2.5">
+              <LinkButton
+                href="/checkout"
+                variant="primary"
+                fullWidth
+                className="whitespace-normal text-center"
+                data-testid="cart-proceed-checkout"
+                icon={<ArrowRightIcon size={15} className={cn(isArabic && 'rotate-180')} />}
+              >
+                {isArabic ? 'المتابعة لمعاينة إتمام الطلب' : 'Proceed to checkout preview'}
+              </LinkButton>
+              {hasUserSelections &&
+              cart.items.some(
+                (i) => (i.kind === 'shuttle' || i.kind === 'lounge') && i.status === 'preview_available',
+              ) ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  fullWidth
+                  className="whitespace-normal text-center"
+                  disabled={busy}
+                  data-testid="cart-simulate-expired"
+                  onClick={() => {
+                    const target = cart.items.find(
+                      (i) =>
+                        (i.kind === 'shuttle' || i.kind === 'lounge') &&
+                        i.status === 'preview_available',
+                    )
+                    if (!target) return
+                    markItemExpiredPreview(target.id, locale)
+                    setStatusMessage(
+                      isArabic
+                        ? `تمت محاكاة انتهاء صلاحية "${target.title}" في المعاينة.`
+                        : `Simulated expired preview window for "${target.title}".`,
+                    )
+                  }}
+                >
+                  {isArabic ? 'محاكاة انتهاء صلاحية اختيار (تجريبي)' : 'Simulate expired selection (mock)'}
+                </Button>
+              ) : null}
               <Button
                 type="button"
                 variant="outline"

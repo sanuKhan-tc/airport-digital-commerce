@@ -17,6 +17,7 @@ import {
 } from '@/lib/adapters/checkout-preview-adapter'
 import type { MixedCartSnapshot } from '@/lib/adapters/mixed-cart-adapter'
 import { cn } from '@/lib/cn'
+import { usePreviewCart } from '@/lib/context/PreviewCartContext'
 import type { Locale } from '../../../../../packages/contracts/src/airport'
 import styles from './CheckoutPreview.module.scss'
 
@@ -40,10 +41,13 @@ export function CheckoutPreview({
   const router = useRouter()
   const isArabic = locale === 'ar'
   const ackCheckboxId = useId()
+  const { hasUserSelections, getCartSnapshot, setConnectedCart, resetSession } = usePreviewCart()
+
+  const resolvedInitialCart = hasUserSelections ? getCartSnapshot(locale) : initialCart
 
   // Page-memory-only checkout preview state (no browser storage, cookies, payment details, or PII)
   const [step, setStep] = useState<CheckoutStep>(1)
-  const [cart, setCart] = useState<MixedCartSnapshot | null>(initialCart)
+  const [cart, setCart] = useState<MixedCartSnapshot | null>(resolvedInitialCart)
   const [pickupWindow, setPickupWindow] = useState<CheckoutPreviewPickupWindow | ''>('')
   const [acknowledged, setAcknowledged] = useState<boolean>(false)
   const [validationError, setValidationError] = useState<string | null>(null)
@@ -56,8 +60,9 @@ export function CheckoutPreview({
   const abortRef = useRef<AbortController | null>(null)
 
   useEffect(() => {
+    const nextCart = hasUserSelections ? getCartSnapshot(locale) : initialCart
     setStep(1)
-    setCart(initialCart)
+    setCart(nextCart)
     setPickupWindow('')
     setAcknowledged(false)
     setValidationError(null)
@@ -65,7 +70,7 @@ export function CheckoutPreview({
     setStatusMessage(null)
     setConfirmation(null)
     setSimRetryConsumed(false)
-  }, [initialCart, initialError, locale])
+  }, [getCartSnapshot, hasUserSelections, initialCart, initialError, locale])
 
   useEffect(() => {
     return () => {
@@ -120,6 +125,7 @@ export function CheckoutPreview({
       return
     }
     setCart(result.data)
+    if (hasUserSelections) setConnectedCart(result.data)
     setStatusMessage(
       isArabic
         ? 'تمت إعادة التحقق من الحجز التجريبي المنتهي. يرجى إزالة أي عناصر غير متوفرة للمتابعة.'
@@ -149,6 +155,7 @@ export function CheckoutPreview({
       return
     }
     setCart(result.data)
+    if (hasUserSelections) setConnectedCart(result.data)
     setStatusMessage(
       isArabic
         ? 'تمت إزالة العناصر غير المتوفرة أو المنتهية. يمكنك المتابعة إلى الخطوة التالية.'
@@ -249,6 +256,7 @@ export function CheckoutPreview({
       setAdapterError(result.error)
       return
     }
+    resetSession()
     setCart(result.data)
     setPickupWindow('')
     setAcknowledged(false)
@@ -418,16 +426,36 @@ export function CheckoutPreview({
             </div>
           </div>
         </section>
-      ) : !cart ? (
-        <StatePanel
-          variant="empty"
-          title={isArabic ? 'معاينة الدفع غير متوفرة حالياً' : 'Checkout preview unavailable'}
-          description={
-            isArabic
-              ? 'تعذر تحميل مراجعة الطلب التجريبية. يمكنك العودة إلى السلة أو إعادة المحاولة.'
-              : 'Could not load the synthetic order review. Return to the mixed cart or try again.'
-          }
-        />
+      ) : !cart || cart.items.length === 0 ? (
+        <div data-testid="checkout-empty-cart" className="space-y-4">
+          <StatePanel
+            variant="empty"
+            title={
+              isArabic
+                ? 'سلة المعاينة فارغة — لا توجد عناصر لإتمام الطلب'
+                : 'Your preview cart is empty'
+            }
+            description={
+              isArabic
+                ? 'أضف منتجات أو حافلة مطار أو صالة من صفحات المعاينة، أو عد إلى السلة لاستعادة العينة.'
+                : 'Add duty-free products, shuttle routes, or lounges from the preview pages, or return to the mixed cart to restore sample items.'
+            }
+          />
+          <div className="flex flex-wrap items-center justify-center gap-3">
+            <LinkButton href="/cart" variant="primary">
+              {isArabic ? 'العودة إلى معاينة السلة' : 'Back to Mixed Cart'}
+            </LinkButton>
+            <LinkButton href="/shopping" variant="outline">
+              {isArabic ? 'تصفح السوق الحرة' : 'Browse Duty Free'}
+            </LinkButton>
+            <LinkButton href="/services/shuttle" variant="outline">
+              {isArabic ? 'حافلة المطار' : 'Airport Shuttle'}
+            </LinkButton>
+            <LinkButton href="/services/lounges" variant="outline">
+              {isArabic ? 'صالات المطار' : 'Airport Lounges'}
+            </LinkButton>
+          </div>
+        </div>
       ) : (
         <div className={styles.layoutGrid}>
           {/* Left column: Active Step Content */}
