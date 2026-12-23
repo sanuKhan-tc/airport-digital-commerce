@@ -4,6 +4,9 @@ use AirportCommerce\AirportCart;
 use AirportCommerce\CartLine;
 use AirportCommerce\CartPriceSnapshot;
 use AirportCommerce\CheckoutAttempt;
+use AirportCommerce\CheckoutIdempotencyDecision;
+use AirportCommerce\CheckoutIdempotencyStore;
+use AirportCommerce\CheckoutTransition;
 use AirportCommerce\BookingAvailabilitySnapshot;
 use AirportCommerce\BookingPriceSnapshot;
 use AirportCommerce\CatalogService;
@@ -49,6 +52,78 @@ final class FoundationTest extends TestCase {
 		self::assertInvalidCartOperation( static function () use ( $cart, $now ) { new CheckoutAttempt( 7, $cart, 'short', $now ); } );
 		$expired = new AirportCart( 7, 'AED', array( new CartLine( 7, 'lounge', 'lounge-1', 1, new CartPriceSnapshot( '10.00', 'AED', $now ), 'hold-2', new DateTimeImmutable( '2030-01-01T10:00:00+04:00' ) ) ), new DateTimeImmutable( '2030-01-01T09:59:00+04:00' ) );
 		self::assertInvalidCartOperation( static function () use ( $expired, $now ) { new CheckoutAttempt( 7, $expired, 'checkout-request-0001', $now ); } );
+	}
+
+	public function test_checkout_transition_revalidates_server_prices_currency_airport_and_holds() {
+		$now   = new DateTimeImmutable( '2031-02-03T10:00:00+04:00' );
+		$price = new CartPriceSnapshot( '25.00', 'AED', $now );
+		$cart  = new AirportCart( 7, 'AED', array( new CartLine( 7, 'product', 'sku-1', 1, $price ) ), $now );
+		$transition = new CheckoutTransition();
+		$attempt = $transition->prepare( $cart, 7, array( new CartPriceSnapshot( '25.00', 'AED', $now ) ), 'checkout-key-0000001', $now );
+		self::assertSame( 7, $attempt->airport_site_id );
+		self::assertInvalidCartOperation( static function () use ( $transition, $cart, $now ) { $transition->prepare( $cart, 8, array( new CartPriceSnapshot( '25.00', 'AED', $now ) ), 'checkout-key-0000001', $now ); } );
+		self::assertInvalidCartOperation( static function () use ( $transition, $cart, $now ) { $transition->prepare( $cart, 7, array( new CartPriceSnapshot( '26.00', 'AED', $now ) ), 'checkout-key-0000001', $now ); } );
+		self::assertInvalidCartOperation( static function () use ( $transition, $cart, $now ) { $transition->prepare( $cart, 7, array( new CartPriceSnapshot( '25.00', 'USD', $now ) ), 'checkout-key-0000001', $now ); } );
+		self::assertInvalidCartOperation( static function () use ( $price, $now ) { new AirportCart( 7, 'AED', array( new CartLine( 7, 'product', 'sku-aed', 1, $price ), new CartLine( 7, 'product', 'sku-usd', 1, new CartPriceSnapshot( '10.00', 'USD', $now ) ) ), $now ); } );
+		$expired_cart = new AirportCart( 7, 'AED', array( new CartLine( 7, 'shuttle', 'trip-1', 1, $price, 'hold-1', new DateTimeImmutable( '2031-02-03T10:00:00+04:00' ) ) ), new DateTimeImmutable( '2031-02-03T09:59:00+04:00' ) );
+		self::assertInvalidCartOperation( static function () use ( $transition, $expired_cart, $price, $now ) { $transition->prepare( $expired_cart, 7, array( $price ), 'checkout-key-0000001', $now ); } );
+	}
+
+	public function test_checkout_idempotency_contract_replays_same_attempt_and_conflicts_on_changed_fingerprint() {
+		$now   = new DateTimeImmutable( '2031-02-03T10:00:00+04:00' );
+		$price = new CartPriceSnapshot( '25.00', 'AED', $now );
+		$cart  = new AirportCart( 7, 'AED', array( new CartLine( 7, 'product', 'sku-1', 1, $price ) ), $now );
+		$transition = new CheckoutTransition();
+		$attempt = $transition->prepare( $cart, 7, array( $price ), 'checkout-key-0000001', $now );
+		$fingerprint = $transition->fingerprint( $cart );
+		$fresh_quote = new CartPriceSnapshot( '25.00', 'AED', new DateTimeImmutable( '2031-02-03T10:01:00+04:00' ) );
+		$fresh_cart = new AirportCart( 7, 'AED', array( new CartLine( 7, 'product', 'sku-1', 1, $fresh_quote ) ), $now );
+		$fresh_fingerprint = $transition->fingerprint( $fresh_cart );
+		self::assertSame( $fingerprint, $fresh_fingerprint );
+		self::assertSame( $fingerprint, $transition->fingerprint( $cart ) );
+		$fresh_quote = new CartPriceSnapshot( '25.00', 'AED', new DateTimeImmutable( '2031-02-03T10:01:00+04:00' ) );
+		self::assertSame( $fingerprint, $transition->fingerprint( new AirportCart( 7, 'AED', array( new CartLine( 7, 'product', 'sku-1', 1, $fresh_quote ) ), $now ) ) );
+		self::assertSame( 7, $transition->prepare( $cart, 7, array( $fresh_quote ), 'checkout-key-0000001', $now )->airport_site_id );
+		$store = new class implements CheckoutIdempotencyStore {
+			public $records = array();
+			private function index( $site, $scope, $operation, $key ) { return implode( '|', array( $site, $scope, $operation, $key ) ); }
+			public function claim( int $airport_site_id, string $scope_reference, string $operation, string $idempotency_key, string $request_fingerprint, DateTimeImmutable $now ): CheckoutIdempotencyDecision {
+				$index = $this->index( $airport_site_id, $scope_reference, $operation, $idempotency_key );
+				if ( isset( $this->records[ $index ] ) ) {
+					if ( $this->records[ $index ]['fingerprint'] !== $request_fingerprint ) { return new CheckoutIdempotencyDecision( CheckoutIdempotencyDecision::CONFLICT ); }
+					return isset( $this->records[ $index ]['outcome'] ) ? new CheckoutIdempotencyDecision( CheckoutIdempotencyDecision::REPLAY, $this->records[ $index ]['outcome'] ) : new CheckoutIdempotencyDecision( CheckoutIdempotencyDecision::IN_PROGRESS );
+				}
+				$this->records[ $index ] = array( 'fingerprint' => $request_fingerprint );
+				return new CheckoutIdempotencyDecision( CheckoutIdempotencyDecision::CLAIMED );
+			}
+			public function complete( int $airport_site_id, string $scope_reference, string $operation, string $idempotency_key, string $request_fingerprint, string $outcome_reference, DateTimeImmutable $completed_at ): void {
+				$this->records[ $this->index( $airport_site_id, $scope_reference, $operation, $idempotency_key ) ]['outcome'] = $outcome_reference;
+			}
+			public function release( int $airport_site_id, string $scope_reference, string $operation, string $idempotency_key, string $request_fingerprint ): void {
+				unset( $this->records[ $this->index( $airport_site_id, $scope_reference, $operation, $idempotency_key ) ] );
+			}
+		};
+		$claim = $store->claim( 7, 'session-ref', 'checkout', $attempt->idempotency_key, $fingerprint, $now );
+		self::assertSame( CheckoutIdempotencyDecision::CLAIMED, $claim->status );
+		self::assertSame( CheckoutIdempotencyDecision::IN_PROGRESS, $store->claim( 7, 'session-ref', 'checkout', $attempt->idempotency_key, $fingerprint, $now )->status );
+		$store->complete( 7, 'session-ref', 'checkout', $attempt->idempotency_key, $fingerprint, 'order-ref-1', $now );
+		$replay = $store->claim( 7, 'session-ref', 'checkout', $attempt->idempotency_key, $fresh_fingerprint, $now );
+		self::assertSame( CheckoutIdempotencyDecision::REPLAY, $replay->status );
+		self::assertSame( 'order-ref-1', $replay->outcome_reference );
+		$changed_quantity = new AirportCart( 7, 'AED', array( new CartLine( 7, 'product', 'sku-1', 2, $price ) ), $now );
+		self::assertSame( CheckoutIdempotencyDecision::CONFLICT, $store->claim( 7, 'session-ref', 'checkout', $attempt->idempotency_key, $transition->fingerprint( $changed_quantity ), $now )->status );
+		$changed_price = new AirportCart( 7, 'AED', array( new CartLine( 7, 'product', 'sku-1', 1, new CartPriceSnapshot( '26.00', 'AED', $now ) ) ), $now );
+		$changed_currency = new AirportCart( 7, 'USD', array( new CartLine( 7, 'product', 'sku-1', 1, new CartPriceSnapshot( '25.00', 'USD', $now ) ) ), $now );
+		$changed_airport = new AirportCart( 8, 'AED', array( new CartLine( 8, 'product', 'sku-1', 1, $price ) ), $now );
+		self::assertNotSame( $fingerprint, $transition->fingerprint( $changed_quantity ) );
+		self::assertNotSame( $fingerprint, $transition->fingerprint( $changed_price ) );
+		self::assertNotSame( $fingerprint, $transition->fingerprint( $changed_currency ) );
+		self::assertNotSame( $fingerprint, $transition->fingerprint( $changed_airport ) );
+		$held_cart = new AirportCart( 7, 'AED', array( new CartLine( 7, 'shuttle', 'trip-1', 1, $price, 'hold-1', new DateTimeImmutable( '2031-02-03T10:05:00+04:00' ) ) ), $now );
+		$other_hold = new AirportCart( 7, 'AED', array( new CartLine( 7, 'shuttle', 'trip-1', 1, $price, 'hold-2', new DateTimeImmutable( '2031-02-03T10:05:00+04:00' ) ) ), $now );
+		$other_expiry = new AirportCart( 7, 'AED', array( new CartLine( 7, 'shuttle', 'trip-1', 1, $price, 'hold-1', new DateTimeImmutable( '2031-02-03T10:06:00+04:00' ) ) ), $now );
+		self::assertNotSame( $transition->fingerprint( $held_cart ), $transition->fingerprint( $other_hold ) );
+		self::assertNotSame( $transition->fingerprint( $held_cart ), $transition->fingerprint( $other_expiry ) );
 	}
 
 	private static function assertInvalidCartOperation( $operation ) {
