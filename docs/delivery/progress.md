@@ -37,6 +37,7 @@
 | WP-004 Booking Contract Foundation | In progress; provider and Operations decisions pending | Draft [booking-v1](../contracts/booking-v1.yaml); no live routes, payment or booking mutations enabled |
 | WP-005 Airport Cart Session Foundation | In progress; session provider decisions pending | Draft [cart-v1](../contracts/cart-v1.yaml), server-scoped domain models and validation tests; no live session/cart endpoints |
 | WP-006 Checkout Contract Foundation | In progress; identity, provider and security decisions pending | Draft [checkout-v1](../contracts/checkout-v1.yaml), isolated checkout attempt validation and PHPUnit coverage; no live checkout/payment routes |
+| WP-007 Checkout Integration Readiness | In progress; provider, identity and platform decisions pending | [Checkout readiness v1](../contracts/checkout-readiness-v1.md), pure transition validation, idempotency/reconciliation ports and deterministic tests; no persistence or live routes |
 
 ## Verification log
 

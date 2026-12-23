@@ -29,6 +29,8 @@ Handle expired holds, payment cancellation, duplicate callbacks and partial fail
 
 WP-006 records the proposed checkout attempt and payment boundary in [checkout-v1.yaml](../contracts/checkout-v1.yaml) and [checkout-v1-security.md](../contracts/checkout-v1-security.md). The cart and holds are revalidated on the server and totals are server-calculated. Provider-authenticated payment events and reconciliation remain separate boundaries; checkout and payment routes stay disabled until provider, identity and security decisions are approved.
 
+WP-007 adds a pure `CheckoutTransition` and provider-neutral idempotency/reconciliation ports. The transition compares the cart's saved server snapshots with fresh server-resolved price snapshots and validates all lines against one trusted airport and clock. WP-007 does not provide a storage implementation, payment provider, live route or order/payment mutation; see [checkout readiness](../contracts/checkout-readiness-v1.md).
+
 ## Account and privacy
 
 Customer authentication is separate from Faust editor authentication. Return the minimum authorized fields. Mask sensitive traveler data. Require reauthentication where the approved identity model demands it. Never persist sensitive traveler data in localStorage.
