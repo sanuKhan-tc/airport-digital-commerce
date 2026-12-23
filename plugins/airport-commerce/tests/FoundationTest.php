@@ -28,6 +28,17 @@ final class FoundationTest extends TestCase {
 		self::assertInvalidCartOperation( static function () use ( $cart, $now ) { $cart->with_line( new CartLine( 7, 'product', '43', 1, new CartPriceSnapshot( '10.00', 'USD', $now ) ), $now ); } );
 	}
 
+	public function test_cart_uses_one_clock_for_existing_and_new_service_holds() {
+		$now   = new DateTimeImmutable( '2030-01-01T10:00:00+04:00' );
+		$price = new CartPriceSnapshot( '25.00', 'AED', $now );
+		$line  = new CartLine( 7, 'shuttle', 'trip-1', 1, $price, 'hold-1', new DateTimeImmutable( '2030-01-01T10:05:00+04:00' ) );
+		$cart  = new AirportCart( 7, 'AED', array( $line ), $now );
+		self::assertCount( 2, $cart->with_line( new CartLine( 7, 'lounge', 'lounge-1', 1, $price, 'hold-2', new DateTimeImmutable( '2030-01-01T10:05:00+04:00' ) ), $now )->lines );
+		self::assertInvalidCartOperation( static function () use ( $line, $price, $now ) { new AirportCart( 7, 'AED', array( new CartLine( 7, 'shuttle', 'trip-1', 1, $price, 'hold-1', new DateTimeImmutable( '2030-01-01T09:59:59+04:00' ) ) ), $now ); } );
+		self::assertInvalidCartOperation( static function () use ( $price ) { new CartLine( 7, 'shuttle', 'trip-1', 1, $price, '', new DateTimeImmutable( '2030-01-01T10:05:00+04:00' ) ); } );
+		self::assertInvalidCartOperation( static function () use ( $price ) { new CartLine( 7, 'lounge', 'lounge-1', 1, $price, " \t ", new DateTimeImmutable( '2030-01-01T10:05:00+04:00' ) ); } );
+	}
+
 	private static function assertInvalidCartOperation( $operation ) {
 		try {
 			$operation();

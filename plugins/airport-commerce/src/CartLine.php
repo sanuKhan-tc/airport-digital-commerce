@@ -6,7 +6,7 @@ final class CartLine {
 		if ( $airport_site_id < 1 || ! in_array( $type, array( 'product', 'shuttle', 'lounge' ), true ) || '' === trim( $reference ) || $quantity < 1 ) {
 			throw new \InvalidArgumentException( 'Invalid cart line.' );
 		}
-		if ( 'product' !== $type && ( null === $hold_reference || null === $hold_expires_at ) ) {
+		if ( 'product' !== $type && ( null === $hold_reference || '' === trim( $hold_reference ) || null === $hold_expires_at ) ) {
 			throw new \InvalidArgumentException( 'Service cart lines require a booking hold.' );
 		}
 	}

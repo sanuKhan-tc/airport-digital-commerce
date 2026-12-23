@@ -2,18 +2,19 @@
 namespace AirportCommerce;
 
 final class AirportCart {
-	public function __construct( public readonly int $airport_site_id, public readonly string $currency, public readonly array $lines = array() ) {
+	public function __construct( public readonly int $airport_site_id, public readonly string $currency, public readonly array $lines = array(), ?\DateTimeImmutable $now = null ) {
 		if ( $airport_site_id < 1 || ! preg_match( '/^[A-Z]{3}$/', $currency ) ) {
 			throw new \InvalidArgumentException( 'Invalid airport cart scope.' );
 		}
+		$now = $now ?? new \DateTimeImmutable();
 		foreach ( $lines as $line ) {
-			$this->assert_line( $line, new \DateTimeImmutable() );
+			$this->assert_line( $line, $now );
 		}
 	}
 
 	public function with_line( CartLine $line, \DateTimeImmutable $now ) {
 		$this->assert_line( $line, $now );
-		return new self( $this->airport_site_id, $this->currency, array_merge( $this->lines, array( $line ) ) );
+		return new self( $this->airport_site_id, $this->currency, array_merge( $this->lines, array( $line ) ), $now );
 	}
 
 	private function assert_line( $line, \DateTimeImmutable $now ) {
