@@ -12,6 +12,8 @@ Audit foundation records actor ID, child-site ID, event key, object type and obj
 
 The staff catalog read contract is defined in [catalog-v1.yaml](catalog-v1.yaml). Collection and taxonomy reads require both `manage_airport_staff` and WooCommerce's `edit_products`; product detail also checks the current user's object-specific `edit_post` capability for that product. Reads use WooCommerce on the active child site. Price and stock fields are authoritative snapshots and must not be used as client-controlled inputs. This contract does not define write operations, checkout, payment, age checks or alcohol eligibility.
 
+The WP-003 staff order read contract is proposed in [orders-v1.yaml](orders-v1.yaml). Order collections require `manage_airport_staff` and `edit_shop_orders`; detail also checks object-specific `edit_shop_order`. Reads use WooCommerce CRUD APIs on the active child site and return only order identifiers, status, currency, totals and physical order line items. Customer identity, passenger/contact data, addresses, payment data and arbitrary metadata are excluded. Fulfillment status comes from WooCommerce's Fulfillments API when available and is null otherwise. This contract does not add fulfillment mutations, booking/reservation behavior or payment operations.
+
 | Contract | Authority | Required evidence |
 | --- | --- | --- |
 | Airport context | Multisite and ingress | Approved domains, site IDs, currencies, time zones |

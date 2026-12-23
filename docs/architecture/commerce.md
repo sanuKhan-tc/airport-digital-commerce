@@ -8,6 +8,8 @@ The plugin foundation adds airport child-site association, operational owner lab
 
 Staff catalog read endpoints expose WooCommerce products, variations, product categories, the `product_brand` taxonomy when installed, current/regular/sale price strings and inventory state. Prices and inventory are read from WooCommerce CRUD objects on the active child site. Physical goods, fragrance and alcohol products use standard WooCommerce product records. No alcohol eligibility, age, destination, customs or quantity policy is implied; those rules remain pending operations/legal approval and a backend policy contract.
 
+Staff order reads use WooCommerce CRUD APIs in the active multisite child site's request context and return an allowlisted order summary with line items, currency, WooCommerce order status and native fulfillment status when that API is available. The REST response does not expose customer/passenger identity, addresses, payment details, notes or arbitrary metadata. WooCommerce order status is not treated as fulfillment state; fulfillment status comes from the WooCommerce Fulfillments API and is nullable when unavailable. Airport category-fulfillment workflow and status definitions remain subject to Operations approval.
+
 ## Service flow
 
 Lounge requires eligibility, guest count and slot capacity. Shuttle requires pickup, drop-off, date, time and seat capacity. A shared booking adapter should represent service, slot, airport, passengers, price snapshot and reservation expiry when supported.

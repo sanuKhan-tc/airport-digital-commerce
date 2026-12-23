@@ -30,6 +30,8 @@ The integration layer is a target boundary. Its deployment and provider contract
 | /app/staff/management/user | Angular | Staff user management placeholder |
 | /wp-json/airport-commerce/v1/staff/me | WordPress | Capability-protected session identity |
 | /wp-json/airport-commerce/v1/staff/catalog/* | WordPress + WooCommerce | Staff-only child-site catalog reads |
+| /wp-json/airport-commerce/v1/staff/orders | WordPress + WooCommerce | Protected, active-child-site order reads |
+| /wp-json/airport-commerce/v1/staff/orders/{order_id} | WordPress + WooCommerce | Protected, object-authorized order detail |
 
 The staff route lives on the WordPress child-site origin. Configure ingress so the WordPress origin owns this path and the storefront domain routing is explicit. A separate public storefront domain may link staff to the WordPress origin. Same-origin proxying requires an approved cookie and routing design.
 

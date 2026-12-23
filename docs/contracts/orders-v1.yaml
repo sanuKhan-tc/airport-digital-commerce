@@ -1,0 +1,91 @@
+openapi: 3.0.3
+info:
+  title: Airport Commerce Staff Orders
+  version: 1.0.0
+  description: >-
+    Read-only staff order contract served by the active WordPress Multisite child
+    site. Responses omit customer identity, contact and address data, payment
+    metadata, order notes and arbitrary WooCommerce metadata.
+servers:
+  - url: /wp-json/airport-commerce/v1
+security:
+  - wordpressRestNonce: []
+paths:
+  /staff/orders:
+    get:
+      operationId: listStaffOrders
+      description: Requires manage_airport_staff and WooCommerce edit_shop_orders. Each item and total count includes only orders the staff member can edit with edit_shop_order.
+      parameters:
+        - { in: query, name: page, schema: { type: integer, minimum: 1, maximum: 10000, default: 1 } }
+        - { in: query, name: per_page, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+        - { in: query, name: search, schema: { type: string, maxLength: 100 } }
+        - { in: query, name: status, description: Active WooCommerce order status slug; status registry may include extension statuses., schema: { type: string, maxLength: 100 } }
+        - { in: query, name: fulfillment_status, description: WooCommerce registered fulfillment status such as fulfilled, partially_fulfilled, unfulfilled or no_fulfillments; unsupported when the WooCommerce Fulfillments API is unavailable., schema: { type: string } }
+      responses:
+        '200':
+          description: Orders from the active child site's WooCommerce store.
+          headers:
+            Cache-Control: { schema: { type: string, enum: ['private, no-store'] } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/OrderPage' }
+        '400': { description: Invalid pagination or unsupported status filter. }
+        '401': { description: Authentication required. }
+        '403': { description: manage_airport_staff and edit_shop_orders capabilities required. }
+        '500': { description: Orders are temporarily unavailable. }
+  /staff/orders/{order_id}:
+    get:
+      operationId: getStaffOrder
+      description: Order IDs resolve only in the active child site's WooCommerce store. Requires manage_airport_staff, edit_shop_orders, and object-specific edit_shop_order.
+      parameters:
+        - { in: path, name: order_id, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200':
+          description: Minimal order detail and line items.
+          headers:
+            Cache-Control: { schema: { type: string, enum: ['private, no-store'] } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '401': { description: Authentication required. }
+        '403': { description: Staff or WooCommerce object-specific order permission required. }
+        '404': { description: Order does not exist on the active child site. }
+        '500': { description: Orders are temporarily unavailable. }
+components:
+  securitySchemes:
+    wordpressRestNonce:
+      type: apiKey
+      in: header
+      name: X-WP-Nonce
+      description: A valid WordPress authentication cookie is also required.
+  schemas:
+    OrderPage:
+      type: object
+      required: [items, page, perPage, total, totalPages]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/Order' } }
+        page: { type: integer }
+        perPage: { type: integer }
+        total: { type: integer }
+        totalPages: { type: integer }
+    Order:
+      type: object
+      required: [id, number, createdAt, status, fulfillmentStatus, currency, total, lineItems]
+      properties:
+        id: { type: integer }
+        number: { type: string }
+        createdAt: { type: string, format: date-time, nullable: true }
+        status: { type: string, description: WooCommerce order status slug, including registered extensions. }
+        fulfillmentStatus: { type: string, nullable: true, description: WooCommerce Fulfillments status, including registered extensions; null when that API is not installed. }
+        currency: { type: string, description: Currency saved on the WooCommerce order. }
+        total: { type: string, description: WooCommerce order total as a decimal string. }
+        lineItems: { type: array, items: { $ref: '#/components/schemas/OrderLineItem' } }
+    OrderLineItem:
+      type: object
+      required: [id, productId, name, quantity, total]
+      properties:
+        id: { type: integer }
+        productId: { type: integer }
+        name: { type: string }
+        quantity: { type: integer }
+        total: { type: string, description: Line total in the order currency as a decimal string. }

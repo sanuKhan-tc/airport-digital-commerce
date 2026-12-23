@@ -18,6 +18,8 @@
       <property name="custom_capabilities" type="array">
         <element value="manage_airport_staff" />
         <element value="edit_products" />
+        <element value="edit_shop_orders" />
+        <element value="edit_shop_order" />
       </property>
     </properties>
   </rule>

@@ -121,3 +121,22 @@ The local WordPress core lives under `C:\xampp\htdocs\airport-commerce-test` and
 | `npm test` | Pass — 15/15 Node tests (`scripts/airport.test.mjs`, `scripts/admin.test.mjs`, `scripts/storefront.test.mjs`), covering catalog category/brand filters, search, sorting, pagination, stock states, PDP lookup, gallery asset disk presence, and root-relative fragment links |
 | `node scripts/verify-storefront-browser.mjs` | Pass — Verified in live headless Edge (CDP) against production build: `/shopping` `noindex, nofollow`, pagination (Page 1→2), Fragrance & Alcohol category filters, root-relative nested fragment link (`/#shuttle-services`), `/shopping/product/montblanc-star-oud` gallery thumbnail switching & stock state, alcohol PDP provisional mock 21+ notice, HTTP `404` + localized 404 page on `/shopping/product/does-not-exist`, `/ar/shopping` RTL, client-side EN→AR/RTL switch, and 390px mobile layout with zero horizontal overflow + focus traps |
 | Boundary compliance | Pages Router + FaustWP + Apollo Client 3 preserved; mock pages remain `noindex, nofollow`; no cart, checkout, payment, booking, WordPress plugin, or Angular changes |
+
+## WP-003 — Staff Order Read API (`feature/wp-003-staff-order-api`)
+
+| Check | Result |
+| --- | --- |
+| PHP lint | Pass — all 15 plugin PHP files, PHP 8.2.12 |
+| `composer test` | Pass — 28 tests, 138 assertions; regression coverage checks accepted native fulfillment filters, per-order collection authorization, authorized-only totals, and rejection before unsupported queries |
+| `composer validate --strict` | Pass |
+| `composer audit --locked` | Pass — no advisories |
+| `composer standards` | Local Windows run blocked by CRLF line endings across tracked plugin PHP files; both new PHP source files pass targeted PHPCS. Hosted Linux CI remains the full WordPress-Extra standards check. |
+| `npm run check` | Pass — storefront and admin TypeScript checks, 19 Node tests |
+| `npm run build` | Pass — Next.js storefront and Angular admin production builds |
+| `npm run test:admin:browser` | Pass — 2/2 browser tests |
+| `node scripts/verify-storefront-browser.mjs` | Pass — storefront browser regression checks |
+| `npm run package:plugin` | Pass — plugin release package created |
+| Fulfillment query support | Verified against installed WooCommerce 11.4.1 source — both `WC_Order_Data_Store_CPT` and `OrdersTableDataStore` translate `fulfillment_status` through WooCommerce `FulfillmentUtils`; native `wc_get_orders()` filtering is used. The current developer query reference does not list this argument, so compatibility outside the verified implementation remains gated by WooCommerce's fulfillment utility. |
+| Collection authorization and scale | Verified by unit test — each candidate order is checked with `edit_shop_order`; unauthorized orders are omitted and excluded from `total` / `totalPages`. The current exact-total contract requires scanning every matching order in 100-order batches on each request, so authorization work and query count grow linearly with the matching order set. This is unsuitable for high-volume sites. |
+| Pagination follow-up | Before high-volume rollout, coordinate a versioned contract change with the admin client to use an opaque cursor and `hasMore` instead of exact `total` / `totalPages`. The server can then scan ordered candidate batches only until it has enough authorized orders for the requested page, while retaining per-order `edit_shop_order` checks. Validate cursor stability and behavior under concurrent order changes with HPOS integration tests. |
+| Live WordPress/WooCommerce order integration | Pending — unauthenticated XAMPP REST probe timed out without a response; no staging endpoint is configured. Live HPOS behavior still needs request verification. |
