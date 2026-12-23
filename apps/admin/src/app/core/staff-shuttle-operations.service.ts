@@ -12,6 +12,7 @@ import {
   type ShuttleVehicle,
   type ShuttleVehicleQuery
 } from './shuttle-operations.adapter';
+import { readWordPressMountConfig } from './staff-http.client';
 
 /**
  * Read-only Angular facade for ADM-005 Shuttle Operations Foundation.
@@ -27,11 +28,14 @@ export class StaffShuttleOperationsService {
   private readonly pendingAdapter: ShuttleOperationsAdapter = new PendingBackendShuttleAdapter();
 
   private resolveAdapter(): ShuttleOperationsAdapter {
-    const root = typeof document !== 'undefined' ? document.querySelector('airport-admin') : null;
+    const config = readWordPressMountConfig();
+    if (config.isWordPressHost) {
+      return this.pendingAdapter;
+    }
     const resolution = resolveShuttleBoundary({
-      sessionUrl: root?.getAttribute('data-session-url'),
-      restNonce: root?.getAttribute('data-rest-nonce'),
-      shuttleUrl: root?.getAttribute('data-shuttle-url')
+      sessionUrl: config.sessionUrl,
+      restNonce: config.restNonce,
+      shuttleUrl: config.shuttleUrl
     });
     return resolution.mode === 'fail-closed' ? this.pendingAdapter : this.syntheticAdapter;
   }

@@ -13,6 +13,15 @@ import {
   type PromotionsPageResponse,
   type StaffPromotion
 } from './promotions.adapter';
+import {
+  StaffHttpError,
+  clampPage,
+  clampPerPage,
+  clampPositiveIntId,
+  clampQueryText,
+  fetchProtectedJson,
+  readWordPressMountConfig
+} from './staff-http.client';
 
 /**
  * Read-only Promotions Management Preview service with a pending live mode.
@@ -22,45 +31,41 @@ import {
 @Injectable({ providedIn: 'root' })
 export class StaffPromotionsService {
   private resolveBoundary() {
-    const root = document.querySelector('airport-admin');
+    const config = readWordPressMountConfig();
+    if (config.isWordPressHost && (!config.promotionsUrl || !config.restNonce)) {
+      return {
+        mode: 'fail-closed' as const,
+        reason:
+          'Promotions endpoint is not configured on this WordPress-hosted session. Failing closed until backend contracts and staff permissions are approved.'
+      };
+    }
     return resolvePromotionsBoundary({
-      sessionUrl: root?.getAttribute('data-session-url'),
-      restNonce: root?.getAttribute('data-rest-nonce'),
-      promotionsUrl: root?.getAttribute('data-promotions-url')
+      sessionUrl: config.sessionUrl,
+      restNonce: config.restNonce,
+      promotionsUrl: config.promotionsUrl
     });
   }
 
-  private async fetchProtectedJson(url: string, nonce: string): Promise<unknown> {
-    let response: Response;
+  private async requestJson(url: string, nonce: string): Promise<unknown> {
     try {
-      response = await fetch(url, {
-        credentials: 'same-origin',
-        headers: { 'X-WP-Nonce': nonce },
-        cache: 'no-store'
-      });
-    } catch {
-      throw new PromotionsFetchError('Network error while contacting the promotions endpoint.');
+      return await fetchProtectedJson(url, nonce);
+    } catch (error: unknown) {
+      if (error instanceof StaffHttpError) {
+        if (error.kind === 'unauthorized') {
+          throw new PromotionsPermissionError(error.message);
+        }
+        if (error.kind === 'forbidden' || error.kind === 'misconfigured') {
+          throw new PromotionsPermissionError(
+            'Promotions read access was denied by WordPress. Permissions remain enforced on the backend.'
+          );
+        }
+        if (error.kind === 'not-found') {
+          throw new PromotionsNotFoundError('Requested promotion record was not found on this airport site.');
+        }
+        throw new PromotionsFetchError(error.message);
+      }
+      throw new PromotionsFetchError('Unable to contact the promotions endpoint.');
     }
-
-    if (response.status === 401 || response.status === 403) {
-      throw new PromotionsPermissionError(
-        'Promotions read access was denied by WordPress. Permissions remain enforced on the backend.'
-      );
-    }
-
-    if (response.status === 404) {
-      throw new PromotionsNotFoundError('Requested promotion record was not found on this airport site.');
-    }
-
-    if (response.status === 400) {
-      throw new PromotionsFetchError('Promotions query or filter parameter was rejected by WordPress.');
-    }
-
-    if (!response.ok) {
-      throw new PromotionsFetchError(`Promotions endpoint returned HTTP ${response.status}.`);
-    }
-
-    return response.json();
   }
 
   async loadPromotionsPage(query: PromotionsPageQuery): Promise<PromotionsPageResponse> {
@@ -78,29 +83,30 @@ export class StaffPromotionsService {
     }
 
     const params = new URLSearchParams({
-      page: String(Math.max(1, Math.floor(query.page))),
-      per_page: String(Math.min(100, Math.max(1, Math.floor(query.perPage))))
+      page: String(clampPage(query.page)),
+      per_page: String(clampPerPage(query.perPage))
     });
-    if (query.search.trim().length > 0) {
-      params.set('search', query.search.trim().slice(0, 100));
+    const search = clampQueryText(query.search, 100);
+    if (search.length > 0) {
+      params.set('search', search);
     }
     if (query.status && query.status !== 'all') {
-      params.set('status', query.status);
+      params.set('status', clampQueryText(query.status, 60));
     }
     if (query.channelScope && query.channelScope !== 'all') {
-      params.set('channel_scope', query.channelScope);
+      params.set('channel_scope', clampQueryText(query.channelScope, 60));
     }
     if (query.dateWindow && query.dateWindow !== 'all') {
       params.set('date_window', query.dateWindow);
     }
     if (query.dateFrom?.trim()) {
-      params.set('date_from', query.dateFrom.trim());
+      params.set('date_from', clampQueryText(query.dateFrom, 20));
     }
     if (query.dateTo?.trim()) {
-      params.set('date_to', query.dateTo.trim());
+      params.set('date_to', clampQueryText(query.dateTo, 20));
     }
 
-    const payload = await this.fetchProtectedJson(
+    const payload = await this.requestJson(
       `${resolution.baseUrl}?${params.toString()}`,
       resolution.nonce
     );
@@ -125,10 +131,14 @@ export class StaffPromotionsService {
       return found;
     }
 
-    const payload = await this.fetchProtectedJson(
-      `${resolution.baseUrl}/${promotionId}`,
-      resolution.nonce
-    );
+    let safeId: number;
+    try {
+      safeId = clampPositiveIntId(promotionId, 'Promotion');
+    } catch (error: unknown) {
+      throw new PromotionsFetchError(error instanceof Error ? error.message : 'Invalid promotion ID.');
+    }
+
+    const payload = await this.requestJson(`${resolution.baseUrl}/${safeId}`, resolution.nonce);
     return parseStaffPromotion(payload);
   }
 }

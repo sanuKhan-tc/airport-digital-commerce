@@ -9,6 +9,11 @@ import {
   type DashboardReportResponse,
   type ReportingDateRange
 } from './dashboard-reporting.adapter';
+import {
+  StaffHttpError,
+  fetchProtectedJson,
+  readWordPressMountConfig
+} from './staff-http.client';
 
 /**
  * Read-only Dashboard Reporting service with fail-closed live mode.
@@ -18,11 +23,18 @@ import {
 @Injectable({ providedIn: 'root' })
 export class StaffDashboardReportingService {
   private resolveBoundary() {
-    const root = document.querySelector('airport-admin');
+    const config = readWordPressMountConfig();
+    if (config.isWordPressHost && (!config.reportingUrl || !config.restNonce)) {
+      return {
+        mode: 'fail-closed' as const,
+        reason:
+          'Dashboard reporting endpoint is not configured on this WordPress-hosted session. Failing closed until operations KPI definitions and backend contracts are approved.'
+      };
+    }
     return resolveReportingBoundary({
-      sessionUrl: root?.getAttribute('data-session-url'),
-      restNonce: root?.getAttribute('data-rest-nonce'),
-      reportingUrl: root?.getAttribute('data-reporting-url')
+      sessionUrl: config.sessionUrl,
+      restNonce: config.restNonce,
+      reportingUrl: config.reportingUrl
     });
   }
 
@@ -40,32 +52,29 @@ export class StaffDashboardReportingService {
       };
     }
 
-    let response: Response;
+    const params = new URLSearchParams({ range: dateRange });
     try {
-      const params = new URLSearchParams({ range: dateRange });
-      response = await fetch(`${resolution.baseUrl}?${params.toString()}`, {
-        credentials: 'same-origin',
-        headers: { 'X-WP-Nonce': resolution.nonce },
-        cache: 'no-store'
-      });
-    } catch {
-      throw new ReportingFetchError('Network error while contacting the dashboard reporting endpoint.');
-    }
-
-    if (response.status === 401 || response.status === 403) {
-      throw new ReportingPermissionError(
-        'Dashboard reporting read access was denied by WordPress. Permissions remain enforced on the backend.'
+      const payload = await fetchProtectedJson(
+        `${resolution.baseUrl}?${params.toString()}`,
+        resolution.nonce
       );
+      return {
+        ...parseDashboardReportSnapshot(payload),
+        source: 'wordpress-rest'
+      };
+    } catch (error: unknown) {
+      if (error instanceof StaffHttpError) {
+        if (error.kind === 'unauthorized') {
+          throw new ReportingPermissionError(error.message);
+        }
+        if (error.kind === 'forbidden' || error.kind === 'misconfigured') {
+          throw new ReportingPermissionError(
+            'Dashboard reporting read access was denied by WordPress. Permissions remain enforced on the backend.'
+          );
+        }
+        throw new ReportingFetchError(error.message);
+      }
+      throw new ReportingFetchError('Unable to contact the dashboard reporting endpoint.');
     }
-
-    if (!response.ok) {
-      throw new ReportingFetchError(`Reporting endpoint returned HTTP ${response.status}.`);
-    }
-
-    const payload: unknown = await response.json();
-    return {
-      ...parseDashboardReportSnapshot(payload),
-      source: 'wordpress-rest'
-    };
   }
 }

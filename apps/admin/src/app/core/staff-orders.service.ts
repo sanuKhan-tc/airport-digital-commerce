@@ -12,71 +12,77 @@ import {
   type OrderPageResponse,
   type StaffOrder
 } from './orders.adapter';
+import {
+  StaffHttpError,
+  clampPage,
+  clampPerPage,
+  clampPositiveIntId,
+  clampQueryText,
+  fetchProtectedJson,
+  readWordPressMountConfig
+} from './staff-http.client';
 
-interface RestBoundary {
-  readonly baseUrl: string;
-  readonly nonce: string;
-}
+type OrdersBoundary =
+  | { readonly mode: 'wordpress-rest'; readonly baseUrl: string; readonly nonce: string }
+  | { readonly mode: 'fail-closed'; readonly reason: string }
+  | { readonly mode: 'mock' };
 
 /**
  * Read-only staff orders service aligned to Codex WP-003 (`docs/contracts/orders-v1.yaml`):
  *   GET /wp-json/airport-commerce/v1/staff/orders
  *   GET /wp-json/airport-commerce/v1/staff/orders/{order_id}
  *
- * Derives the orders base URL directly from WordPress-injected `data-session-url`
- * and authenticates with the same-origin WordPress REST cookie + `X-WP-Nonce`.
+ * Fails closed inside any WordPress-hosted session when configuration or nonce
+ * is incomplete; serves synthetic mocks ONLY outside WordPress.
  */
 @Injectable({ providedIn: 'root' })
 export class StaffOrdersService {
-  private getRestBoundary(): RestBoundary | null {
-    const root = document.querySelector('airport-admin');
-    const sessionUrl = root?.getAttribute('data-session-url');
-    const explicitOrdersUrl = root?.getAttribute('data-orders-url');
-    const nonce = root?.getAttribute('data-rest-nonce');
-    const baseUrl = resolveOrdersApiBase(sessionUrl, explicitOrdersUrl);
-
-    if (!baseUrl || !nonce) {
-      return null;
+  private resolveBoundary(): OrdersBoundary {
+    const config = readWordPressMountConfig();
+    if (!config.isWordPressHost) {
+      return { mode: 'mock' };
     }
-    return { baseUrl, nonce };
+
+    const baseUrl = resolveOrdersApiBase(config.sessionUrl, config.ordersUrl);
+    if (!baseUrl || !config.restNonce) {
+      return {
+        mode: 'fail-closed',
+        reason:
+          'WordPress orders boundary configuration or security nonce is incomplete. Failing closed.'
+      };
+    }
+
+    return { mode: 'wordpress-rest', baseUrl, nonce: config.restNonce };
   }
 
-  private async fetchProtectedJson(url: string, nonce: string): Promise<unknown> {
-    let response: Response;
+  private async requestJson(url: string, nonce: string): Promise<unknown> {
     try {
-      response = await fetch(url, {
-        credentials: 'same-origin',
-        headers: { 'X-WP-Nonce': nonce },
-        cache: 'no-store'
-      });
-    } catch {
-      throw new OrderFetchError('Network error while contacting the protected orders endpoint.');
+      return await fetchProtectedJson(url, nonce);
+    } catch (error: unknown) {
+      if (error instanceof StaffHttpError) {
+        if (error.kind === 'unauthorized') {
+          throw new OrderPermissionError(error.message);
+        }
+        if (error.kind === 'forbidden' || error.kind === 'misconfigured') {
+          throw new OrderPermissionError(
+            'Staff order read access was denied by WordPress. Verify manage_airport_staff and edit_shop_orders capabilities.'
+          );
+        }
+        if (error.kind === 'not-found') {
+          throw new OrderNotFoundError('Requested order was not found on this airport site.');
+        }
+        throw new OrderFetchError(error.message);
+      }
+      throw new OrderFetchError('Unable to contact the protected orders endpoint.');
     }
-
-    if (response.status === 401 || response.status === 403) {
-      throw new OrderPermissionError(
-        'Staff order read access was denied by WordPress. Verify manage_airport_staff and edit_shop_orders capabilities.'
-      );
-    }
-
-    if (response.status === 404) {
-      throw new OrderNotFoundError('Requested order was not found on this airport site.');
-    }
-
-    if (response.status === 400) {
-      throw new OrderFetchError('The orders query or filter parameter was rejected by WordPress.');
-    }
-
-    if (!response.ok) {
-      throw new OrderFetchError(`Orders endpoint returned HTTP ${response.status}.`);
-    }
-
-    return response.json();
   }
 
   async loadOrdersPage(query: OrderPageQuery): Promise<OrderPageResponse> {
-    const boundary = this.getRestBoundary();
-    if (!boundary) {
+    const boundary = this.resolveBoundary();
+    if (boundary.mode === 'fail-closed') {
+      throw new OrderPermissionError(boundary.reason);
+    }
+    if (boundary.mode === 'mock') {
       return {
         ...queryMockOrderPage(query),
         source: 'mock'
@@ -84,20 +90,23 @@ export class StaffOrdersService {
     }
 
     const params = new URLSearchParams({
-      page: String(Math.max(1, Math.floor(query.page))),
-      per_page: String(Math.min(100, Math.max(1, Math.floor(query.perPage))))
+      page: String(clampPage(query.page)),
+      per_page: String(clampPerPage(query.perPage))
     });
-    if (query.search.trim().length > 0) {
-      params.set('search', query.search.trim().slice(0, 100));
+    const search = clampQueryText(query.search, 100);
+    if (search.length > 0) {
+      params.set('search', search);
     }
-    if (query.status && query.status !== 'all') {
-      params.set('status', query.status);
+    const status = clampQueryText(query.status, 100);
+    if (status && status !== 'all') {
+      params.set('status', status);
     }
-    if (query.fulfillmentStatus && query.fulfillmentStatus !== 'all') {
-      params.set('fulfillment_status', query.fulfillmentStatus);
+    const fulfillmentStatus = clampQueryText(query.fulfillmentStatus, 100);
+    if (fulfillmentStatus && fulfillmentStatus !== 'all') {
+      params.set('fulfillment_status', fulfillmentStatus);
     }
 
-    const payload = await this.fetchProtectedJson(
+    const payload = await this.requestJson(
       `${boundary.baseUrl}?${params.toString()}`,
       boundary.nonce
     );
@@ -108,8 +117,11 @@ export class StaffOrdersService {
   }
 
   async loadOrderById(orderId: number): Promise<StaffOrder> {
-    const boundary = this.getRestBoundary();
-    if (!boundary) {
+    const boundary = this.resolveBoundary();
+    if (boundary.mode === 'fail-closed') {
+      throw new OrderPermissionError(boundary.reason);
+    }
+    if (boundary.mode === 'mock') {
       const found = MOCK_STAFF_ORDERS.find((item) => item.id === orderId);
       if (!found) {
         throw new OrderNotFoundError(`Order #${orderId} was not found on this airport site.`);
@@ -117,10 +129,16 @@ export class StaffOrdersService {
       return found;
     }
 
-    const payload = await this.fetchProtectedJson(
-      `${boundary.baseUrl}/${orderId}`,
-      boundary.nonce
-    );
+    let safeId: number;
+    try {
+      safeId = clampPositiveIntId(orderId, 'Order');
+    } catch (error: unknown) {
+      throw new OrderFetchError(
+        error instanceof Error ? error.message : 'Invalid order identifier.'
+      );
+    }
+
+    const payload = await this.requestJson(`${boundary.baseUrl}/${safeId}`, boundary.nonce);
     return parseStaffOrder(payload);
   }
 }

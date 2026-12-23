@@ -1,5 +1,6 @@
 import { Injectable, computed, signal } from '@angular/core';
 import { getStaffIdentity, type StaffIdentity } from '../staff-session';
+import { StaffHttpError, readWordPressMountConfig } from './staff-http.client';
 
 export type StaffSessionStatus = 'idle' | 'loading' | 'authenticated' | 'preview' | 'unavailable';
 
@@ -46,15 +47,23 @@ export class StaffSessionService {
   });
 
   async loadSession(): Promise<void> {
-    const root = document.querySelector('airport-admin');
-    const hasSessionBoundary = Boolean(
-      root?.hasAttribute('data-session-url') && root?.hasAttribute('data-rest-nonce')
-    );
+    const config = readWordPressMountConfig();
 
-    if (!hasSessionBoundary) {
+    // Standalone local preview only when NO WordPress mount attributes exist.
+    if (!config.isWordPressHost) {
       this._identity.set(null);
       this._errorMessage.set(null);
       this._status.set('preview');
+      return;
+    }
+
+    // Fail closed if WordPress mount attributes are partial or incomplete.
+    if (!config.sessionUrl || !config.restNonce) {
+      this._identity.set(null);
+      this._errorMessage.set(
+        'WordPress staff session configuration is incomplete. Reload or sign in again.'
+      );
+      this._status.set('unavailable');
       return;
     }
 
@@ -65,9 +74,13 @@ export class StaffSessionService {
       const identity = await getStaffIdentity();
       this._identity.set(identity);
       this._status.set('authenticated');
-    } catch {
+    } catch (error: unknown) {
       this._identity.set(null);
-      this._errorMessage.set('WordPress staff session could not be verified. Sign in again.');
+      if (error instanceof StaffHttpError) {
+        this._errorMessage.set(error.message);
+      } else {
+        this._errorMessage.set('WordPress staff session could not be verified. Sign in again.');
+      }
       this._status.set('unavailable');
     }
   }
