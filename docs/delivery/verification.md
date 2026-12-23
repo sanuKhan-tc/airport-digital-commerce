@@ -189,3 +189,7 @@ Evidence recorded 2026-12-23 against the local XAMPP install at `http://localhos
 | `npm test` | Pass — 21/21 Node tests (`scripts/airport.test.mjs`, `scripts/admin.test.mjs`, `scripts/storefront.test.mjs`), including FE-003 `MockPublicCatalogAdapter` authoritative price/availability contract tests, `PendingGraphQLCatalogAdapter` fail-closed tests, `withCatalogTimeout` timeout tests, and `UNAVAILABLE` error state tests |
 | `node scripts/verify-storefront-browser.mjs` | Pass — Verified live headless Edge CDP regression suite across homepage, `/shopping`, `/shopping/product/[slug]`, HTTP 404 on unknown slugs, `/ar/shopping` RTL, EN→AR client switch, focus traps, and 390px mobile layout |
 | Boundary compliance | Pages Router + FaustWP + Apollo Client 3 preserved; mock pages remain `noindex, nofollow`; no cart, checkout, payments, reservations, unapproved alcohol rules, Angular, or WordPress plugin modifications |
+
+## FE-004 — Airport Shuttle Discovery (`feature/fe-004-shuttle-discovery`)
+
+See dedicated verification record in [fe-004-shuttle-discovery.md](fe-004-shuttle-discovery.md) and assumptions in [shuttle-discovery-assumptions.md](../contracts/shuttle-discovery-assumptions.md).

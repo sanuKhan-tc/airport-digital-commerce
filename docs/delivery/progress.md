@@ -14,6 +14,7 @@
 | FE-001 Storefront Design System and Homepage | Accepted | [PR #3](https://github.com/sanuKhan-tc/airport-digital-commerce/pull/3) merged (`5b33ffd`), CI verified |
 | FE-002 Zayed V2 Catalog and Product Details | Accepted | [PR #5](https://github.com/sanuKhan-tc/airport-digital-commerce/pull/5) merged, CI verified |
 | FE-003 Public Catalog Integration Preparation | Implemented (live GraphQL pending schema) | `feature/fe-003-live-catalog-adapter`: typed `PublicCatalogAdapter` boundary with authoritative price/availability snapshots, bounded timeout & error/unavailable states, `PendingGraphQLCatalogAdapter` failing closed without invented queries, documented schema plan (`docs/contracts/public-catalog-graphql-plan.md`), 21/21 unit tests + browser regression suite + build verified |
+| FE-004 Airport Shuttle Discovery | Implemented (synthetic preview) | `feature/fe-004-shuttle-discovery`: `/services/shuttle` & `/services/shuttle/[slug]` SSR discovery views, typed `ShuttleDiscoveryAdapter`, EN/AR + RTL, evidence in [fe-004-shuttle-discovery.md](fe-004-shuttle-discovery.md) |
 | P1-01 Storefront design access | In progress | Copied Zayed V2 link updated; delivered Zayed V2 assets integrated into FE-001; live Figma MCP inspection still gated by Starter-plan quota |
 | P1-02 Hosting and domain configuration | Pending | WP Engine account configuration required |
 | P1-03 Integration contracts | Pending | Schema and provider decisions required |

@@ -38,7 +38,7 @@ const HOME_SERVICES_EN: HomeService[] = [
     icon: RouteIcon,
     title: 'Airport Express',
     description: 'Shuttle between AUH Terminal A, Abu Dhabi, and Dubai Ibn Battuta.',
-    href: '/#shuttle-services',
+    href: '/services/shuttle',
     available: true,
   },
   {
@@ -111,7 +111,7 @@ const HOME_SERVICES_AR: HomeService[] = [
     icon: RouteIcon,
     title: 'حافلة المطار إكسبريس',
     description: 'حافلات مباشرة بين مبنى المسافرين A وأبوظبي ودبي ابن بطوطة.',
-    href: '/#shuttle-services',
+    href: '/services/shuttle',
     available: true,
   },
   {
@@ -184,7 +184,7 @@ const HOME_CATEGORIES_EN: HomeCategory[] = [
     icon: RouteIcon,
     title: 'Parking & Transport',
     description: 'Airport Express shuttles, parking, taxis and transfers.',
-    href: '/#shuttle-services',
+    href: '/services/shuttle',
     available: true,
   },
   {
@@ -221,7 +221,7 @@ const HOME_CATEGORIES_AR: HomeCategory[] = [
     icon: RouteIcon,
     title: 'المواقف والمواصلات',
     description: 'حافلات المطار إكسبريس والمواقف وسيارات الأجرة والتنقلات.',
-    href: '/#shuttle-services',
+    href: '/services/shuttle',
     available: true,
   },
   {

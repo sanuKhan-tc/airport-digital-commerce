@@ -126,7 +126,7 @@ const MOCK_HOMEPAGE_EN: HomepageContent = {
     title: 'Zayed International Airport',
     subtitle:
       'Everything you need for your journey: duty-free shopping, Airport Express shuttles, lounges, parking, and passenger services — in one place.',
-    primaryCta: { label: 'Explore Airport Express', href: '/#shuttle-services' },
+    primaryCta: { label: 'Explore Airport Express', href: '/services/shuttle' },
     secondaryCta: { label: 'Browse Duty Free', href: '/shopping' },
     searchLabel: 'Quick airport search',
     searchPlaceholder: 'Search products, brands, or shuttle routes',
@@ -226,7 +226,7 @@ const MOCK_HOMEPAGE_EN: HomepageContent = {
       priceAed: 35,
       badge: 'Mock Schedule',
       description: 'Direct Airport Express coach with luggage storage and onboard Wi-Fi.',
-      href: '/#shuttle-services',
+      href: '/services/shuttle/auh-dubai-ibn-battuta',
     },
     {
       id: 'auh-abu-dhabi-city',
@@ -236,7 +236,7 @@ const MOCK_HOMEPAGE_EN: HomepageContent = {
       priceAed: 20,
       badge: 'Mock Schedule',
       description: 'Frequent city shuttle stopping at Al Maryah Island and Corniche.',
-      href: '/#shuttle-services',
+      href: '/services/shuttle/auh-abu-dhabi-city',
     },
     {
       id: 'auh-yas-island',
@@ -246,7 +246,7 @@ const MOCK_HOMEPAGE_EN: HomepageContent = {
       priceAed: 15,
       badge: 'Mock Schedule',
       description: 'Express transfer to Yas Marina, Ferrari World, and waterfront resorts.',
-      href: '/#shuttle-services',
+      href: '/services/shuttle/auh-yas-island',
     },
   ],
   featurePromo: {
@@ -289,7 +289,7 @@ const MOCK_HOMEPAGE_AR: HomepageContent = {
     title: 'مطار زايد الدولي',
     subtitle:
       'كل ما تحتاجه لرحلتك: التسوق في السوق الحرة، حافلات المطار إكسبريس، الصالات، المواقف، وخدمات المسافرين في مكان واحد.',
-    primaryCta: { label: 'استكشف حافلة المطار إكسبريس', href: '/#shuttle-services' },
+    primaryCta: { label: 'استكشف حافلة المطار إكسبريس', href: '/services/shuttle' },
     secondaryCta: { label: 'تصفح السوق الحرة', href: '/shopping' },
     searchLabel: 'بحث سريع في المطار',
     searchPlaceholder: 'ابحث عن المنتجات أو العلامات التجارية أو خطوط الحافلات',
@@ -389,7 +389,7 @@ const MOCK_HOMEPAGE_AR: HomepageContent = {
       priceAed: 35,
       badge: 'جدول تجريبي',
       description: 'حافلة مطار إكسبريس مباشرة مع مساحة للأمتعة وخدمة واي فاي مجانية.',
-      href: '/#shuttle-services',
+      href: '/services/shuttle/auh-dubai-ibn-battuta',
     },
     {
       id: 'auh-abu-dhabi-city',
@@ -399,7 +399,7 @@ const MOCK_HOMEPAGE_AR: HomepageContent = {
       priceAed: 20,
       badge: 'جدول تجريبي',
       description: 'حافلات منتظمة تتوقف في جزيرة المارية والكورنيش.',
-      href: '/#shuttle-services',
+      href: '/services/shuttle/auh-abu-dhabi-city',
     },
     {
       id: 'auh-yas-island',
@@ -409,7 +409,7 @@ const MOCK_HOMEPAGE_AR: HomepageContent = {
       priceAed: 15,
       badge: 'جدول تجريبي',
       description: 'نقل سريع إلى ياس مارينا وعالم فيراري والمنتجعات البحرية.',
-      href: '/#shuttle-services',
+      href: '/services/shuttle/auh-yas-island',
     },
   ],
   featurePromo: {

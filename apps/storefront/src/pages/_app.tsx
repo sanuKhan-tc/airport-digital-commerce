@@ -22,6 +22,7 @@ import '@/components/ui/CloseButton.scss'
 import '@/components/ui/SearchField.scss'
 import '@/components/storefront/StorefrontHome.scss'
 import '@/components/storefront/StorefrontCatalog.scss'
+import '@/components/storefront/StorefrontShuttle.scss'
 
 export default function App({ Component, pageProps }: AppProps) {
   const router = useRouter()
