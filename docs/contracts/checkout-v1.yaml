@@ -28,7 +28,7 @@ paths:
         '400': { $ref: '#/components/responses/SafeError' }
         '401': { $ref: '#/components/responses/SafeError' }
         '409':
-          description: Cart airport mismatch, expired hold, changed cart, or idempotency key conflict.
+          description: Empty cart, airport mismatch, expired hold, changed cart, or idempotency key conflict.
           headers: { Cache-Control: { schema: { type: string, enum: ['private, no-store'] } } }
           content: { application/json: { schema: { $ref: '#/components/schemas/SafeError' } } }
         '503': { $ref: '#/components/responses/SafeError' }

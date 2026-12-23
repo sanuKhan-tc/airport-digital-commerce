@@ -6,6 +6,9 @@ final class CheckoutAttempt {
 		if ( $airport_site_id < 1 || $cart->airport_site_id !== $airport_site_id ) {
 			throw new \InvalidArgumentException( 'Checkout cart belongs to a different airport.' );
 		}
+		if ( empty( $cart->lines ) ) {
+			throw new \InvalidArgumentException( 'Checkout cart must contain at least one line.' );
+		}
 		if ( ! preg_match( '/^[A-Za-z0-9._~-]{16,128}$/', $idempotency_key ) ) {
 			throw new \InvalidArgumentException( 'Invalid checkout idempotency key.' );
 		}

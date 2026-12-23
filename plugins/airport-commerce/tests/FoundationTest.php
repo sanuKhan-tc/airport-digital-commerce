@@ -43,6 +43,7 @@ final class FoundationTest extends TestCase {
 	public function test_checkout_attempt_validates_airport_idempotency_and_hold_expiry() {
 		$now  = new DateTimeImmutable( '2030-01-01T10:00:00+04:00' );
 		$cart = new AirportCart( 7, 'AED', array( new CartLine( 7, 'shuttle', 'trip-1', 1, new CartPriceSnapshot( '25.00', 'AED', $now ), 'hold-1', new DateTimeImmutable( '2030-01-01T10:05:00+04:00' ) ) ), $now );
+		self::assertInvalidCartOperation( static function () use ( $now ) { new CheckoutAttempt( 7, new AirportCart( 7, 'AED' ), 'checkout-request-0001', $now ); } );
 		self::assertSame( 'AED', ( new CheckoutAttempt( 7, $cart, 'checkout-request-0001', $now ) )->cart->currency );
 		self::assertInvalidCartOperation( static function () use ( $cart, $now ) { new CheckoutAttempt( 8, $cart, 'checkout-request-0001', $now ); } );
 		self::assertInvalidCartOperation( static function () use ( $cart, $now ) { new CheckoutAttempt( 7, $cart, 'short', $now ); } );
