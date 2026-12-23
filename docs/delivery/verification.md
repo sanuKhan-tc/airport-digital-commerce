@@ -98,6 +98,15 @@ The local WordPress core lives under `C:\xampp\htdocs\airport-commerce-test` and
 | `npm run build:admin` (Node 26.5.0) | Pass — Angular production build + `prepare-admin.mjs` (`373.13 kB` raw / `90.93 kB` transfer) |
 | `npm run test:admin:browser` (Node 26.5.0) | Pass — 2/2 headless Chrome E2E tests: preserved mobile RTL drawer focus containment + live WP-002 REST derivation from `data-session-url`, server-side pagination (`page=1` → `page=2`), numeric `/app/staff/products/:id` detail drawer with inert background landmarks & Tab trap, Escape focus restoration, and loading/empty/error/permission-unavailable states |
 
+## ADM-003 — Staff Order Management (`feature/adm-003-order-management`)
+
+| Check | Result |
+| --- | --- |
+| `npm run typecheck -w @airport/admin` (Node 26.5.0) | Pass — Angular strict template & TypeScript compilation (`ngc -p tsconfig.app.json --noEmit`) |
+| `npm test` (Node 26.5.0) | Pass — 22/22 tests including WP-003 orders URL derivation, `OrderPage`/`StaffOrder` schema validation, status/search mock filtering, and PII/storage boundary checks |
+| `npm run build:admin` (Node 26.5.0) | Pass — Angular production build + `prepare-admin.mjs` (`414.56 kB` raw / `96.19 kB` transfer) |
+| `npm run test:admin:browser` (Node 26.5.0) | Pass — 3/3 headless Chrome E2E tests: mobile RTL drawer + catalog management + order management verified against exact WP-003 `orders-v1.yaml` fixtures (`id`, `number`, `createdAt`, `status`, `fulfillmentStatus`, `currency`, `total`, `lineItems`), `X-WP-Nonce` auth, status filter, `/app/staff/orders/3002` detail drawer with inert background & Tab trap, Escape focus restoration, 404 Not Found, and HTTP 403 Permission Denied |
+
 ## FE-001 — Storefront Design System and Homepage (`feature/fe-001-storefront-homepage`)
 
 | Check | Result |
