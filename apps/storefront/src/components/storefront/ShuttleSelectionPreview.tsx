@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/router'
 import { BusIcon, ClockIcon, DirhamIcon } from '@/components/icons'
-import { Button } from '@/components/ui/Button'
+import { Button, LinkButton } from '@/components/ui/Button'
 import { StatePanel } from '@/components/ui/StatePanel'
 import { Typography } from '@/components/ui/Typography'
+import { usePreviewCart } from '@/lib/context/PreviewCartContext'
 import {
   DEFAULT_SHUTTLE_TIMEOUT_MS,
   MAX_PREVIEW_PASSENGERS,
@@ -65,7 +66,9 @@ export function ShuttleSelectionPreview({
   const [summaryLoading, setSummaryLoading] = useState<boolean>(false)
   const [adapterError, setAdapterError] = useState<ShuttleAdapterErrorDetail | null>(null)
   const [summary, setSummary] = useState<ShuttleSelectionSummary | null>(null)
+  const [cartFeedback, setCartFeedback] = useState<string | null>(null)
   const [simRetryConsumed, setSimRetryConsumed] = useState<boolean>(false)
+  const { addPreviewItem } = usePreviewCart()
 
   const abortRef = useRef<AbortController | null>(null)
 
@@ -618,6 +621,59 @@ export function ShuttleSelectionPreview({
               >
                 {summary.previewDisclaimer}
               </p>
+
+              <div className="mt-4 flex flex-wrap items-center gap-2.5">
+                <Button
+                  type="button"
+                  variant="primary"
+                  data-testid="shuttle-add-preview-cart"
+                  onClick={() => {
+                    const outcome = addPreviewItem(
+                      {
+                        id: `cart-shuttle-${summary.routeSlug}`,
+                        kind: 'shuttle',
+                        kindLabel: isArabic ? 'حافلة المطار إكسبريس' : 'Airport Shuttle',
+                        airportCode: 'AUH',
+                        title: summary.routeName,
+                        subtitle: `${summary.directionLabel} · ${summary.departureTime} · ${summary.boardingBay}`,
+                        href: `/services/shuttle/${summary.routeSlug}`,
+                        unitPriceAed: summary.indicativeUnitFareAed,
+                        currency: 'AED',
+                        quantity: summary.passengers,
+                        minQuantity: 1,
+                        maxQuantity: 6,
+                        unitLabel: isArabic ? 'مسافر' : 'passenger',
+                        status: 'preview_available',
+                        statusLabel: isArabic ? 'متوفر في المعاينة' : 'Mock Available',
+                        fulfillmentNote: summary.pickupPoint,
+                      },
+                      locale,
+                    )
+                    setCartFeedback(
+                      outcome.ok
+                        ? isArabic
+                          ? 'تمت إضافة اختيار الحافلة إلى معاينة السلة.'
+                          : 'Added shuttle selection to preview cart.'
+                        : outcome.message,
+                    )
+                  }}
+                >
+                  {isArabic ? 'إضافة الحافلة إلى معاينة السلة' : 'Add shuttle preview to cart'}
+                </Button>
+                <LinkButton href="/cart" variant="outline" data-testid="shuttle-view-preview-cart">
+                  {isArabic ? 'عرض معاينة السلة' : 'View preview cart'}
+                </LinkButton>
+              </div>
+              {cartFeedback ? (
+                <p
+                  role="status"
+                  aria-live="polite"
+                  data-testid="shuttle-cart-feedback"
+                  className="mt-2 text-xs font-semibold text-brand-800"
+                >
+                  {cartFeedback}
+                </p>
+              ) : null}
             </div>
           ) : null}
         </div>

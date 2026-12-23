@@ -6,6 +6,7 @@ import { FaustProvider } from '@faustwp/core'
 import { direction } from '../../../../packages/contracts/src/airport'
 import { SiteChrome } from '@/components/layout/SiteChrome'
 import { JsonLd } from '@/components/seo/JsonLd'
+import { PreviewCartProvider } from '@/lib/context/PreviewCartContext'
 import { graphik, graphikArabic } from '@/lib/fonts'
 import { siteJsonLd } from '@/lib/seo'
 import { cn } from '@/lib/cn'
@@ -46,9 +47,11 @@ export default function App({ Component, pageProps }: AppProps) {
         >
           {locale === 'ar' ? 'الانتقال إلى المحتوى الرئيسي' : 'Skip to main content'}
         </a>
-        <SiteChrome>
-          <Component {...pageProps} key={router.asPath} />
-        </SiteChrome>
+        <PreviewCartProvider>
+          <SiteChrome>
+            <Component {...pageProps} key={router.asPath} />
+          </SiteChrome>
+        </PreviewCartProvider>
       </div>
     </FaustProvider>
   )

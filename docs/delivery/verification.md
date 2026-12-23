@@ -267,3 +267,7 @@ See task-specific verification record in [fe-009-checkout-preview.md](fe-009-che
 ## FE-010 — Customer Account Foundation (`feature/fe-010-customer-account-foundation`)
 
 Detailed verification evidence is recorded in [verification-fe-010.md](verification-fe-010.md) and integration gaps in [customer-account-integration-gaps.md](../contracts/customer-account-integration-gaps.md).
+
+## FE-011 — Connected Commerce Journey (`feature/fe-011-commerce-journey`)
+
+See task-specific verification record in [fe-011-commerce-journey.md](fe-011-commerce-journey.md).

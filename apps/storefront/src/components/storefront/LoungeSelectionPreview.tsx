@@ -2,10 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useRouter } from 'next/router'
 import { DirhamIcon, MinusIcon, PlusIcon } from '@/components/icons'
 import { Badge } from '@/components/ui/Badge'
-import { Button } from '@/components/ui/Button'
+import { Button, LinkButton } from '@/components/ui/Button'
 import { Container } from '@/components/ui/Container'
 import { StatePanel } from '@/components/ui/StatePanel'
 import { Typography } from '@/components/ui/Typography'
+import { usePreviewCart } from '@/lib/context/PreviewCartContext'
 import type { LoungeDetail } from '@/lib/adapters/lounge-adapter'
 import {
   computeIndicativeSummary,
@@ -93,6 +94,8 @@ export function LoungeSelectionPreview({
   const [dateError, setDateError] = useState<string | null>(null)
   const [adapterError, setAdapterError] = useState<LoungeSelectionErrorDetail | null>(null)
   const [isLoading, setIsLoading] = useState(false)
+  const [cartFeedback, setCartFeedback] = useState<string | null>(null)
+  const { addPreviewItem } = usePreviewCart()
   const [retryCount, setRetryCount] = useState(0)
   const [simulationDismissed, setSimulationDismissed] = useState(false)
 
@@ -562,6 +565,65 @@ export function LoungeSelectionPreview({
                 </div>
 
                 <p className="mt-3 text-xs text-ink-500">{indicativeSummary.disclaimer}</p>
+
+                <div className="mt-4 flex flex-wrap items-center gap-2.5">
+                  <Button
+                    type="button"
+                    variant="primary"
+                    data-testid="lounge-add-preview-cart"
+                    onClick={() => {
+                      const unitPrice =
+                        indicativeSummary.totalGuests > 0
+                          ? Math.round(
+                              indicativeSummary.indicativeTotalAed / indicativeSummary.totalGuests,
+                            )
+                          : indicativeSummary.indicativeTotalAed
+                      const outcome = addPreviewItem(
+                        {
+                          id: `cart-lounge-${lounge.slug}`,
+                          kind: 'lounge',
+                          kindLabel: isArabic ? 'صالة المطار' : 'Airport Lounge',
+                          airportCode: 'AUH',
+                          title: indicativeSummary.loungeName,
+                          subtitle: `${indicativeSummary.optionTitle} · ${indicativeSummary.visitDate}`,
+                          href: `/services/lounges/${lounge.slug}`,
+                          unitPriceAed: unitPrice,
+                          currency: 'AED',
+                          quantity: indicativeSummary.totalGuests,
+                          minQuantity: 1,
+                          maxQuantity: 6,
+                          unitLabel: isArabic ? 'ضيف' : 'guest',
+                          status: 'preview_available',
+                          statusLabel: isArabic ? 'متوفر في المعاينة' : 'Mock Available',
+                          fulfillmentNote: `${lounge.location.concourseLabel} (${lounge.location.zoneLabel})`,
+                        },
+                        locale,
+                      )
+                      setCartFeedback(
+                        outcome.ok
+                          ? isArabic
+                            ? 'تمت إضافة اختيار الصالة إلى معاينة السلة.'
+                            : 'Added lounge selection to preview cart.'
+                          : outcome.message,
+                      )
+                    }}
+                  >
+                    {isArabic ? 'إضافة الصالة إلى معاينة السلة' : 'Add lounge preview to cart'}
+                  </Button>
+                  <LinkButton href="/cart" variant="outline" data-testid="lounge-view-preview-cart">
+                    {isArabic ? 'عرض معاينة السلة' : 'View preview cart'}
+                  </LinkButton>
+                </div>
+                {cartFeedback ? (
+                  <p
+                    role="status"
+                    aria-live="polite"
+                    data-testid="lounge-cart-feedback"
+                    className="mt-2 text-xs font-semibold text-brand-800"
+                  >
+                    {cartFeedback}
+                  </p>
+                ) : null}
               </div>
             ) : (
               <p className="mt-3 text-sm text-ink-500">
