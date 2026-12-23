@@ -1,0 +1,132 @@
+// Zayed V2 Airport Shuttle Discovery (/services/shuttle & /services/shuttle/[slug])
+
+.shuttle-hero {
+  position: relative;
+  overflow: hidden;
+  padding: 6.5rem 0 2.75rem;
+  color: #fff;
+  background:
+    radial-gradient(ellipse 80% 60% at 15% 20%, rgb(46 118 96 / 0.35), transparent 55%),
+    var(--color-brand-950, #002a26);
+
+  @media (min-width: 768px) {
+    padding: 7.75rem 0 3.25rem;
+  }
+}
+
+.shuttle-controls {
+  display: grid;
+  gap: 1rem;
+  border-radius: var(--radius-card, 0.875rem);
+  border: 1px solid var(--color-line-200, #e3ecea);
+  background: var(--color-surface, #fff);
+  padding: 1.25rem;
+
+  @media (min-width: 1024px) {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 0.8fr);
+    align-items: end;
+  }
+}
+
+.shuttle-card {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  height: 100%;
+  border-radius: var(--radius-card, 0.875rem);
+  border: 1px solid var(--color-line-200, #e3ecea);
+  background: var(--color-surface, #fff);
+  padding: 1.25rem;
+  transition: box-shadow 0.2s ease, border-color 0.2s ease;
+
+  &:hover {
+    border-color: var(--color-brand-500, #158577);
+    box-shadow: 0 10px 28px rgb(16 28 27 / 0.08);
+  }
+
+  &__slot {
+    display: inline-flex;
+    align-items: center;
+    border-radius: 0.375rem;
+    border: 1px solid var(--color-line-200, #e3ecea);
+    background: var(--color-surface-muted, #f7fafa);
+    padding: 0.2rem 0.55rem;
+    font-size: 0.75rem;
+    font-weight: 600;
+    color: var(--color-ink-900, #101c1b);
+  }
+}
+
+.shuttle-status-pill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 0.2rem 0.65rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+
+  &--scheduled {
+    background: #e6f5ee;
+    color: #136841;
+  }
+
+  &--limited {
+    background: #fef4d7;
+    color: #8a5a00;
+  }
+
+  &--unavailable {
+    background: #fdecec;
+    color: #a62626;
+  }
+}
+
+.shuttle-detail-grid {
+  display: grid;
+  gap: 1.75rem;
+  margin-top: 1.5rem;
+
+  > * {
+    min-width: 0;
+  }
+
+  @media (min-width: 1024px) {
+    grid-template-columns: minmax(0, 1.35fr) minmax(0, 0.85fr);
+    align-items: start;
+  }
+}
+
+.shuttle-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border-radius: 0.75rem;
+  border: 1px solid var(--color-line-200, #e3ecea);
+  background: var(--color-surface, #fff);
+}
+
+.shuttle-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+
+  th,
+  td {
+    padding: 0.75rem 1rem;
+    text-align: start;
+    border-bottom: 1px solid var(--color-line-100, #eef5f3);
+  }
+
+  th {
+    background: var(--color-surface-muted, #f7fafa);
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--color-ink-500, #5c6b69);
+  }
+
+  tr:last-child td {
+    border-bottom: 0;
+  }
+}

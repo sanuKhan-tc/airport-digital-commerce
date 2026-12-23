@@ -166,6 +166,7 @@ async function run() {
         .filter((href) => {
           if (!href || href.startsWith('https://') || href === '/' || href === '/ar') return false;
           if (/^(?:\\/ar)?\\/shopping(?:\\?.*|\\/[\\w-]+\\/[\\w-]+)?$/.test(href)) return false;
+          if (/^(?:\\/ar)?\\/services\\/shuttle(?:\\?.*|\\/[\\w-]+)?$/.test(href)) return false;
           const hashMatch = href.match(/^(?:\\/|\\/ar)?#(.+)$/);
           if (hashMatch) return !document.getElementById(hashMatch[1]);
           return true;
