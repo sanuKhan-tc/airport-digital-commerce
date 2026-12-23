@@ -135,6 +135,21 @@ final class FoundationTest extends TestCase {
 			$response = Plugin::private_staff_rest_response( new WP_Error( 'rest_forbidden' ), null, $request );
 			self::assertSame( 'private, no-store', $response->headers['Cache-Control'] );
 		}
+		foreach ( array( '/AIRPORT-COMMERCE/v1/staff/me', '/airport-commerce/V1/STAFF/orders' ) as $route ) {
+			$request = new class( $route ) {
+				private $route;
+				public function __construct( $route ) { $this->route = $route; }
+				public function get_route() { return $this->route; }
+			};
+			$response = Plugin::private_staff_rest_response( new WP_Error( 'rest_forbidden' ), null, $request );
+			self::assertSame( 'private, no-store', $response->headers['Cache-Control'] );
+		}
+
+		$request = new class {
+			public function get_route() { return '/airport-commerce/v1/staff/me'; }
+		};
+		$success = rest_ensure_response( array( 'id' => 19 ) );
+		self::assertSame( 'private, no-store', Plugin::private_staff_rest_response( $success, null, $request )->headers['Cache-Control'] );
 
 		$request = new class {
 			public function get_route() { return '/wp/v2/posts'; }

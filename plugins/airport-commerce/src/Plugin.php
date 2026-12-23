@@ -100,7 +100,7 @@ final class Plugin {
 	}
 
 	public static function private_staff_rest_response( $response, $server, $request ) {
-		if ( 0 !== strpos( $request->get_route(), '/airport-commerce/v1/staff/' ) ) {
+		if ( 0 !== stripos( $request->get_route(), '/airport-commerce/v1/staff/' ) ) {
 			return $response;
 		}
 		if ( is_wp_error( $response ) ) {
