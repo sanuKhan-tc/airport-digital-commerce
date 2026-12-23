@@ -58,6 +58,24 @@ export function CheckoutPreview({
   const [simRetryConsumed, setSimRetryConsumed] = useState<boolean>(false)
 
   const abortRef = useRef<AbortController | null>(null)
+  const step1HeadingRef = useRef<HTMLHeadingElement | null>(null)
+  const step2HeadingRef = useRef<HTMLHeadingElement | null>(null)
+  const confirmHeadingRef = useRef<HTMLHeadingElement | null>(null)
+  const validationRef = useRef<HTMLDivElement | null>(null)
+  const hasInteractedStepRef = useRef<boolean>(false)
+
+  useEffect(() => {
+    if (!hasInteractedStepRef.current) return
+    if (step === 1) step1HeadingRef.current?.focus()
+    else if (step === 2) step2HeadingRef.current?.focus()
+    else if (step === 3) confirmHeadingRef.current?.focus()
+  }, [step])
+
+  useEffect(() => {
+    if (validationError) {
+      validationRef.current?.focus()
+    }
+  }, [validationError])
 
   useEffect(() => {
     const nextCart = hasUserSelections ? getCartSnapshot(locale) : initialCart
@@ -183,6 +201,7 @@ export function CheckoutPreview({
     }
     setValidationError(null)
     setStatusMessage(null)
+    hasInteractedStepRef.current = true
     setStep(2)
   }
 
@@ -228,6 +247,7 @@ export function CheckoutPreview({
     }
 
     setConfirmation(result.data)
+    hasInteractedStepRef.current = true
     setStep(3)
     setStatusMessage(
       isArabic
@@ -352,9 +372,11 @@ export function CheckoutPreview({
       {/* Validation alert */}
       {validationError ? (
         <div
+          ref={validationRef}
+          tabIndex={-1}
           role="alert"
           data-testid="checkout-validation-error"
-          className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-xs font-semibold text-red-800"
+          className="rounded-lg border border-red-300 bg-red-50 px-4 py-3 text-xs font-semibold text-red-800 focus:outline-2 focus:outline-offset-2 focus:outline-red-700"
         >
           {validationError}
         </div>
@@ -371,9 +393,14 @@ export function CheckoutPreview({
             <p className="text-xs font-semibold uppercase tracking-wider text-emerald-900">
               {isArabic ? 'شاشة تأكيد تجريبية — ليست حجزاً فعلياً' : 'Mock Confirmation Preview — Not a Real Booking'}
             </p>
-            <Typography variant="h3" as="h2" id="checkout-confirm-heading" className="mt-1 text-emerald-950">
+            <h2
+              ref={confirmHeadingRef}
+              tabIndex={-1}
+              id="checkout-confirm-heading"
+              className="fs-h3 font-medium mt-1 text-emerald-950 focus:outline-2 focus:outline-offset-2 focus:outline-brand-700"
+            >
               {isArabic ? 'اكتملت معاينة الدفع بنجاح' : 'Synthetic Checkout Preview Complete'}
-            </Typography>
+            </h2>
             <p className="mt-2 text-sm text-emerald-950">
               {isArabic ? 'المرجع التجريبي:' : 'Mock preview reference:'}{' '}
               <strong data-testid="checkout-mock-reference">{confirmation.mockReference}</strong>
@@ -464,9 +491,14 @@ export function CheckoutPreview({
               <section aria-labelledby="checkout-step1-heading" className={styles.panel}>
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
-                    <Typography variant="h4" as="h2" id="checkout-step1-heading" className="text-ink-900">
+                    <h2
+                      ref={step1HeadingRef}
+                      tabIndex={-1}
+                      id="checkout-step1-heading"
+                      className="fs-h4 font-semibold text-ink-900 focus:outline-2 focus:outline-offset-2 focus:outline-brand-700"
+                    >
                       {isArabic ? '1. مراجعة الطلب التجريبي' : '1. Synthetic Order Review'}
-                    </Typography>
+                    </h2>
                     <p className="mt-1 inline-flex items-center gap-1.5 text-xs text-ink-600">
                       <MapPinIcon size={13} aria-hidden />
                       {cart.airportName}
@@ -573,9 +605,14 @@ export function CheckoutPreview({
               </section>
             ) : (
               <section aria-labelledby="checkout-step2-heading" className={styles.panel}>
-                <Typography variant="h4" as="h2" id="checkout-step2-heading" className="text-ink-900">
+                <h2
+                  ref={step2HeadingRef}
+                  tabIndex={-1}
+                  id="checkout-step2-heading"
+                  className="fs-h4 font-semibold text-ink-900 focus:outline-2 focus:outline-offset-2 focus:outline-brand-700"
+                >
                   {isArabic ? '2. تفضيلات الاستلام والتأكيد التجريبي' : '2. Collection Preferences & Preview Acknowledgement'}
-                </Typography>
+                </h2>
                 <p className="mt-1 text-xs text-ink-600">
                   {isArabic
                     ? 'لا يتم جمع أي بيانات دفع أو بطاقات أو جوازات سفر أو بيانات شخصية في هذه المعاينة.'
@@ -586,18 +623,36 @@ export function CheckoutPreview({
                   <legend className="text-sm font-bold text-ink-900">
                     {isArabic ? 'اختر نقطة الاستلام التجريبية' : 'Select a mock terminal collection desk'}
                   </legend>
-                  <div className="mt-3 space-y-2.5">
-                    {(['terminal_a_arrivals', 'terminal_a_departures'] as const).map((option) => {
+                  <div
+                    role="radiogroup"
+                    aria-label={isArabic ? 'نقطة الاستلام التجريبية' : 'Mock terminal collection desk'}
+                    className="mt-3 space-y-2.5"
+                  >
+                    {(['terminal_a_arrivals', 'terminal_a_departures'] as const).map((option, idx, list) => {
                       const isSelected = pickupWindow === option
                       return (
                         <button
                           key={option}
                           type="button"
-                          aria-pressed={isSelected}
+                          role="radio"
+                          aria-checked={isSelected}
                           data-pickup-option={option}
                           onClick={() => {
                             setPickupWindow(option)
                             setValidationError(null)
+                          }}
+                          onKeyDown={(e) => {
+                            if (e.key === 'ArrowDown' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+                              e.preventDefault()
+                              const nextIdx = (idx + 1) % list.length
+                              const nextOption = list[nextIdx]
+                              setPickupWindow(nextOption)
+                              setValidationError(null)
+                              const nextEl = e.currentTarget.parentElement?.querySelector<HTMLButtonElement>(
+                                `[data-pickup-option="${nextOption}"]`,
+                              )
+                              nextEl?.focus()
+                            }
                           }}
                           className={cn(styles.optionCard, isSelected && styles.optionCardSelected)}
                         >
@@ -652,6 +707,7 @@ export function CheckoutPreview({
                     disabled={busy}
                     onClick={() => {
                       setValidationError(null)
+                      hasInteractedStepRef.current = true
                       setStep(1)
                     }}
                   >
