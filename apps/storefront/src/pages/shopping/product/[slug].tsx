@@ -10,13 +10,13 @@ import { Container } from '@/components/ui/Container'
 import { StatePanel } from '@/components/ui/StatePanel'
 import { Typography } from '@/components/ui/Typography'
 import { ProductCard } from '@/components/storefront/ProductCard'
+import { getStockLabel } from '@/lib/adapters/catalog-adapter'
 import {
-  getAllProductSlugs,
-  getProductBySlug,
-  getRelatedProducts,
-  getStockLabel,
-  type CatalogProduct,
-} from '@/lib/adapters/catalog-adapter'
+  DEFAULT_CATALOG_TIMEOUT_MS,
+  getPublicCatalogAdapter,
+  type AuthoritativeCatalogProduct,
+  type CatalogAdapterErrorDetail,
+} from '@/lib/adapters/public-catalog'
 import { DEFAULT_OG_IMAGE, SITE_URL } from '@/lib/seo'
 import { cn } from '@/lib/cn'
 import type { Locale } from '../../../../../../packages/contracts/src/airport'
@@ -24,12 +24,15 @@ import type { Locale } from '../../../../../../packages/contracts/src/airport'
 type ProductDetailPageProps = {
   locale: Locale
   isMockData: boolean
-  product: CatalogProduct | null
-  relatedProducts: CatalogProduct[]
+  product: AuthoritativeCatalogProduct | null
+  relatedProducts: AuthoritativeCatalogProduct[]
+  adapterError: CatalogAdapterErrorDetail | null
 }
 
 export const getStaticPaths: GetStaticPaths = async ({ locales = ['en', 'ar'] }) => {
-  const slugs = getAllProductSlugs()
+  const adapter = getPublicCatalogAdapter()
+  const slugResult = await adapter.listProductSlugs()
+  const slugs = slugResult.ok ? slugResult.data : []
   const paths = locales.flatMap((locale) =>
     slugs.map((slug) => ({
       params: { slug },
@@ -45,28 +48,48 @@ export const getStaticPaths: GetStaticPaths = async ({ locales = ['en', 'ar'] })
 export const getStaticProps: GetStaticProps<ProductDetailPageProps> = async ({ params, locale }) => {
   const activeLocale: Locale = locale === 'ar' ? 'ar' : 'en'
   const slug = typeof params?.slug === 'string' ? params.slug : ''
-  const product = getProductBySlug(activeLocale, slug)
-  if (!product) {
+  const adapter = getPublicCatalogAdapter()
+  const timeoutMs = Number(process.env.CATALOG_TIMEOUT_MS) || DEFAULT_CATALOG_TIMEOUT_MS
+
+  const result = await adapter.getProductBySlug(activeLocale, slug, { timeoutMs })
+  if (!result.ok) {
+    return {
+      props: {
+        locale: activeLocale,
+        isMockData: result.isMockData,
+        product: null,
+        relatedProducts: [],
+        adapterError: result.error,
+      },
+      revalidate: 60,
+    }
+  }
+
+  if (!result.data) {
     return {
       notFound: true,
       revalidate: 60,
     }
   }
-  const relatedProducts = getRelatedProducts(activeLocale, product, 3)
+
+  const relatedResult = await adapter.getRelatedProducts(activeLocale, result.data, 3, {
+    timeoutMs,
+  })
 
   return {
     props: {
       locale: activeLocale,
-      isMockData: true,
-      product,
-      relatedProducts,
+      isMockData: result.isMockData,
+      product: result.data,
+      relatedProducts: relatedResult.ok ? relatedResult.data : [],
+      adapterError: null,
     },
     revalidate: 300,
   }
 }
 
-function discountPercent(price: number, previousPrice: number) {
-  return Math.round(((previousPrice - price) / previousPrice) * 100)
+function discountPercent(current: number, regular: number) {
+  return Math.round(((regular - current) / regular) * 100)
 }
 
 export default function ProductDetailPage({
@@ -74,32 +97,47 @@ export default function ProductDetailPage({
   isMockData,
   product,
   relatedProducts,
+  adapterError,
 }: ProductDetailPageProps) {
   const isArabic = locale === 'ar'
   const [selectedImageIndex, setSelectedImageIndex] = useState(0)
-  const isIndexable = !isMockData && Boolean(SITE_URL)
+  const isIndexable = !isMockData && Boolean(SITE_URL) && !adapterError
 
-  if (!product) {
-    const unavailableTitle = isArabic
-      ? 'المنتج غير متوفر — مطار زايد الدولي'
-      : 'Product Unavailable — Zayed International Airport'
+  if (adapterError || !product) {
+    const isTimeout = adapterError?.code === 'TIMEOUT'
+    const isSchemaPending = adapterError?.code === 'SCHEMA_NOT_VERIFIED'
+    const title = isTimeout
+      ? isArabic
+        ? 'انتهت مهلة تحميل المنتج'
+        : 'Product request timed out'
+      : isSchemaPending
+        ? isArabic
+          ? 'الكتالوج المباشر قيد التفعيل'
+          : 'Live catalog integration pending'
+        : isArabic
+          ? 'المنتج غير متوفر حالياً'
+          : 'Product temporarily unavailable'
+    const description = isTimeout
+      ? isArabic
+        ? 'استغرقت خدمة الكتالوج وقتاً أطول من المعتاد. يرجى المحاولة لاحقاً.'
+        : 'The catalog service timed out while loading this product. Please try again.'
+      : isSchemaPending
+        ? isArabic
+          ? 'بانتظار اعتماد مخطط WPGraphQL/WooGraphQL للبيئة المستهدفة.'
+          : 'Live product reads require verified WPGraphQL/WooGraphQL schema introspection.'
+        : isArabic
+          ? 'تعذر تحميل تفاصيل هذا المنتج حالياً. يمكنك تصفح الكتالوج.'
+          : 'This product could not be loaded right now. Browse the Duty-Free catalog instead.'
+
     return (
       <>
         <Head>
-          <title>{unavailableTitle}</title>
+          <title>{title}</title>
           <meta name="robots" content="noindex, nofollow" />
         </Head>
         <section className="pdp-shell bg-surface-band">
           <Container>
-            <StatePanel
-              variant="empty"
-              title={isArabic ? 'المنتج غير متوفر' : 'Product unavailable'}
-              description={
-                isArabic
-                  ? 'لم نتمكن من العثور على هذا المنتج في الكتالوج الحالي. تصفح جميع منتجات السوق الحرة.'
-                  : 'This product could not be found in the current catalog preview. Browse all Duty-Free products instead.'
-              }
-            />
+            <StatePanel variant="error" title={title} description={description} />
             <div className="mt-6 flex justify-center">
               <LinkButton
                 href="/shopping"
@@ -116,9 +154,13 @@ export default function ProductDetailPage({
 
   const gallery = product.gallery.length > 0 ? product.gallery : [product.image]
   const activeImage = gallery[selectedImageIndex] ?? gallery[0]
-  const off =
-    product.previousPrice != null ? discountPercent(product.price, product.previousPrice) : null
-  const stockLabel = getStockLabel(product.stockStatus, locale, product.stockQuantity)
+  const { current, regular, sale } = product.priceSnapshot
+  const off = sale != null && regular > current ? discountPercent(current, regular) : null
+  const stockLabel = getStockLabel(
+    product.availability.status,
+    locale,
+    product.availability.quantity ?? undefined,
+  )
 
   const pageTitle = isArabic
     ? `${product.name} | ${product.brand} — مطار زايد الدولي`
@@ -159,7 +201,7 @@ export default function ProductDetailPage({
                 {product.ageRestricted ? (
                   <span
                     className="zayed-product-card__age-badge"
-                    aria-label={isArabic ? 'للبالغين 21+ فقط' : '21+ only'}
+                    aria-label={isArabic ? 'تصنيف 21+ تجريبي' : 'Provisional 21+ label'}
                   >
                     21+
                   </span>
@@ -224,9 +266,9 @@ export default function ProductDetailPage({
                   role="status"
                   className={cn(
                     'zayed-stock-pill',
-                    product.stockStatus === 'in_stock' && 'zayed-stock-pill--in',
-                    product.stockStatus === 'low_stock' && 'zayed-stock-pill--low',
-                    product.stockStatus === 'out_of_stock' && 'zayed-stock-pill--out',
+                    product.availability.status === 'in_stock' && 'zayed-stock-pill--in',
+                    product.availability.status === 'low_stock' && 'zayed-stock-pill--low',
+                    product.availability.status === 'out_of_stock' && 'zayed-stock-pill--out',
                   )}
                 >
                   {stockLabel}
@@ -240,17 +282,17 @@ export default function ProductDetailPage({
                 {product.name}
               </Typography>
 
-              {/* Price display */}
+              {/* Server-authoritative price display */}
               <div className="mt-5 flex flex-wrap items-baseline gap-3">
                 <strong className="inline-flex items-center gap-1.5 text-2xl font-bold text-ink-900">
                   <DirhamIcon size={18} aria-hidden />
-                  <span>{product.price.toLocaleString(isArabic ? 'ar-AE' : 'en-AE')}</span>
+                  <span>{current.toLocaleString(isArabic ? 'ar-AE' : 'en-AE')}</span>
                 </strong>
-                {product.previousPrice != null ? (
+                {sale != null && regular > current ? (
                   <>
                     <s className="inline-flex items-center gap-1 text-base text-ink-500">
                       <DirhamIcon size={13} aria-hidden />
-                      {product.previousPrice.toLocaleString(isArabic ? 'ar-AE' : 'en-AE')}
+                      {regular.toLocaleString(isArabic ? 'ar-AE' : 'en-AE')}
                     </s>
                     {off != null ? (
                       <span className="rounded bg-brand-100 px-2 py-0.5 text-xs font-semibold text-brand-800">
@@ -265,7 +307,7 @@ export default function ProductDetailPage({
                 {product.description}
               </p>
 
-              {/* Collection / Stock / Mock preview disclosure (no cart/checkout in FE-002) */}
+              {/* Collection / Stock / Mock preview disclosure (no cart/checkout) */}
               <div className="mt-6 rounded-xl border border-line-200 bg-surface-muted p-4 text-sm text-ink-700">
                 <p className="font-semibold text-ink-900">{product.collectionNote}</p>
                 {product.ageRestricted ? (
@@ -335,7 +377,16 @@ export default function ProductDetailPage({
               {relatedProducts.map((related) => (
                 <ProductCard
                   key={related.slug}
-                  product={related}
+                  product={{
+                    ...related,
+                    price: related.priceSnapshot.current,
+                    previousPrice:
+                      related.priceSnapshot.sale != null
+                        ? related.priceSnapshot.regular
+                        : undefined,
+                    stockStatus: related.availability.status,
+                    stockQuantity: related.availability.quantity ?? undefined,
+                  }}
                   ctaLabel={isArabic ? 'عرض التفاصيل' : 'View details'}
                   isArabic={isArabic}
                 />
