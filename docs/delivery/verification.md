@@ -107,6 +107,10 @@ The local WordPress core lives under `C:\xampp\htdocs\airport-commerce-test` and
 | `npm run build:admin` (Node 26.5.0) | Pass — Angular production build + `prepare-admin.mjs` (`414.56 kB` raw / `96.19 kB` transfer) |
 | `npm run test:admin:browser` (Node 26.5.0) | Pass — 3/3 headless Chrome E2E tests: mobile RTL drawer + catalog management + order management verified against exact WP-003 `orders-v1.yaml` fixtures (`id`, `number`, `createdAt`, `status`, `fulfillmentStatus`, `currency`, `total`, `lineItems`), `X-WP-Nonce` auth, status filter, `/app/staff/orders/3002` detail drawer with inert background & Tab trap, Escape focus restoration, 404 Not Found, and HTTP 403 Permission Denied |
 
+## ADM-004 — Staff Users Management Foundation (`feature/adm-004-staff-users`)
+
+Detailed verification evidence and required backend contract are recorded in [adm-004-staff-users.md](adm-004-staff-users.md).
+
 ## FE-001 — Storefront Design System and Homepage (`feature/fe-001-storefront-homepage`)
 
 | Check | Result |
