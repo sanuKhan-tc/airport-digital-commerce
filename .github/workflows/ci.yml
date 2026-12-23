@@ -57,6 +57,8 @@ jobs:
         run: node --test scripts/adm-008-transactions-browser.e2e.mjs
       - name: Run ADM-009 promotions management browser regression tests
         run: node --test scripts/adm-009-promotions-browser.e2e.mjs
+      - name: Run ADM-010 admin performance & accessibility regression tests
+        run: node --test scripts/adm-010-perf-a11y-browser.e2e.mjs
       - name: Run storefront browser regression tests
         run: node scripts/verify-storefront-browser.mjs
       - name: Run shuttle discovery browser regression tests

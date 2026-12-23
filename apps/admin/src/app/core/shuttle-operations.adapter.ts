@@ -807,6 +807,37 @@ export class SyntheticShuttleOperationsAdapter implements ShuttleOperationsAdapt
   }
 }
 
+export type ShuttleBoundaryResolution =
+  | { readonly mode: 'fail-closed'; readonly reason: string }
+  | { readonly mode: 'mock' };
+
+/**
+ * Resolves the shuttle operations data boundary:
+ * - Inside any WordPress-hosted session (`data-session-url`, `data-rest-nonce`,
+ *   or `data-shuttle-url` present), fails closed until backend shuttle operations
+ *   contracts are approved.
+ * - Outside WordPress (local preview), serves clearly labeled synthetic data.
+ */
+export function resolveShuttleBoundary(config: {
+  readonly sessionUrl?: string | null;
+  readonly restNonce?: string | null;
+  readonly shuttleUrl?: string | null;
+}): ShuttleBoundaryResolution {
+  const sessionUrl = config.sessionUrl?.trim() || '';
+  const nonce = config.restNonce?.trim() || '';
+  const shuttleUrl = config.shuttleUrl?.trim() || '';
+
+  if (sessionUrl || nonce || shuttleUrl) {
+    return {
+      mode: 'fail-closed',
+      reason:
+        'Shuttle operations backend contract is not approved for this WordPress-hosted session. Failing closed per security policy.'
+    };
+  }
+
+  return { mode: 'mock' };
+}
+
 /**
  * Fail-closed adapter placeholder for future backend integration.
  * Does not invent or invoke any REST or GraphQL endpoints until

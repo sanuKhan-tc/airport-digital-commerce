@@ -1,6 +1,8 @@
 import { Injectable } from '@angular/core';
 import {
+  PendingBackendShuttleAdapter,
   SyntheticShuttleOperationsAdapter,
+  resolveShuttleBoundary,
   type ShuttleOperationsAdapter,
   type ShuttlePageResult,
   type ShuttleRoute,
@@ -14,37 +16,51 @@ import {
 /**
  * Read-only Angular facade for ADM-005 Shuttle Operations Foundation.
  *
- * Uses `SyntheticShuttleOperationsAdapter` until backend shuttle operations
- * and booking capacity contracts are approved. Never invents or invokes
- * unapproved backend endpoints and exposes zero mutation methods.
+ * Fails closed via `PendingBackendShuttleAdapter` inside any WordPress-hosted
+ * session until backend shuttle operations and booking capacity contracts are
+ * approved. Uses `SyntheticShuttleOperationsAdapter` only in local preview
+ * outside WordPress.
  */
 @Injectable({ providedIn: 'root' })
 export class StaffShuttleOperationsService {
-  private readonly adapter: ShuttleOperationsAdapter = new SyntheticShuttleOperationsAdapter();
+  private readonly syntheticAdapter: ShuttleOperationsAdapter = new SyntheticShuttleOperationsAdapter();
+  private readonly pendingAdapter: ShuttleOperationsAdapter = new PendingBackendShuttleAdapter();
 
-  readonly source = this.adapter.source;
+  private resolveAdapter(): ShuttleOperationsAdapter {
+    const root = typeof document !== 'undefined' ? document.querySelector('airport-admin') : null;
+    const resolution = resolveShuttleBoundary({
+      sessionUrl: root?.getAttribute('data-session-url'),
+      restNonce: root?.getAttribute('data-rest-nonce'),
+      shuttleUrl: root?.getAttribute('data-shuttle-url')
+    });
+    return resolution.mode === 'fail-closed' ? this.pendingAdapter : this.syntheticAdapter;
+  }
+
+  get source(): 'synthetic' | 'contract-pending' {
+    return this.resolveAdapter().source;
+  }
 
   loadRoutesPage(query: ShuttleRouteQuery): Promise<ShuttlePageResult<ShuttleRoute>> {
-    return this.adapter.listRoutes(query);
+    return this.resolveAdapter().listRoutes(query);
   }
 
   loadRouteByCode(routeCode: string): Promise<ShuttleRoute> {
-    return this.adapter.getRouteByCode(routeCode);
+    return this.resolveAdapter().getRouteByCode(routeCode);
   }
 
   loadSchedulesPage(query: ShuttleScheduleQuery): Promise<ShuttlePageResult<ShuttleSchedule>> {
-    return this.adapter.listSchedules(query);
+    return this.resolveAdapter().listSchedules(query);
   }
 
   loadScheduleById(scheduleId: string): Promise<ShuttleSchedule> {
-    return this.adapter.getScheduleById(scheduleId);
+    return this.resolveAdapter().getScheduleById(scheduleId);
   }
 
   loadVehiclesPage(query: ShuttleVehicleQuery): Promise<ShuttlePageResult<ShuttleVehicle>> {
-    return this.adapter.listVehicles(query);
+    return this.resolveAdapter().listVehicles(query);
   }
 
   loadVehicleById(fleetId: string): Promise<ShuttleVehicle> {
-    return this.adapter.getVehicleById(fleetId);
+    return this.resolveAdapter().getVehicleById(fleetId);
   }
 }

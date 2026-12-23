@@ -72,6 +72,12 @@ export type StatePanelMode = 'loading' | 'empty' | 'error' | 'forbidden';
       0% { background-position: 200% 0; }
       100% { background-position: -200% 0; }
     }
+    @media (prefers-reduced-motion: reduce) {
+      .skeleton-bar {
+        animation: none;
+        background: #eceff5;
+      }
+    }
   `],
   template: `
     @if (mode() === 'loading') {
