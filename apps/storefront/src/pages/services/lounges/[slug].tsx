@@ -5,6 +5,7 @@ import Image from 'next/image'
 import { ArrowRightIcon, ClockTowerIcon, RouteIcon } from '@/components/icons'
 import { LoungeCard } from '@/components/storefront/LoungeCard'
 import styles from '@/components/storefront/LoungeDiscovery.module.scss'
+import { LoungeSelectionPreview } from '@/components/storefront/LoungeSelectionPreview'
 import { Breadcrumb } from '@/components/ui/Breadcrumb'
 import { LinkButton } from '@/components/ui/Button'
 import { Container } from '@/components/ui/Container'
@@ -16,6 +17,11 @@ import {
   type LoungeAdapterErrorDetail,
   type LoungeDetail,
 } from '@/lib/adapters/lounge-adapter'
+import {
+  formatIsoDateUtc,
+  getDefaultPreviewDate,
+  getMaxPreviewDate,
+} from '@/lib/adapters/lounge-selection-adapter'
 import { cn } from '@/lib/cn'
 import { DEFAULT_OG_IMAGE, SITE_URL } from '@/lib/seo'
 import type { Locale } from '../../../../../../packages/contracts/src/airport'
@@ -26,6 +32,9 @@ type LoungeDetailPageProps = {
   lounge: LoungeDetail | null
   relatedLounges: LoungeDetail[]
   adapterError: LoungeAdapterErrorDetail | null
+  initialVisitDate: string
+  minVisitDate: string
+  maxVisitDate: string
 }
 
 export const getServerSideProps: GetServerSideProps<LoungeDetailPageProps> = async ({
@@ -38,6 +47,11 @@ export const getServerSideProps: GetServerSideProps<LoungeDetailPageProps> = asy
   const adapter = getLoungeDiscoveryAdapter()
   const timeoutMs = Number(process.env.LOUNGE_TIMEOUT_MS) || DEFAULT_LOUNGE_TIMEOUT_MS
 
+  const now = new Date()
+  const initialVisitDate = getDefaultPreviewDate(now)
+  const minVisitDate = formatIsoDateUtc(now)
+  const maxVisitDate = getMaxPreviewDate(now)
+
   const result = await adapter.getLoungeBySlug(activeLocale, slug, { timeoutMs })
   if (!result.ok) {
     res.setHeader('Cache-Control', 'private, no-store')
@@ -48,6 +62,9 @@ export const getServerSideProps: GetServerSideProps<LoungeDetailPageProps> = asy
         lounge: null,
         relatedLounges: [],
         adapterError: result.error,
+        initialVisitDate,
+        minVisitDate,
+        maxVisitDate,
       },
     }
   }
@@ -73,6 +90,9 @@ export const getServerSideProps: GetServerSideProps<LoungeDetailPageProps> = asy
       lounge: result.data,
       relatedLounges: relatedResult.ok ? relatedResult.data : [],
       adapterError: null,
+      initialVisitDate,
+      minVisitDate,
+      maxVisitDate,
     },
   }
 }
@@ -83,6 +103,9 @@ export default function LoungeDetailPage({
   lounge,
   relatedLounges,
   adapterError,
+  initialVisitDate,
+  minVisitDate,
+  maxVisitDate,
 }: LoungeDetailPageProps) {
   const isArabic = locale === 'ar'
   const [selectedImageIndex, setSelectedImageIndex] = useState(0)
@@ -317,7 +340,15 @@ export default function LoungeDetailPage({
                 </ul>
               </div>
 
-              <div className="mt-8">
+              <div className="mt-8 flex flex-wrap items-center gap-3">
+                <a
+                  href="#lounge-selection-preview"
+                  data-testid="start-lounge-preview-cta"
+                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-action-700 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-action-600 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-action-600"
+                >
+                  <span>{isArabic ? 'معاينة خيارات الزيارة' : 'Preview visit options'}</span>
+                  <ArrowRightIcon size={16} className={cn(isArabic && 'rotate-180')} aria-hidden />
+                </a>
                 <LinkButton
                   href="/services/lounges"
                   variant="outline"
@@ -330,6 +361,15 @@ export default function LoungeDetailPage({
           </div>
         </Container>
       </section>
+
+      <LoungeSelectionPreview
+        lounge={lounge}
+        locale={locale}
+        isMockData={isMockData}
+        initialVisitDate={initialVisitDate}
+        minVisitDate={minVisitDate}
+        maxVisitDate={maxVisitDate}
+      />
 
       {relatedLounges.length > 0 ? (
         <section className="bg-surface-band py-12">
