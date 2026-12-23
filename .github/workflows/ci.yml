@@ -53,6 +53,8 @@ jobs:
         run: node --test scripts/adm-006-fulfillment-browser.e2e.mjs
       - name: Run ADM-007 dashboard reporting browser regression tests
         run: node --test scripts/adm-007-dashboard-browser.e2e.mjs
+      - name: Run ADM-008 transactions reporting browser regression tests
+        run: node --test scripts/adm-008-transactions-browser.e2e.mjs
       - name: Run storefront browser regression tests
         run: node scripts/verify-storefront-browser.mjs
       - name: Run shuttle discovery browser regression tests

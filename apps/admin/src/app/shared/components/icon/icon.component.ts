@@ -40,6 +40,11 @@ import type { AdminIconName } from '../../../core/navigation.config';
           <circle cx="18" cy="20" r="1.5" />
           <path d="M3 4h2l2.4 11.2a1 1 0 0 0 1 .8h9.8a1 1 0 0 0 1-.8L21 8H7" />
         }
+        @case ('transactions') {
+          <rect x="2.5" y="5.5" width="19" height="13" rx="2" />
+          <path d="M2.5 10h19" />
+          <path d="M6.5 14.5h4" />
+        }
         @case ('products') {
           <path d="M12 3l8 4.5v9L12 21l-8-4.5v-9L12 3z" />
           <path d="M12 12l8-4.5" />

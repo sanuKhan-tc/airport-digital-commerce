@@ -1,6 +1,7 @@
 export type AdminIconName =
   | 'dashboard'
   | 'orders'
+  | 'transactions'
   | 'products'
   | 'routes'
   | 'schedules'
@@ -45,7 +46,8 @@ export const STAFF_NAV_SECTIONS: readonly NavSection[] = [
     items: [
       { label: 'Dashboard', route: '/', icon: 'dashboard', exact: true },
       { label: 'Orders', route: '/orders', icon: 'orders' },
-      { label: 'Fulfillment', route: '/fulfillment', icon: 'products' }
+      { label: 'Fulfillment', route: '/fulfillment', icon: 'products' },
+      { label: 'Transactions', route: '/transactions', icon: 'transactions' }
     ]
   },
   {
