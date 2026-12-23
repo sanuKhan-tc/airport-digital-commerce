@@ -21,7 +21,8 @@ Branch: `feature/fe-005-lounge-discovery`
 | `npm run build -w @airport/storefront` | Pass — `next build --webpack` compiled cleanly; `/services/lounges` and `/services/lounges/[slug]` built as dynamic Pages Router routes |
 | `npm test` | Pass — 29/29 Node tests (`scripts/airport.test.mjs`, `scripts/admin.test.mjs`, `scripts/storefront.test.mjs`, `scripts/lounge-discovery.test.mjs`) |
 | `node scripts/verify-storefront-browser.mjs` | Pass — Existing storefront browser regression suite (FE-001 + FE-002) green |
-| `node scripts/verify-lounge-browser.mjs` | Pass — Independent FE-005 lounge browser suite verified EN/AR, RTL, `noindex, nofollow`, search/zone/amenity filters, empty state + reset, detail gallery, unavailable lounge banner, HTTP 404 for unknown slugs, and 390px mobile zero horizontal overflow |
+| `node scripts/verify-lounge-browser.mjs` | Pass — Independent FE-005 lounge browser suite verified EN/AR, RTL, `noindex, nofollow`, search/zone/amenity filters, empty state + reset, detail gallery, unavailable lounge banner, HTTP 404 for unknown slugs, 390px mobile zero horizontal overflow, and explicit failure when `CHROME_PATH` or `.next/BUILD_ID` is missing |
+| GitHub Actions CI (`.github/workflows/ci.yml`) | Runs `node scripts/verify-lounge-browser.mjs` after `npm run build`, reusing the configured Chromium installation and `CHROME_PATH` while preserving existing admin and storefront browser suites |
 
 ## Scope Boundaries Verified
 

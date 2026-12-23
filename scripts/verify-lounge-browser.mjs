@@ -22,7 +22,29 @@ const BROWSER_CANDIDATES = [
 ].filter(Boolean);
 
 function findBrowser() {
+  if (process.env.CHROME_PATH) {
+    assert.equal(
+      existsSync(process.env.CHROME_PATH),
+      true,
+      `Configured CHROME_PATH does not exist: ${process.env.CHROME_PATH}`,
+    );
+    return process.env.CHROME_PATH;
+  }
   return BROWSER_CANDIDATES.find((candidate) => existsSync(candidate));
+}
+
+function assertStorefrontBuildPresent() {
+  assert.equal(
+    existsSync(nextBin),
+    true,
+    `Next.js CLI binary not found at ${nextBin}. Run "npm ci" before browser tests.`,
+  );
+  const buildIdPath = join(storefrontDir, '.next', 'BUILD_ID');
+  assert.equal(
+    existsSync(buildIdPath),
+    true,
+    `Missing storefront production build output (${buildIdPath}). Run "npm run build -w @airport/storefront" first.`,
+  );
 }
 
 async function waitForUrl(url, timeoutMs = 30000) {
@@ -97,8 +119,12 @@ async function connectCdp() {
 }
 
 async function run() {
+  assertStorefrontBuildPresent();
   const browserPath = findBrowser();
-  assert.ok(browserPath, 'No Chromium/Edge browser binary found for lounge browser tests');
+  assert.ok(
+    browserPath,
+    'No Chromium/Edge browser binary found for lounge browser tests. Set CHROME_PATH to a valid browser executable.',
+  );
 
   const server = spawn(process.execPath, [nextBin, 'start', '-p', String(PORT)], {
     cwd: storefrontDir,
