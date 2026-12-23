@@ -1,15 +1,4 @@
 import { Routes, type UrlMatchResult, type UrlSegment } from '@angular/router';
-import { DashboardPageComponent } from './features/dashboard/dashboard.page';
-import { OrdersPageComponent } from './features/orders/orders.page';
-import { ProductsPageComponent } from './features/products/products.page';
-import { ShuttleRoutesPageComponent } from './features/shuttle/shuttle-routes.page';
-import { ShuttleSchedulesPageComponent } from './features/shuttle/shuttle-schedules.page';
-import { ShuttleVehiclesPageComponent } from './features/shuttle/shuttle-vehicles.page';
-import { StaffUsersPageComponent } from './features/staff-users/staff-users.page';
-import { FulfillmentPageComponent } from './features/fulfillment/fulfillment.page';
-import { TransactionsPageComponent } from './features/transactions/transactions.page';
-import { PromotionsPageComponent } from './features/promotions/promotions.page';
-import { NotFoundPageComponent } from './features/not-found/not-found.page';
 
 export function productsRouteMatcher(segments: UrlSegment[]): UrlMatchResult | null {
   if (segments.length === 1 && segments[0].path === 'products') {
@@ -80,57 +69,68 @@ export const routes: Routes = [
   {
     path: '',
     pathMatch: 'full',
-    component: DashboardPageComponent,
+    loadComponent: () =>
+      import('./features/dashboard/dashboard.page').then((m) => m.DashboardPageComponent),
     data: { title: 'Dashboard' }
   },
   {
     matcher: staffUsersRouteMatcher,
-    component: StaffUsersPageComponent,
+    loadComponent: () =>
+      import('./features/staff-users/staff-users.page').then((m) => m.StaffUsersPageComponent),
     data: { title: 'Staff Users' }
   },
   {
     matcher: productsRouteMatcher,
-    component: ProductsPageComponent,
+    loadComponent: () =>
+      import('./features/products/products.page').then((m) => m.ProductsPageComponent),
     data: { title: 'Products' }
   },
   {
     path: 'shuttle/routes',
-    component: ShuttleRoutesPageComponent,
+    loadComponent: () =>
+      import('./features/shuttle/shuttle-routes.page').then((m) => m.ShuttleRoutesPageComponent),
     data: { title: 'Shuttle Routes' }
   },
   {
     path: 'shuttle/schedules',
-    component: ShuttleSchedulesPageComponent,
+    loadComponent: () =>
+      import('./features/shuttle/shuttle-schedules.page').then((m) => m.ShuttleSchedulesPageComponent),
     data: { title: 'Shuttle Schedules' }
   },
   {
     path: 'shuttle/vehicles',
-    component: ShuttleVehiclesPageComponent,
+    loadComponent: () =>
+      import('./features/shuttle/shuttle-vehicles.page').then((m) => m.ShuttleVehiclesPageComponent),
     data: { title: 'Shuttle Vehicles' }
   },
   {
     matcher: ordersRouteMatcher,
-    component: OrdersPageComponent,
+    loadComponent: () =>
+      import('./features/orders/orders.page').then((m) => m.OrdersPageComponent),
     data: { title: 'Order Management' }
   },
   {
     matcher: fulfillmentRouteMatcher,
-    component: FulfillmentPageComponent,
+    loadComponent: () =>
+      import('./features/fulfillment/fulfillment.page').then((m) => m.FulfillmentPageComponent),
     data: { title: 'Category Fulfillment' }
   },
   {
     matcher: transactionsRouteMatcher,
-    component: TransactionsPageComponent,
+    loadComponent: () =>
+      import('./features/transactions/transactions.page').then((m) => m.TransactionsPageComponent),
     data: { title: 'Transactions' }
   },
   {
     matcher: promotionsRouteMatcher,
-    component: PromotionsPageComponent,
+    loadComponent: () =>
+      import('./features/promotions/promotions.page').then((m) => m.PromotionsPageComponent),
     data: { title: 'Promotions' }
   },
   {
     path: '**',
-    component: NotFoundPageComponent,
+    loadComponent: () =>
+      import('./features/not-found/not-found.page').then((m) => m.NotFoundPageComponent),
     data: { title: 'Page Not Found' }
   }
 ];

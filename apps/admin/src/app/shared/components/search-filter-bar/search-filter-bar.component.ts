@@ -38,7 +38,7 @@ export interface FilterConfig {
       height: 2.5rem;
       padding-block: 0.5rem;
       padding-inline-start: 0.875rem;
-      padding-inline-end: 2.5rem;
+      padding-inline-end: 3.75rem;
       border-radius: var(--radius-sm);
       border: 1px solid var(--admin-border);
       background: var(--admin-surface);

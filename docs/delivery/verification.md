@@ -127,6 +127,10 @@ Detailed verification evidence and pending backend contract are recorded in [adm
 
 Detailed verification evidence and pending backend contract are recorded in [adm-009-promotions-management.md](adm-009-promotions-management.md).
 
+## ADM-010 — Admin Performance & Accessibility (`feature/adm-010-admin-perf-a11y`)
+
+Detailed audit findings, before/after bundle measurements, and verification evidence are recorded in [adm-010-admin-perf-a11y.md](adm-010-admin-perf-a11y.md).
+
 ## FE-001 — Storefront Design System and Homepage (`feature/fe-001-storefront-homepage`)
 
 | Check | Result |

@@ -117,7 +117,7 @@ export interface TableColumn<T> {
           (action)="emptyAction.emit()"
         />
       } @else {
-        <div class="table-scroll">
+        <div class="table-scroll" role="region" [attr.aria-label]="caption()" tabindex="0">
           <table>
             <caption class="sr-only">{{ caption() }}</caption>
             <thead>
@@ -126,7 +126,7 @@ export interface TableColumn<T> {
                   <th
                     scope="col"
                     [class.align-end]="col.align === 'end'"
-                    [attr.aria-sort]="getAriaSort(col.key)"
+                    [attr.aria-sort]="col.sortable ? getAriaSort(col.key) : null"
                   >
                     @if (col.sortable) {
                       <button type="button" class="sort-btn" (click)="onSort(col.key)">

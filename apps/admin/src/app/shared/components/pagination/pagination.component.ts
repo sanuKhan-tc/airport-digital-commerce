@@ -1,6 +1,36 @@
 import { ChangeDetectionStrategy, Component, computed, input, output } from '@angular/core';
 import { IconComponent } from '../icon/icon.component';
 
+let nextPaginationInstanceId = 1;
+
+export type PageToken = number | 'ellipsis-start' | 'ellipsis-end';
+
+export function buildPaginationTokens(currentPage: number, totalPages: number): readonly PageToken[] {
+  const total = Math.max(1, Math.floor(totalPages));
+  const current = Math.min(Math.max(1, Math.floor(currentPage)), total);
+
+  if (total <= 7) {
+    return Array.from({ length: total }, (_, index) => index + 1);
+  }
+
+  const tokens: PageToken[] = [1];
+  const windowStart = Math.max(2, current - 1);
+  const windowEnd = Math.min(total - 1, current + 1);
+
+  if (windowStart > 2) {
+    tokens.push('ellipsis-start');
+  }
+  for (let page = windowStart; page <= windowEnd; page++) {
+    tokens.push(page);
+  }
+  if (windowEnd < total - 1) {
+    tokens.push('ellipsis-end');
+  }
+
+  tokens.push(total);
+  return tokens;
+}
+
 @Component({
   selector: 'admin-pagination',
   standalone: true,
@@ -69,14 +99,32 @@ import { IconComponent } from '../icon/icon.component';
       opacity: 0.45;
       cursor: not-allowed;
     }
+    .page-ellipsis {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      min-width: 1.5rem;
+      height: 2rem;
+      color: var(--admin-muted);
+      font-size: 0.875rem;
+      user-select: none;
+    }
+    .nav-chevron {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    :host-context([dir='rtl']) .nav-chevron {
+      transform: scaleX(-1);
+    }
   `],
   template: `
     <nav class="pagination-bar" aria-label="Table pagination">
       <div class="summary">
         <span>Showing</span>
-        <label class="sr-only" for="admin-page-size">Rows per page</label>
+        <label class="sr-only" [attr.for]="selectId">Rows per page</label>
         <select
-          id="admin-page-size"
+          [id]="selectId"
           class="size-select"
           [value]="pageSize()"
           (change)="onPageSizeChange($event)"
@@ -96,20 +144,26 @@ import { IconComponent } from '../icon/icon.component';
           [disabled]="currentPage() <= 1"
           (click)="pageChange.emit(currentPage() - 1)"
         >
-          <admin-icon name="chevron-left" [size]="15" />
+          <span class="nav-chevron" aria-hidden="true">
+            <admin-icon name="chevron-left" [size]="15" />
+          </span>
         </button>
 
-        @for (page of pageNumbers(); track page) {
-          <button
-            type="button"
-            class="page-btn"
-            [class.active]="page === currentPage()"
-            [attr.aria-current]="page === currentPage() ? 'page' : null"
-            [attr.aria-label]="'Page ' + page"
-            (click)="pageChange.emit(page)"
-          >
-            {{ page }}
-          </button>
+        @for (token of pageTokens(); track token) {
+          @if (token === 'ellipsis-start' || token === 'ellipsis-end') {
+            <span class="page-ellipsis" aria-hidden="true">…</span>
+          } @else {
+            <button
+              type="button"
+              class="page-btn"
+              [class.active]="token === currentPage()"
+              [attr.aria-current]="token === currentPage() ? 'page' : null"
+              [attr.aria-label]="'Page ' + token"
+              (click)="pageChange.emit(token)"
+            >
+              {{ token }}
+            </button>
+          }
         }
 
         <button
@@ -119,13 +173,17 @@ import { IconComponent } from '../icon/icon.component';
           [disabled]="currentPage() >= totalPages()"
           (click)="pageChange.emit(currentPage() + 1)"
         >
-          <admin-icon name="chevron-right" [size]="15" />
+          <span class="nav-chevron" aria-hidden="true">
+            <admin-icon name="chevron-right" [size]="15" />
+          </span>
         </button>
       </div>
     </nav>
   `
 })
 export class PaginationComponent {
+  readonly selectId = `admin-page-size-${nextPaginationInstanceId++}`;
+
   readonly currentPage = input.required<number>();
   readonly totalPages = input.required<number>();
   readonly totalItems = input.required<number>();
@@ -135,10 +193,9 @@ export class PaginationComponent {
   readonly pageChange = output<number>();
   readonly pageSizeChange = output<number>();
 
-  readonly pageNumbers = computed(() => {
-    const total = Math.max(1, this.totalPages());
-    return Array.from({ length: total }, (_, index) => index + 1);
-  });
+  readonly pageTokens = computed(() =>
+    buildPaginationTokens(this.currentPage(), this.totalPages())
+  );
 
   onPageSizeChange(event: Event): void {
     const nextSize = Number((event.target as HTMLSelectElement).value);

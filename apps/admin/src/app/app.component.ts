@@ -73,6 +73,9 @@ import { TopNavComponent } from './shared/components/top-nav/top-nav.component';
         />
 
         <main id="staff-main-content" class="workspace-content" tabindex="-1">
+          <div class="sr-only" role="status" aria-live="polite" aria-atomic="true">
+            {{ routeAnnouncement() }}
+          </div>
           <router-outlet />
         </main>
       </div>
@@ -103,6 +106,7 @@ export class AppComponent implements OnInit, OnDestroy {
   readonly chromeInert = computed(() => this.backgroundInert() || this.modalState.pageModalOpen());
   readonly direction = signal<'ltr' | 'rtl'>('ltr');
   readonly pageTitle = signal('Dashboard');
+  readonly routeAnnouncement = signal('');
 
   ngOnInit(): void {
     if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
@@ -156,6 +160,11 @@ export class AppComponent implements OnInit, OnDestroy {
       route = route.firstChild;
     }
     const title = route?.snapshot.data['title'];
-    this.pageTitle.set(typeof title === 'string' && title.length > 0 ? title : 'Dashboard');
+    const resolved = typeof title === 'string' && title.length > 0 ? title : 'Dashboard';
+    this.pageTitle.set(resolved);
+    if (typeof document !== 'undefined') {
+      document.title = `${resolved} · Airport Staff`;
+    }
+    this.routeAnnouncement.set(`Navigated to ${resolved}`);
   }
 }
