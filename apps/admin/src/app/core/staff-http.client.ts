@@ -3,11 +3,15 @@
  * for all Angular staff services (ADM-011).
  *
  * Guarantees:
+ * - Same-origin URL enforcement (resolves against `window.location.origin` and
+ *   rejects cross-origin URLs before issuing `fetch`, preventing `X-WP-Nonce` leakage).
+ * - Redirect rejection (`redirect: 'manual'` + rejecting 3xx / `opaqueredirect`).
  * - Same-origin credentials (`credentials: 'same-origin'`), `X-WP-Nonce` header,
  *   `Accept: 'application/json'`, and `cache: 'no-store'` on every request.
  * - Fail-closed detection whenever ANY WordPress mount attribute is present
  *   (partial/missing nonce or endpoint URL NEVER falls back to synthetic mocks).
- * - Bounded request timeouts via `AbortController`.
+ * - Bounded request timeouts via `AbortController` covering BOTH connection AND
+ *   response body parsing, with guaranteed timer/listener cleanup in `finally`.
  * - Distinct typed classification for 401, 403, 404, 400/422 validation errors,
  *   timeouts, offline conditions, 5xx server errors, and malformed JSON.
  * - Safe transient retry for idempotent GET requests on 502/503/504 only.
@@ -115,6 +119,7 @@ export interface ProtectedFetchOptions {
   readonly retryDelayMs?: number;
   readonly fetchImpl?: typeof fetch;
   readonly signal?: AbortSignal;
+  readonly origin?: string;
 }
 
 const DEFAULT_TIMEOUT_MS = 10_000;
@@ -126,20 +131,104 @@ function isOfflineNow(): boolean {
   return typeof navigator !== 'undefined' && navigator.onLine === false;
 }
 
-async function extractSafeErrorMessage(response: Response): Promise<string | null> {
+function isAbortError(error: unknown): boolean {
+  if (error instanceof DOMException && error.name === 'AbortError') {
+    return true;
+  }
+  return Boolean(
+    error &&
+      typeof error === 'object' &&
+      'name' in error &&
+      (error as { name?: unknown }).name === 'AbortError'
+  );
+}
+
+/**
+ * Resolves a protected endpoint URL against the current origin (`window.location.origin`
+ * in the browser) and rejects any cross-origin, non-HTTP(S), or credentialed URL
+ * so `X-WP-Nonce` is never sent to another origin.
+ */
+export function resolveSameOriginUrl(rawUrl: string, explicitOrigin?: string): string {
+  const trimmedUrl = rawUrl.trim();
+  if (!trimmedUrl) {
+    throw new StaffHttpError('misconfigured', 'WordPress REST endpoint URL is missing. Failing closed.');
+  }
+
+  const baseOrigin =
+    explicitOrigin?.trim() ||
+    (typeof window !== 'undefined' && window.location?.origin && window.location.origin !== 'null'
+      ? window.location.origin
+      : 'https://airport.local');
+
+  let baseParsed: URL;
+  let targetParsed: URL;
+  try {
+    baseParsed = new URL(baseOrigin);
+    targetParsed = new URL(trimmedUrl, baseParsed);
+  } catch {
+    throw new StaffHttpError('misconfigured', 'Invalid WordPress REST endpoint URL. Failing closed.');
+  }
+
+  if (
+    (targetParsed.protocol !== 'http:' && targetParsed.protocol !== 'https:') ||
+    targetParsed.origin !== baseParsed.origin ||
+    targetParsed.username !== '' ||
+    targetParsed.password !== ''
+  ) {
+    throw new StaffHttpError(
+      'misconfigured',
+      'Cross-origin WordPress REST endpoint URL is not permitted. Failing closed.'
+    );
+  }
+
+  return targetParsed.toString();
+}
+
+function raceWithAbort<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
+  if (signal.aborted) {
+    const abortErr = new Error('Aborted');
+    abortErr.name = 'AbortError';
+    return Promise.reject(abortErr);
+  }
+
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => {
+      const abortErr = new Error('Aborted');
+      abortErr.name = 'AbortError';
+      reject(abortErr);
+    };
+    signal.addEventListener('abort', onAbort, { once: true });
+
+    promise.then(
+      (value) => {
+        signal.removeEventListener('abort', onAbort);
+        resolve(value);
+      },
+      (err) => {
+        signal.removeEventListener('abort', onAbort);
+        reject(err);
+      }
+    );
+  });
+}
+
+async function extractSafeErrorMessage(response: Response, signal: AbortSignal): Promise<string | null> {
   try {
     const contentType = response.headers.get('content-type') || '';
     if (!contentType.toLowerCase().includes('json')) {
       return null;
     }
-    const body = (await response.json()) as unknown;
+    const body = (await raceWithAbort(response.json(), signal)) as unknown;
     if (body && typeof body === 'object' && !Array.isArray(body)) {
       const msg = (body as Record<string, unknown>)['message'];
       if (typeof msg === 'string' && msg.trim().length > 0 && msg.trim().length <= 240) {
         return msg.trim();
       }
     }
-  } catch {
+  } catch (error: unknown) {
+    if (isAbortError(error)) {
+      throw error;
+    }
     // Ignore non-JSON error bodies.
   }
   return null;
@@ -150,23 +239,25 @@ function delay(ms: number): Promise<void> {
 }
 
 /**
- * Executes a protected, same-origin, non-cached GET request against a
- * WordPress REST endpoint with nonce authentication, timeout, offline
- * detection, safe JSON parsing, and bounded transient retry.
+ * Executes a protected, same-origin, non-redirected, non-cached GET request
+ * against a WordPress REST endpoint with nonce authentication, full-lifecycle
+ * timeout (connect + body read), offline detection, safe JSON parsing, and
+ * bounded transient retry.
  */
 export async function fetchProtectedJson(
   url: string,
   nonce: string,
   options: ProtectedFetchOptions = {}
 ): Promise<unknown> {
-  const trimmedUrl = url.trim();
   const trimmedNonce = nonce.trim();
-  if (!trimmedUrl || !trimmedNonce) {
+  if (!url.trim() || !trimmedNonce) {
     throw new StaffHttpError(
       'misconfigured',
       'WordPress REST endpoint URL or security nonce is missing. Failing closed.'
     );
   }
+
+  const sameOriginUrl = resolveSameOriginUrl(url, options.origin);
 
   if (isOfflineNow()) {
     throw new StaffHttpError(
@@ -177,7 +268,7 @@ export async function fetchProtectedJson(
   }
 
   const fetchFn = options.fetchImpl ?? fetch;
-  const timeoutMs = Math.max(100, options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
+  const timeoutMs = Math.max(50, options.timeoutMs ?? DEFAULT_TIMEOUT_MS);
   const maxRetries = Math.max(0, Math.min(3, Math.floor(options.maxRetries ?? DEFAULT_MAX_RETRIES)));
   const retryDelayMs = Math.max(0, options.retryDelayMs ?? DEFAULT_RETRY_DELAY_MS);
 
@@ -186,126 +277,143 @@ export async function fetchProtectedJson(
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     const onExternalAbort = () => controller.abort();
 
-    if (options.signal) {
-      if (options.signal.aborted) {
-        clearTimeout(timer);
-        throw new StaffHttpError('timeout', 'The request was cancelled before completion.', {
-          retryable: true
-        });
-      }
-      options.signal.addEventListener('abort', onExternalAbort, { once: true });
-    }
+    let shouldRetry = false;
 
-    let response: Response;
     try {
-      response = await fetchFn(trimmedUrl, {
-        method: 'GET',
-        credentials: 'same-origin',
-        headers: {
-          'X-WP-Nonce': trimmedNonce,
-          Accept: 'application/json'
-        },
-        cache: 'no-store',
-        signal: controller.signal
-      });
-    } catch (error: unknown) {
-      clearTimeout(timer);
-      options.signal?.removeEventListener('abort', onExternalAbort);
-
-      if (error instanceof DOMException && error.name === 'AbortError') {
-        throw new StaffHttpError(
-          'timeout',
-          'The WordPress API request timed out. Please retry.',
-          { retryable: true }
-        );
-      }
-      if (
-        error &&
-        typeof error === 'object' &&
-        'name' in error &&
-        (error as { name?: unknown }).name === 'AbortError'
-      ) {
-        throw new StaffHttpError(
-          'timeout',
-          'The WordPress API request timed out. Please retry.',
-          { retryable: true }
-        );
+      if (options.signal) {
+        if (options.signal.aborted) {
+          throw new StaffHttpError('timeout', 'The request was cancelled before completion.', {
+            retryable: true
+          });
+        }
+        options.signal.addEventListener('abort', onExternalAbort, { once: true });
       }
 
-      if (isOfflineNow()) {
+      let response: Response;
+      try {
+        response = await fetchFn(sameOriginUrl, {
+          method: 'GET',
+          credentials: 'same-origin',
+          redirect: 'manual',
+          headers: {
+            'X-WP-Nonce': trimmedNonce,
+            Accept: 'application/json'
+          },
+          cache: 'no-store',
+          signal: controller.signal
+        });
+      } catch (error: unknown) {
+        if (isAbortError(error)) {
+          throw new StaffHttpError(
+            'timeout',
+            'The WordPress API request timed out. Please retry.',
+            { retryable: true }
+          );
+        }
+
+        if (isOfflineNow()) {
+          throw new StaffHttpError(
+            'offline',
+            'Network connection lost. Reconnect and retry.',
+            { retryable: true }
+          );
+        }
+
         throw new StaffHttpError(
           'offline',
-          'Network connection lost. Reconnect and retry.',
+          'Unable to reach the WordPress REST endpoint. Check your connection and retry.',
           { retryable: true }
         );
       }
 
-      throw new StaffHttpError(
-        'offline',
-        'Unable to reach the WordPress REST endpoint. Check your connection and retry.',
-        { retryable: true }
-      );
-    }
-
-    clearTimeout(timer);
-    options.signal?.removeEventListener('abort', onExternalAbort);
-
-    if (response.status === 401) {
-      throw new StaffHttpError(
-        'unauthorized',
-        'Your WordPress staff session has expired or is unauthenticated. Sign in again.',
-        { status: 401, retryable: false }
-      );
-    }
-
-    if (response.status === 403) {
-      throw new StaffHttpError(
-        'forbidden',
-        'Access denied by WordPress. Required staff capabilities are enforced on the backend.',
-        { status: 403, retryable: false }
-      );
-    }
-
-    if (response.status === 404) {
-      throw new StaffHttpError(
-        'not-found',
-        'The requested resource was not found on this airport site.',
-        { status: 404, retryable: false }
-      );
-    }
-
-    if (response.status === 400 || response.status === 422) {
-      const detail = await extractSafeErrorMessage(response);
-      throw new StaffHttpError(
-        'validation',
-        detail || 'The request parameters were rejected by WordPress validation.',
-        { status: response.status, retryable: false }
-      );
-    }
-
-    if (TRANSIENT_STATUSES.has(response.status) && attempt < maxRetries) {
-      if (retryDelayMs > 0) {
-        await delay(retryDelayMs * (attempt + 1));
+      if (
+        response.type === 'opaqueredirect' ||
+        (response.status >= 300 && response.status < 400)
+      ) {
+        throw new StaffHttpError(
+          'misconfigured',
+          'Protected WordPress REST request returned a redirect, which is not permitted. Sign in again or verify endpoint configuration.',
+          { status: response.status || 302, retryable: false }
+        );
       }
-      continue;
+
+      if (response.status === 401) {
+        throw new StaffHttpError(
+          'unauthorized',
+          'Your WordPress staff session has expired or is unauthenticated. Sign in again.',
+          { status: 401, retryable: false }
+        );
+      }
+
+      if (response.status === 403) {
+        throw new StaffHttpError(
+          'forbidden',
+          'Access denied by WordPress. Required staff capabilities are enforced on the backend.',
+          { status: 403, retryable: false }
+        );
+      }
+
+      if (response.status === 404) {
+        throw new StaffHttpError(
+          'not-found',
+          'The requested resource was not found on this airport site.',
+          { status: 404, retryable: false }
+        );
+      }
+
+      if (response.status === 400 || response.status === 422) {
+        let detail: string | null = null;
+        try {
+          detail = await extractSafeErrorMessage(response, controller.signal);
+        } catch (error: unknown) {
+          if (isAbortError(error)) {
+            throw new StaffHttpError(
+              'timeout',
+              'The WordPress API request timed out while reading the error response. Please retry.',
+              { retryable: true }
+            );
+          }
+        }
+        throw new StaffHttpError(
+          'validation',
+          detail || 'The request parameters were rejected by WordPress validation.',
+          { status: response.status, retryable: false }
+        );
+      }
+
+      if (TRANSIENT_STATUSES.has(response.status) && attempt < maxRetries) {
+        shouldRetry = true;
+      } else if (!response.ok) {
+        throw new StaffHttpError(
+          'server',
+          `WordPress REST endpoint returned HTTP ${response.status}.`,
+          { status: response.status, retryable: response.status >= 500 }
+        );
+      } else {
+        try {
+          return await raceWithAbort(response.json(), controller.signal);
+        } catch (error: unknown) {
+          if (isAbortError(error)) {
+            throw new StaffHttpError(
+              'timeout',
+              'The WordPress API request timed out while reading the response body. Please retry.',
+              { retryable: true }
+            );
+          }
+          throw new StaffHttpError(
+            'invalid-json',
+            'WordPress returned an unexpected non-JSON response.',
+            { status: response.status, retryable: false }
+          );
+        }
+      }
+    } finally {
+      clearTimeout(timer);
+      options.signal?.removeEventListener('abort', onExternalAbort);
     }
 
-    if (!response.ok) {
-      throw new StaffHttpError(
-        'server',
-        `WordPress REST endpoint returned HTTP ${response.status}.`,
-        { status: response.status, retryable: response.status >= 500 }
-      );
-    }
-
-    try {
-      return await response.json();
-    } catch {
-      throw new StaffHttpError(
-        'invalid-json',
-        'WordPress returned an unexpected non-JSON response.',
-        { status: response.status, retryable: false }
-      );
+    if (shouldRetry && retryDelayMs > 0) {
+      await delay(retryDelayMs * (attempt + 1));
     }
   }
 

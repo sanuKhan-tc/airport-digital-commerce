@@ -9,7 +9,8 @@ import {
   clampPerPage,
   clampPositiveIntId,
   clampQueryText,
-  fetchProtectedJson
+  fetchProtectedJson,
+  resolveSameOriginUrl
 } from '../apps/admin/src/app/core/staff-http.client.ts';
 import {
   CatalogFetchError,
@@ -39,6 +40,7 @@ test('ADM-011: fetchProtectedJson enforces same-origin, nonce, no-store, and cla
   });
   assert.deepEqual(okPayload, { ok: true });
   assert.equal(capturedInit.credentials, 'same-origin');
+  assert.equal(capturedInit.redirect, 'manual');
   assert.equal(capturedInit.cache, 'no-store');
   assert.equal(capturedInit.headers['X-WP-Nonce'], 'nonce-abc');
   assert.equal(capturedInit.headers['Accept'], 'application/json');
@@ -114,11 +116,11 @@ test('ADM-011: fetchProtectedJson retries transient 503 once and aborts on timeo
   assert.equal(attempts, 2);
   assert.deepEqual(recovered, { recovered: true });
 
-  // Timeout via AbortController
+  // Timeout via AbortController (connection stall)
   await assert.rejects(
     () =>
       fetchProtectedJson('/wp-json/slow', 'n1', {
-        timeoutMs: 100,
+        timeoutMs: 80,
         maxRetries: 0,
         fetchImpl: async (_url, init) =>
           new Promise((_resolve, reject) => {
@@ -130,6 +132,96 @@ test('ADM-011: fetchProtectedJson retries transient 503 once and aborts on timeo
           })
       }),
     (err) => err instanceof StaffHttpError && err.kind === 'timeout'
+  );
+
+  // Timeout while response body stalls after 200 headers resolve
+  await assert.rejects(
+    () =>
+      fetchProtectedJson('/wp-json/stalled-body', 'n1', {
+        timeoutMs: 80,
+        maxRetries: 0,
+        fetchImpl: async () =>
+          ({
+            ok: true,
+            status: 200,
+            type: 'basic',
+            headers: new Headers({ 'content-type': 'application/json' }),
+            json: () => new Promise(() => {})
+          })
+      }),
+    (err) => err instanceof StaffHttpError && err.kind === 'timeout'
+  );
+});
+
+test('ADM-011: fetchProtectedJson rejects cross-origin URLs and redirects before sending or following nonce', async () => {
+  assert.equal(
+    resolveSameOriginUrl('/wp-json/airport-commerce/v1/staff/me', 'https://auh.example'),
+    'https://auh.example/wp-json/airport-commerce/v1/staff/me'
+  );
+  assert.equal(
+    resolveSameOriginUrl('https://auh.example/wp-json/airport-commerce/v1/staff/me', 'https://auh.example'),
+    'https://auh.example/wp-json/airport-commerce/v1/staff/me'
+  );
+
+  let fetchCalled = false;
+  const trackingFetch = async () => {
+    fetchCalled = true;
+    return jsonResponse(200, {});
+  };
+
+  // External absolute URL must be rejected before fetch() is ever invoked
+  await assert.rejects(
+    () =>
+      fetchProtectedJson('https://evil.example/wp-json/staff/me', 'secret-nonce', {
+        origin: 'https://auh.example',
+        fetchImpl: trackingFetch
+      }),
+    (err) => err instanceof StaffHttpError && err.kind === 'misconfigured'
+  );
+  assert.equal(fetchCalled, false, 'Cross-origin URL must never invoke fetch');
+
+  // Protocol-relative external URL must also be rejected before fetch()
+  await assert.rejects(
+    () =>
+      fetchProtectedJson('//evil.example/wp-json/staff/me', 'secret-nonce', {
+        origin: 'https://auh.example',
+        fetchImpl: trackingFetch
+      }),
+    (err) => err instanceof StaffHttpError && err.kind === 'misconfigured'
+  );
+  assert.equal(fetchCalled, false, 'Protocol-relative cross-origin URL must never invoke fetch');
+
+  // 302 redirect response must be rejected (never followed or retried)
+  let redirectCalls = 0;
+  await assert.rejects(
+    () =>
+      fetchProtectedJson('/wp-json/airport-commerce/v1/staff/orders', 'secret-nonce', {
+        origin: 'https://auh.example',
+        maxRetries: 2,
+        fetchImpl: async () => {
+          redirectCalls++;
+          return new Response(null, { status: 302, headers: { location: 'https://evil.example/steal' } });
+        }
+      }),
+    (err) => err instanceof StaffHttpError && err.kind === 'misconfigured' && err.status === 302
+  );
+  assert.equal(redirectCalls, 1);
+
+  // opaqueredirect response (browser redirect: 'manual' behavior) must also be rejected
+  await assert.rejects(
+    () =>
+      fetchProtectedJson('/wp-json/airport-commerce/v1/staff/orders', 'secret-nonce', {
+        origin: 'https://auh.example',
+        fetchImpl: async () =>
+          ({
+            ok: false,
+            status: 0,
+            type: 'opaqueredirect',
+            headers: new Headers(),
+            json: async () => ({})
+          })
+      }),
+    (err) => err instanceof StaffHttpError && err.kind === 'misconfigured'
   );
 });
 
