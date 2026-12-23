@@ -27,6 +27,14 @@ async function exists(path) {
 }
 
 async function findBrowser() {
+  if (process.env.CHROME_PATH) {
+    assert.equal(
+      await exists(process.env.CHROME_PATH),
+      true,
+      `Configured CHROME_PATH does not exist: ${process.env.CHROME_PATH}`
+    );
+    return process.env.CHROME_PATH;
+  }
   for (const candidate of chromeCandidates) {
     if (await exists(candidate)) return candidate;
   }

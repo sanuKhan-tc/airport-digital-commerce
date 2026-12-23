@@ -35,6 +35,7 @@ Key implementation components:
 | Unit & contract tests | `npm test` | Pass — 28/28 tests (`scripts/adm-005-shuttle.test.mjs` + existing suites) |
 | Shared admin browser regression | `npm run test:admin:browser` | Pass — 3/3 headless Chrome E2E tests |
 | ADM-005 shuttle browser E2E | `node --test scripts/adm-005-shuttle-browser.e2e.mjs` | Pass — verified `/app/staff/shuttle/routes`, `/app/staff/shuttle/schedules`, and `/app/staff/shuttle/vehicles` pagination, accessible drawers (`role="dialog"`, `inert` background landmarks, Tab trap, Escape focus restoration), loading/empty/error/permission-denied states, and RTL Preview drawer geometry |
+| GitHub Actions CI wiring | `.github/workflows/ci.yml` | Runs `node --test scripts/adm-005-shuttle-browser.e2e.mjs` after `npm run build` and `npm run test:admin:browser`, reusing the configured Chromium `CHROME_PATH` and failing explicitly if build output or browser binary is missing |
 
 ## Open Blockers / Dependencies
 
