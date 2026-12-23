@@ -305,6 +305,33 @@ Draft-only checkout contract and isolated `CheckoutAttempt` validation. It binds
 
 Pure cart-to-checkout transition validates trusted airport scope, nonempty cart, current server prices/currencies, and hold expiry against a deterministic request clock. Provider-neutral idempotency storage and verified-payment reconciliation ports are defined without implementations. Synthetic tests cover changed prices, mixed currencies, cross-airport access, expiry and duplicate/replay/conflict behavior. OPS-001 has no authenticated live checkout or provider evidence; no persistence, endpoint or payment action is enabled.
 
+## OPS-003 — Disposable Multisite Integration Harness
+
+**Result: PASS** for the isolated Docker integration suite, run 2026-12-23 from `test/ops-003-disposable-multisite-harness` based on latest `origin/master` `24b6c9cca09c9018e5df300900f065a99ecf195c`. The disposable stack used WordPress 7.2 / PHP 8.2, WooCommerce 11.4.1 and MariaDB 11.4. It bound HTTP to loopback, used generated process-only passwords and synthetic products, orders and staff users, and removed its unique Compose project, containers, network and volumes in `finally`.
+
+| Check | Result |
+| --- | --- |
+| Multisite install, network plugin activation, child-site provisioning and rewrite refresh | PASS — a new airport child site had pending rewrite refresh state before its first request; `/app/staff/` triggered the refresh, and the expected rewrite rule was present after the request. |
+| Plugin schema/version upgrade behavior | PASS — on disposable synthetic data, a request advanced stored plugin and schema versions from simulated old values to current versions. |
+| WooCommerce CRUD and protected catalog reads | PASS — synthetic simple and variable products, a variation, category, updated price and inventory were read through protected REST routes; category and brand collections returned successfully. WooCommerce correctly reduced stock for the synthetic order. |
+| Orders and HPOS | PASS — order collection and detail returned minimal contract fields without customer/payment data. HPOS custom-table storage on the root site and legacy post storage on the child site both loaded synthetic orders. |
+| Authentication, authorization and cache headers | PASS — valid cookie + REST nonce succeeded; missing, invalid and expired nonces were denied; a staff-capable user without product/order permissions was denied; successful and denied responses were private/no-store. |
+| Airport/site isolation | PASS — root-site product and order IDs returned not found when requested from the child site; each site's own order was readable with authorized staff context. |
+| Staff shell and Angular asset | PASS — `/app/staff/` served the packaged shell and its JavaScript asset over HTTP. |
+| GraphQL availability | NOT VERIFIED beyond this disposable image — neither WPGraphQL nor WooGraphQL was installed in the harness; no schema or operations were created. |
+| Shared staging / production | NOT RUN — no shared environment, settings or data were changed. |
+| Booking, cart persistence and checkout/payment flows | NOT VERIFIED — these remain disabled pending provider, identity, security, Operations and commercial approvals. |
+
+Reproduce with Docker Engine and Compose v2, Node 24 and the commands in [the OPS-003 harness README](../../tests/integration/ops-003/README.md). The harness uses a per-run random Compose project to prevent overlapping runs from deleting each other's resources. An available port can be supplied through `OPS003_PORT`.
+
+Local `composer validate --strict`, `composer audit --locked` and `composer test` passed (35 tests, 183 assertions). The new PHP fixture passes targeted WordPress PHPCS and PHP lint. Full local `composer standards` reports pre-existing CRLF violations across tracked plugin PHP files on this Windows checkout; hosted Linux CI passed the repository-wide standards check. `npm run check` passed (83 tests), `npm run build` and `npm run package:plugin` passed, and all existing browser suites passed. One storefront browser run failed its search-dialog assertion, then passed when rerun alone. The disposable integration suite passed 13 checks locally and in [hosted Validate run 51342979437](https://github.com/sanuKhan-tc/airport-digital-commerce/actions/runs/51342979437). GitHub reports a Node.js 20 deprecation annotation for the existing `actions/checkout@v4` and `actions/setup-node@v4` actions; the job itself passed.
+
+| Blocker | Owner | Next action |
+| --- | --- | --- |
+| Hosted CI and browser regression suite result | Codex | Open PR and inspect its Validate run; fix only regressions introduced by this change. |
+| GraphQL schema unavailable in the disposable environment | API/platform owner | If GraphQL is selected, provide an authorized disposable site with the approved plugins and version; introspect and capture sanitized schema before writing operations. |
+| Provider, identity, cart persistence, checkout and payment approvals | Operations, identity, security, Finance and provider owners | Approve contracts and provide disposable provider sandboxes before enabling Phase B–E integrations. |
+
 `composer test`: 35 tests / 183 assertions; `composer validate --strict` and `composer audit --locked` pass. Targeted PHPCS for new checkout classes passes; full local standards remains blocked by tracked CRLF line endings in existing plugin files. `npm run check`: pass, 70 tests; `npm run build`: pass for Next.js and Angular. These are deterministic domain tests, not authenticated WordPress/provider integration evidence.
 
 ## FE-008 — Mixed Cart Preview (`feature/fe-008-mixed-cart`)

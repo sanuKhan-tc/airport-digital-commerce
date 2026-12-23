@@ -18,6 +18,7 @@
     "check": "npm run typecheck && npm test",
     "build:admin": "npm run build -w @airport/admin",
     "package:plugin": "node scripts/package-plugin.mjs",
-    "verify:wordpress:integration": "node scripts/verify-wordpress-integration.mjs"
+    "verify:wordpress:integration": "node scripts/verify-wordpress-integration.mjs",
+    "test:wordpress:integration": "node scripts/test-wordpress-integration.mjs"
   }
 }
