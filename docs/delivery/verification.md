@@ -203,7 +203,7 @@ Evidence recorded 2026-12-23 against the local XAMPP install at `http://localhos
 
 Evidence recorded 2026-12-23 from the latest `origin/master` (`3c7ab6ca2ce888392fccf5ef6cd67dad72894a44`). Environment discovery was read-only. The local XAMPP WordPress files identify WordPress 7.2 and WooCommerce 11.4.1, consistent with OPS-001. No records, settings, plugin state or database contents were changed or inspected.
 
-Validation: `composer audit --locked`, `composer validate --strict`, `composer test` (35 tests / 183 assertions), and PHP lint passed. Local `composer standards` fails only on existing tracked CRLF line endings. `npm test` passed (77 tests). `npm ci` failed on Windows with `ENOTEMPTY` while removing an existing `node_modules/lodash/fp`; an attempted non-clean install did not complete. Consequently `npm run build` and `npm run package:plugin` could not complete because workspace dependencies/build artifacts were unavailable. Hosted CI is required for full standards, build, packaging and browser-test evidence.
+Validation: `composer audit --locked`, `composer validate --strict`, `composer test` (35 tests / 183 assertions), and PHP lint passed locally. Local `composer standards` reports existing tracked CRLF line endings. `npm test` passed (77 tests); Windows `npm ci` hit `ENOTEMPTY` while removing `node_modules/lodash/fp`, so local build/package could not complete. Full hosted CI passed on [PR #34](https://github.com/sanuKhan-tc/airport-digital-commerce/actions/runs/51323612031), including standards, npm install/check/build, plugin packaging and all browser regression suites.
 
 ### PASS
 
