@@ -13,54 +13,59 @@ import {
   type StaffUserPageResponse,
   type StaffUserRecord
 } from './staff-users.adapter';
+import {
+  StaffHttpError,
+  clampPage,
+  clampPerPage,
+  clampPositiveIntId,
+  clampQueryText,
+  fetchProtectedJson,
+  readWordPressMountConfig
+} from './staff-http.client';
 
 /**
  * Read-only staff directory service for ADM-004.
- * Fails closed inside a WordPress-hosted session when an approved
+ * Fails closed inside any WordPress-hosted session when an approved
  * `data-staff-users-url` endpoint is not injected by the backend.
  */
 @Injectable({ providedIn: 'root' })
 export class StaffUsersService {
   private resolveBoundary() {
-    const root = document.querySelector('airport-admin');
+    const config = readWordPressMountConfig();
+    if (config.isWordPressHost && (!config.staffUsersUrl || !config.restNonce)) {
+      return {
+        mode: 'fail-closed' as const,
+        reason:
+          'Staff directory endpoint is not configured on this WordPress-hosted session. Failing closed until the role matrix and backend API are approved.'
+      };
+    }
     return resolveStaffUsersBoundary({
-      sessionUrl: root?.getAttribute('data-session-url'),
-      restNonce: root?.getAttribute('data-rest-nonce'),
-      staffUsersUrl: root?.getAttribute('data-staff-users-url')
+      sessionUrl: config.sessionUrl,
+      restNonce: config.restNonce,
+      staffUsersUrl: config.staffUsersUrl
     });
   }
 
-  private async fetchProtectedJson(url: string, nonce: string): Promise<unknown> {
-    let response: Response;
+  private async requestJson(url: string, nonce: string): Promise<unknown> {
     try {
-      response = await fetch(url, {
-        credentials: 'same-origin',
-        headers: { 'X-WP-Nonce': nonce },
-        cache: 'no-store'
-      });
-    } catch {
-      throw new StaffUsersFetchError('Network error while contacting the staff directory endpoint.');
+      return await fetchProtectedJson(url, nonce);
+    } catch (error: unknown) {
+      if (error instanceof StaffHttpError) {
+        if (error.kind === 'unauthorized') {
+          throw new StaffUsersPermissionError(error.message);
+        }
+        if (error.kind === 'forbidden' || error.kind === 'misconfigured') {
+          throw new StaffUsersPermissionError(
+            'Staff directory read access was denied by WordPress. Permissions remain enforced on the backend.'
+          );
+        }
+        if (error.kind === 'not-found') {
+          throw new StaffUsersNotFoundError('Requested staff user record was not found on this airport site.');
+        }
+        throw new StaffUsersFetchError(error.message);
+      }
+      throw new StaffUsersFetchError('Unable to contact the staff directory endpoint.');
     }
-
-    if (response.status === 401 || response.status === 403) {
-      throw new StaffUsersPermissionError(
-        'Staff directory read access was denied by WordPress. Permissions remain enforced on the backend.'
-      );
-    }
-
-    if (response.status === 404) {
-      throw new StaffUsersNotFoundError('Requested staff user record was not found on this airport site.');
-    }
-
-    if (response.status === 400) {
-      throw new StaffUsersFetchError('The staff directory query parameter was rejected by WordPress.');
-    }
-
-    if (!response.ok) {
-      throw new StaffUsersFetchError(`Staff directory endpoint returned HTTP ${response.status}.`);
-    }
-
-    return response.json();
   }
 
   async loadStaffUsersPage(query: StaffUserPageQuery): Promise<StaffUserPageResponse> {
@@ -78,20 +83,21 @@ export class StaffUsersService {
     }
 
     const params = new URLSearchParams({
-      page: String(Math.max(1, Math.floor(query.page))),
-      per_page: String(Math.min(100, Math.max(1, Math.floor(query.perPage))))
+      page: String(clampPage(query.page)),
+      per_page: String(clampPerPage(query.perPage))
     });
-    if (query.search.trim().length > 0) {
-      params.set('search', query.search.trim().slice(0, 100));
+    const search = clampQueryText(query.search, 100);
+    if (search.length > 0) {
+      params.set('search', search);
     }
     if (query.status && query.status !== 'all') {
-      params.set('status', query.status);
+      params.set('status', clampQueryText(query.status, 60));
     }
     if (query.department && query.department !== 'all') {
-      params.set('department', query.department);
+      params.set('department', clampQueryText(query.department, 60));
     }
 
-    const payload = await this.fetchProtectedJson(
+    const payload = await this.requestJson(
       `${resolution.baseUrl}?${params.toString()}`,
       resolution.nonce
     );
@@ -116,10 +122,14 @@ export class StaffUsersService {
       return found;
     }
 
-    const payload = await this.fetchProtectedJson(
-      `${resolution.baseUrl}/${userId}`,
-      resolution.nonce
-    );
+    let safeId: number;
+    try {
+      safeId = clampPositiveIntId(userId, 'Staff user');
+    } catch (error: unknown) {
+      throw new StaffUsersFetchError(error instanceof Error ? error.message : 'Invalid staff user ID.');
+    }
+
+    const payload = await this.requestJson(`${resolution.baseUrl}/${safeId}`, resolution.nonce);
     return parseStaffUser(payload);
   }
 }

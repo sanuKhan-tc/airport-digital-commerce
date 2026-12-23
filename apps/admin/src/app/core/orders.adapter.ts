@@ -267,9 +267,13 @@ export function parseOrderPage(payload: unknown): OrderPage {
   if (
     !Array.isArray(payload['items']) ||
     typeof payload['page'] !== 'number' ||
+    !Number.isInteger(payload['page']) ||
     typeof payload['perPage'] !== 'number' ||
+    !Number.isInteger(payload['perPage']) ||
     typeof payload['total'] !== 'number' ||
-    typeof payload['totalPages'] !== 'number'
+    !Number.isInteger(payload['total']) ||
+    typeof payload['totalPages'] !== 'number' ||
+    !Number.isInteger(payload['totalPages'])
   ) {
     throw new OrderFetchError('Orders page schema validation failed against WP-003 orders-v1.yaml contract.');
   }

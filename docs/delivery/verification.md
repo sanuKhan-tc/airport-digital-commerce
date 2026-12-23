@@ -131,6 +131,10 @@ Detailed verification evidence and pending backend contract are recorded in [adm
 
 Detailed audit findings, before/after bundle measurements, and verification evidence are recorded in [adm-010-admin-perf-a11y.md](adm-010-admin-perf-a11y.md).
 
+## ADM-011 — Integration Foundation (`feature/adm-011-integration-foundation`)
+
+Detailed contract hardening, fail-closed boundary tests, and Phase 3–8 readiness/blocker status are recorded in [adm-011-integration-foundation.md](adm-011-integration-foundation.md).
+
 ## FE-001 — Storefront Design System and Homepage (`feature/fe-001-storefront-homepage`)
 
 | Check | Result |

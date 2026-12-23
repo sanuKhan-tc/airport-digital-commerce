@@ -13,6 +13,15 @@ import {
   type TransactionsPageQuery,
   type TransactionsPageResponse
 } from './transactions.adapter';
+import {
+  StaffHttpError,
+  clampPage,
+  clampPerPage,
+  clampPositiveIntId,
+  clampQueryText,
+  fetchProtectedJson,
+  readWordPressMountConfig
+} from './staff-http.client';
 
 /**
  * Read-only Transactions Reporting service with a pending live mode.
@@ -22,45 +31,41 @@ import {
 @Injectable({ providedIn: 'root' })
 export class StaffTransactionsService {
   private resolveBoundary() {
-    const root = document.querySelector('airport-admin');
+    const config = readWordPressMountConfig();
+    if (config.isWordPressHost && (!config.transactionsUrl || !config.restNonce)) {
+      return {
+        mode: 'fail-closed' as const,
+        reason:
+          'Transactions reporting endpoint is not configured on this WordPress-hosted session. Failing closed until reporting permissions and payment provider contracts are approved.'
+      };
+    }
     return resolveTransactionsBoundary({
-      sessionUrl: root?.getAttribute('data-session-url'),
-      restNonce: root?.getAttribute('data-rest-nonce'),
-      transactionsUrl: root?.getAttribute('data-transactions-url')
+      sessionUrl: config.sessionUrl,
+      restNonce: config.restNonce,
+      transactionsUrl: config.transactionsUrl
     });
   }
 
-  private async fetchProtectedJson(url: string, nonce: string): Promise<unknown> {
-    let response: Response;
+  private async requestJson(url: string, nonce: string): Promise<unknown> {
     try {
-      response = await fetch(url, {
-        credentials: 'same-origin',
-        headers: { 'X-WP-Nonce': nonce },
-        cache: 'no-store'
-      });
-    } catch {
-      throw new TransactionsFetchError('Network error while contacting the transactions reporting endpoint.');
+      return await fetchProtectedJson(url, nonce);
+    } catch (error: unknown) {
+      if (error instanceof StaffHttpError) {
+        if (error.kind === 'unauthorized') {
+          throw new TransactionsPermissionError(error.message);
+        }
+        if (error.kind === 'forbidden' || error.kind === 'misconfigured') {
+          throw new TransactionsPermissionError(
+            'Transactions reporting read access was denied by WordPress. Permissions remain enforced on the backend.'
+          );
+        }
+        if (error.kind === 'not-found') {
+          throw new TransactionsNotFoundError('Requested transaction record was not found on this airport site.');
+        }
+        throw new TransactionsFetchError(error.message);
+      }
+      throw new TransactionsFetchError('Unable to contact the transactions reporting endpoint.');
     }
-
-    if (response.status === 401 || response.status === 403) {
-      throw new TransactionsPermissionError(
-        'Transactions reporting read access was denied by WordPress. Permissions remain enforced on the backend.'
-      );
-    }
-
-    if (response.status === 404) {
-      throw new TransactionsNotFoundError('Requested transaction record was not found on this airport site.');
-    }
-
-    if (response.status === 400) {
-      throw new TransactionsFetchError('Transactions query or filter parameter was rejected by WordPress.');
-    }
-
-    if (!response.ok) {
-      throw new TransactionsFetchError(`Transactions endpoint returned HTTP ${response.status}.`);
-    }
-
-    return response.json();
   }
 
   async loadTransactionsPage(query: TransactionsPageQuery): Promise<TransactionsPageResponse> {
@@ -78,29 +83,30 @@ export class StaffTransactionsService {
     }
 
     const params = new URLSearchParams({
-      page: String(Math.max(1, Math.floor(query.page))),
-      per_page: String(Math.min(100, Math.max(1, Math.floor(query.perPage))))
+      page: String(clampPage(query.page)),
+      per_page: String(clampPerPage(query.perPage))
     });
-    if (query.search.trim().length > 0) {
-      params.set('search', query.search.trim().slice(0, 100));
+    const search = clampQueryText(query.search, 100);
+    if (search.length > 0) {
+      params.set('search', search);
     }
     if (query.paymentStatus && query.paymentStatus !== 'all') {
-      params.set('payment_status', query.paymentStatus);
+      params.set('payment_status', clampQueryText(query.paymentStatus, 60));
     }
     if (query.orderStatus && query.orderStatus !== 'all') {
-      params.set('order_status', query.orderStatus);
+      params.set('order_status', clampQueryText(query.orderStatus, 60));
     }
     if (query.datePreset && query.datePreset !== 'all') {
       params.set('date_range', query.datePreset);
     }
     if (query.dateFrom?.trim()) {
-      params.set('date_from', query.dateFrom.trim());
+      params.set('date_from', clampQueryText(query.dateFrom, 20));
     }
     if (query.dateTo?.trim()) {
-      params.set('date_to', query.dateTo.trim());
+      params.set('date_to', clampQueryText(query.dateTo, 20));
     }
 
-    const payload = await this.fetchProtectedJson(
+    const payload = await this.requestJson(
       `${resolution.baseUrl}?${params.toString()}`,
       resolution.nonce
     );
@@ -125,10 +131,14 @@ export class StaffTransactionsService {
       return found;
     }
 
-    const payload = await this.fetchProtectedJson(
-      `${resolution.baseUrl}/${transactionId}`,
-      resolution.nonce
-    );
+    let safeId: number;
+    try {
+      safeId = clampPositiveIntId(transactionId, 'Transaction');
+    } catch (error: unknown) {
+      throw new TransactionsFetchError(error instanceof Error ? error.message : 'Invalid transaction ID.');
+    }
+
+    const payload = await this.requestJson(`${resolution.baseUrl}/${safeId}`, resolution.nonce);
     return parseStaffTransaction(payload);
   }
 }

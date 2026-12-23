@@ -208,7 +208,7 @@ function isValidInventory(value: unknown): value is CatalogInventory {
   const backorders = value['backorders'];
   return (
     (status === 'instock' || status === 'outofstock' || status === 'onbackorder') &&
-    (quantity === null || typeof quantity === 'number') &&
+    (quantity === null || (typeof quantity === 'number' && Number.isFinite(quantity))) &&
     typeof value['managed'] === 'boolean' &&
     (backorders === 'no' || backorders === 'notify' || backorders === 'yes') &&
     typeof value['purchasable'] === 'boolean'
@@ -284,9 +284,13 @@ export function parseCatalogProductPage(payload: unknown): CatalogProductPage {
   if (
     !Array.isArray(payload['items']) ||
     typeof payload['page'] !== 'number' ||
+    !Number.isInteger(payload['page']) ||
     typeof payload['perPage'] !== 'number' ||
+    !Number.isInteger(payload['perPage']) ||
     typeof payload['total'] !== 'number' ||
-    typeof payload['totalPages'] !== 'number'
+    !Number.isInteger(payload['total']) ||
+    typeof payload['totalPages'] !== 'number' ||
+    !Number.isInteger(payload['totalPages'])
   ) {
     throw new CatalogFetchError('Catalog page schema validation failed against WP-002 contract.');
   }

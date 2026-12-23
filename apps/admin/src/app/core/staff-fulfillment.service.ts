@@ -13,6 +13,15 @@ import {
   type FulfillmentPageResponse,
   type FulfillmentWorkItem
 } from './fulfillment.adapter';
+import {
+  StaffHttpError,
+  clampPage,
+  clampPerPage,
+  clampPositiveIntId,
+  clampQueryText,
+  fetchProtectedJson,
+  readWordPressMountConfig
+} from './staff-http.client';
 
 /**
  * Read-only Category Fulfillment service with a pending live mode.
@@ -22,45 +31,41 @@ import {
 @Injectable({ providedIn: 'root' })
 export class StaffFulfillmentService {
   private resolveBoundary() {
-    const root = document.querySelector('airport-admin');
+    const config = readWordPressMountConfig();
+    if (config.isWordPressHost && (!config.fulfillmentUrl || !config.restNonce)) {
+      return {
+        mode: 'fail-closed' as const,
+        reason:
+          'Category fulfillment endpoint is not configured on this WordPress-hosted session. Failing closed until operations and backend contracts are approved.'
+      };
+    }
     return resolveFulfillmentBoundary({
-      sessionUrl: root?.getAttribute('data-session-url'),
-      restNonce: root?.getAttribute('data-rest-nonce'),
-      fulfillmentUrl: root?.getAttribute('data-fulfillment-url')
+      sessionUrl: config.sessionUrl,
+      restNonce: config.restNonce,
+      fulfillmentUrl: config.fulfillmentUrl
     });
   }
 
-  private async fetchProtectedJson(url: string, nonce: string): Promise<unknown> {
-    let response: Response;
+  private async requestJson(url: string, nonce: string): Promise<unknown> {
     try {
-      response = await fetch(url, {
-        credentials: 'same-origin',
-        headers: { 'X-WP-Nonce': nonce },
-        cache: 'no-store'
-      });
-    } catch {
-      throw new FulfillmentFetchError('Network error while contacting the category fulfillment endpoint.');
+      return await fetchProtectedJson(url, nonce);
+    } catch (error: unknown) {
+      if (error instanceof StaffHttpError) {
+        if (error.kind === 'unauthorized') {
+          throw new FulfillmentPermissionError(error.message);
+        }
+        if (error.kind === 'forbidden' || error.kind === 'misconfigured') {
+          throw new FulfillmentPermissionError(
+            'Category fulfillment read access was denied by WordPress. Permissions remain enforced on the backend.'
+          );
+        }
+        if (error.kind === 'not-found') {
+          throw new FulfillmentNotFoundError('Requested fulfillment work item was not found on this airport site.');
+        }
+        throw new FulfillmentFetchError(error.message);
+      }
+      throw new FulfillmentFetchError('Unable to contact the category fulfillment endpoint.');
     }
-
-    if (response.status === 401 || response.status === 403) {
-      throw new FulfillmentPermissionError(
-        'Category fulfillment read access was denied by WordPress. Permissions remain enforced on the backend.'
-      );
-    }
-
-    if (response.status === 404) {
-      throw new FulfillmentNotFoundError('Requested fulfillment work item was not found on this airport site.');
-    }
-
-    if (response.status === 400) {
-      throw new FulfillmentFetchError('Fulfillment query or filter parameter was rejected by WordPress.');
-    }
-
-    if (!response.ok) {
-      throw new FulfillmentFetchError(`Fulfillment endpoint returned HTTP ${response.status}.`);
-    }
-
-    return response.json();
   }
 
   async loadFulfillmentPage(query: FulfillmentPageQuery): Promise<FulfillmentPageResponse> {
@@ -78,23 +83,24 @@ export class StaffFulfillmentService {
     }
 
     const params = new URLSearchParams({
-      page: String(Math.max(1, Math.floor(query.page))),
-      per_page: String(Math.min(100, Math.max(1, Math.floor(query.perPage))))
+      page: String(clampPage(query.page)),
+      per_page: String(clampPerPage(query.perPage))
     });
-    if (query.search.trim().length > 0) {
-      params.set('search', query.search.trim().slice(0, 100));
+    const search = clampQueryText(query.search, 100);
+    if (search.length > 0) {
+      params.set('search', search);
     }
     if (query.categoryQueue && query.categoryQueue !== 'all') {
-      params.set('category_queue', query.categoryQueue);
+      params.set('category_queue', clampQueryText(query.categoryQueue, 60));
     }
     if (query.wooOrderStatus && query.wooOrderStatus !== 'all') {
-      params.set('woo_order_status', query.wooOrderStatus);
+      params.set('woo_order_status', clampQueryText(query.wooOrderStatus, 60));
     }
     if (query.proposedFulfillmentState && query.proposedFulfillmentState !== 'all') {
-      params.set('fulfillment_state', query.proposedFulfillmentState);
+      params.set('fulfillment_state', clampQueryText(query.proposedFulfillmentState, 60));
     }
 
-    const payload = await this.fetchProtectedJson(
+    const payload = await this.requestJson(
       `${resolution.baseUrl}?${params.toString()}`,
       resolution.nonce
     );
@@ -119,10 +125,14 @@ export class StaffFulfillmentService {
       return found;
     }
 
-    const payload = await this.fetchProtectedJson(
-      `${resolution.baseUrl}/${itemId}`,
-      resolution.nonce
-    );
+    let safeId: number;
+    try {
+      safeId = clampPositiveIntId(itemId, 'Fulfillment item');
+    } catch (error: unknown) {
+      throw new FulfillmentFetchError(error instanceof Error ? error.message : 'Invalid fulfillment item ID.');
+    }
+
+    const payload = await this.requestJson(`${resolution.baseUrl}/${safeId}`, resolution.nonce);
     return parseFulfillmentWorkItem(payload);
   }
 }

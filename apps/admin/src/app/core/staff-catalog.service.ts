@@ -16,69 +16,79 @@ import {
   type CatalogProduct,
   type CatalogTerm
 } from './catalog.adapter';
+import {
+  StaffHttpError,
+  clampPage,
+  clampPerPage,
+  clampPositiveIntId,
+  clampQueryText,
+  fetchProtectedJson,
+  readWordPressMountConfig
+} from './staff-http.client';
 
-interface RestBoundary {
-  readonly baseUrl: string;
-  readonly nonce: string;
-}
+type CatalogBoundary =
+  | { readonly mode: 'wordpress-rest'; readonly baseUrl: string; readonly nonce: string }
+  | { readonly mode: 'fail-closed'; readonly reason: string }
+  | { readonly mode: 'mock' };
 
 /**
- * Read-only staff catalog service wired to Codex WP-002 endpoints:
+ * Read-only staff catalog service wired to Codex WP-002 (`docs/contracts/catalog-v1.yaml`):
  *   GET /wp-json/airport-commerce/v1/staff/catalog/products
  *   GET /wp-json/airport-commerce/v1/staff/catalog/products/{product_id}
  *   GET /wp-json/airport-commerce/v1/staff/catalog/categories
  *   GET /wp-json/airport-commerce/v1/staff/catalog/brands
  *
- * Derives the catalog base URL directly from WordPress-injected `data-session-url`
- * so the admin never silently stays in mock mode inside WordPress.
+ * Fails closed inside any WordPress-hosted session when configuration or nonce
+ * is incomplete; serves synthetic mocks ONLY outside WordPress.
  */
 @Injectable({ providedIn: 'root' })
 export class StaffCatalogService {
-  private getRestBoundary(): RestBoundary | null {
-    const root = document.querySelector('airport-admin');
-    const sessionUrl = root?.getAttribute('data-session-url');
-    const explicitCatalogUrl = root?.getAttribute('data-catalog-url');
-    const nonce = root?.getAttribute('data-rest-nonce');
-    const baseUrl = resolveCatalogApiBase(sessionUrl, explicitCatalogUrl);
-
-    if (!baseUrl || !nonce) {
-      return null;
+  private resolveBoundary(): CatalogBoundary {
+    const config = readWordPressMountConfig();
+    if (!config.isWordPressHost) {
+      return { mode: 'mock' };
     }
-    return { baseUrl, nonce };
+
+    const baseUrl = resolveCatalogApiBase(config.sessionUrl, config.catalogUrl);
+    if (!baseUrl || !config.restNonce) {
+      return {
+        mode: 'fail-closed',
+        reason:
+          'WordPress catalog boundary configuration or security nonce is incomplete. Failing closed.'
+      };
+    }
+
+    return { mode: 'wordpress-rest', baseUrl, nonce: config.restNonce };
   }
 
-  private async fetchProtectedJson(url: string, nonce: string): Promise<unknown> {
-    let response: Response;
+  private async requestJson(url: string, nonce: string): Promise<unknown> {
     try {
-      response = await fetch(url, {
-        credentials: 'same-origin',
-        headers: { 'X-WP-Nonce': nonce },
-        cache: 'no-store'
-      });
-    } catch {
-      throw new CatalogFetchError('Network error while contacting the protected catalog endpoint.');
+      return await fetchProtectedJson(url, nonce);
+    } catch (error: unknown) {
+      if (error instanceof StaffHttpError) {
+        if (error.kind === 'unauthorized') {
+          throw new CatalogPermissionError(error.message);
+        }
+        if (error.kind === 'forbidden' || error.kind === 'misconfigured') {
+          throw new CatalogPermissionError(
+            'Staff catalog read access was denied by WordPress. Verify your staff access and applicable product permissions.'
+          );
+        }
+        if (error.kind === 'not-found') {
+          throw new CatalogNotFoundError('Requested catalog resource was not found on this airport site.');
+        }
+        throw new CatalogFetchError(error.message);
+      }
+      throw new CatalogFetchError('Unable to contact the protected catalog endpoint.');
     }
-
-    if (response.status === 401 || response.status === 403) {
-      throw new CatalogPermissionError(
-        'Staff catalog read access was denied by WordPress. Verify your staff access and applicable product permissions.'
-      );
-    }
-
-    if (response.status === 404) {
-      throw new CatalogNotFoundError('Requested catalog resource was not found on this airport site.');
-    }
-
-    if (!response.ok) {
-      throw new CatalogFetchError(`Catalog endpoint returned HTTP ${response.status}.`);
-    }
-
-    return response.json();
   }
 
   async loadProductsPage(query: CatalogPageQuery): Promise<CatalogPageResponse> {
-    const boundary = this.getRestBoundary();
-    if (!boundary) {
+    const boundary = this.resolveBoundary();
+    if (boundary.mode === 'fail-closed') {
+      throw new CatalogPermissionError(boundary.reason);
+    }
+    if (boundary.mode === 'mock') {
       return {
         ...queryMockCatalogPage(query),
         source: 'mock'
@@ -86,17 +96,18 @@ export class StaffCatalogService {
     }
 
     const params = new URLSearchParams({
-      page: String(Math.max(1, Math.floor(query.page))),
-      per_page: String(Math.min(100, Math.max(1, Math.floor(query.perPage))))
+      page: String(clampPage(query.page)),
+      per_page: String(clampPerPage(query.perPage))
     });
-    if (query.search.trim().length > 0) {
-      params.set('search', query.search.trim().slice(0, 100));
+    const search = clampQueryText(query.search, 100);
+    if (search.length > 0) {
+      params.set('search', search);
     }
-    if (query.categoryId > 0) {
+    if (Number.isInteger(query.categoryId) && query.categoryId >= 1 && query.categoryId <= 2_147_483_647) {
       params.set('category_id', String(query.categoryId));
     }
 
-    const payload = await this.fetchProtectedJson(
+    const payload = await this.requestJson(
       `${boundary.baseUrl}/products?${params.toString()}`,
       boundary.nonce
     );
@@ -107,8 +118,11 @@ export class StaffCatalogService {
   }
 
   async loadProductById(productId: number): Promise<CatalogProduct> {
-    const boundary = this.getRestBoundary();
-    if (!boundary) {
+    const boundary = this.resolveBoundary();
+    if (boundary.mode === 'fail-closed') {
+      throw new CatalogPermissionError(boundary.reason);
+    }
+    if (boundary.mode === 'mock') {
       const found = MOCK_CATALOG_PRODUCTS.find((item) => item.id === productId);
       if (!found) {
         throw new CatalogNotFoundError(`Mock catalog product #${productId} does not exist.`);
@@ -116,28 +130,43 @@ export class StaffCatalogService {
       return found;
     }
 
-    const payload = await this.fetchProtectedJson(
-      `${boundary.baseUrl}/products/${productId}`,
+    let safeId: number;
+    try {
+      safeId = clampPositiveIntId(productId, 'Product');
+    } catch (error: unknown) {
+      throw new CatalogFetchError(
+        error instanceof Error ? error.message : 'Invalid product identifier.'
+      );
+    }
+
+    const payload = await this.requestJson(
+      `${boundary.baseUrl}/products/${safeId}`,
       boundary.nonce
     );
     return parseCatalogProduct(payload);
   }
 
   async loadCategories(): Promise<readonly CatalogTerm[]> {
-    const boundary = this.getRestBoundary();
-    if (!boundary) {
+    const boundary = this.resolveBoundary();
+    if (boundary.mode === 'fail-closed') {
+      throw new CatalogPermissionError(boundary.reason);
+    }
+    if (boundary.mode === 'mock') {
       return MOCK_CATALOG_CATEGORIES;
     }
-    const payload = await this.fetchProtectedJson(`${boundary.baseUrl}/categories`, boundary.nonce);
+    const payload = await this.requestJson(`${boundary.baseUrl}/categories`, boundary.nonce);
     return parseCatalogTerms(payload);
   }
 
   async loadBrands(): Promise<readonly CatalogTerm[]> {
-    const boundary = this.getRestBoundary();
-    if (!boundary) {
+    const boundary = this.resolveBoundary();
+    if (boundary.mode === 'fail-closed') {
+      throw new CatalogPermissionError(boundary.reason);
+    }
+    if (boundary.mode === 'mock') {
       return MOCK_CATALOG_BRANDS;
     }
-    const payload = await this.fetchProtectedJson(`${boundary.baseUrl}/brands`, boundary.nonce);
+    const payload = await this.requestJson(`${boundary.baseUrl}/brands`, boundary.nonce);
     return parseCatalogTerms(payload);
   }
 }
