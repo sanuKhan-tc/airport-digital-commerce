@@ -27,7 +27,7 @@ final class CheckoutTransition {
 		$append( $cart->airport_site_id );
 		$append( $cart->currency );
 		foreach ( $cart->lines as $line ) {
-			foreach ( array( $line->type, $line->reference, $line->quantity, $line->price->amount, $line->price->currency, $line->price->quoted_at->format( 'Y-m-d\\TH:i:s.uP' ), $line->hold_reference, null === $line->hold_expires_at ? null : $line->hold_expires_at->format( 'Y-m-d\\TH:i:s.uP' ) ) as $value ) {
+			foreach ( array( $line->type, $line->reference, $line->quantity, $line->price->amount, $line->price->currency, $line->hold_reference, null === $line->hold_expires_at ? null : $line->hold_expires_at->format( 'Y-m-d\\TH:i:s.uP' ) ) as $value ) {
 				$append( $value );
 			}
 		}

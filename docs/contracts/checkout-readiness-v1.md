@@ -6,7 +6,7 @@ Status: domain and port definitions only. No route, checkout persistence, order 
 
 `CheckoutTransition::prepare` accepts an existing server cart, trusted active airport ID, server-resolved current price snapshots, idempotency key and one request clock. It rejects airport mismatch, empty cart, expired holds, a changed amount, a changed currency, a missing/extra price snapshot or an invalid key. It returns the existing typed `CheckoutAttempt`; it does not calculate tax, fees, discounts, rounding, totals or stock reservations. Service price revalidation must use an approved booking provider adapter before live checkout is enabled.
 
-The cart fingerprint is a SHA-256 digest of ordered server cart scope, line type/reference/quantity, price snapshot and hold reference/expiry. It contains no customer data or credentials and lets the idempotency store detect changed submissions without persisting raw cart values as its comparison key.
+The cart fingerprint is a SHA-256 digest of ordered server cart scope, line type/reference/quantity, price amount/currency, and hold reference/expiry. It intentionally excludes the quote timestamp so a fresh quote with the same amount and currency does not turn a retry into a different request. It contains no customer data or credentials and lets the idempotency store detect changed submissions without persisting raw cart values as its comparison key.
 
 ## Idempotency storage port
 
