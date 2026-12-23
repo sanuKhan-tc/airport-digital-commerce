@@ -2,10 +2,58 @@ import type { Locale } from '../../../../../packages/contracts/src/airport'
 
 export type ShuttleRegion = 'dubai' | 'abu_dhabi' | 'yas_island' | 'al_ain'
 export type ShuttleDirection = 'from_airport' | 'to_airport' | 'bidirectional'
+export type ShuttleSelectionDirection = 'from_airport' | 'to_airport'
 export type ShuttleRouteStatus = 'scheduled_preview' | 'limited_preview' | 'unavailable_preview'
+export type ShuttleDepartureAvailability = 'preview_available' | 'preview_unavailable'
 export type ShuttleAdapterMode = 'mock' | 'live'
 
-export type ShuttleAdapterErrorCode = 'TIMEOUT' | 'UNAVAILABLE' | 'CONTRACT_PENDING'
+export type ShuttleAdapterErrorCode =
+  | 'TIMEOUT'
+  | 'UNAVAILABLE'
+  | 'CONTRACT_PENDING'
+  | 'INVALID_INPUT'
+  | 'DEPARTURE_UNAVAILABLE'
+
+export const MIN_PREVIEW_PASSENGERS = 1
+export const MAX_PREVIEW_PASSENGERS = 6
+
+export type ShuttleDepartureOption = {
+  id: string
+  time: string
+  boardingBay: string
+  serviceNote: string
+  direction: ShuttleSelectionDirection
+  availability: ShuttleDepartureAvailability
+  availabilityLabel: string
+}
+
+export type ShuttleSelectionInput = {
+  routeSlug: string
+  direction: ShuttleSelectionDirection
+  departureId: string
+  passengers: number
+}
+
+export type ShuttleSelectionSummary = {
+  routeId: string
+  routeSlug: string
+  routeCode: string
+  routeName: string
+  direction: ShuttleSelectionDirection
+  directionLabel: string
+  pickupPoint: string
+  dropoffPoint: string
+  departureId: string
+  departureTime: string
+  boardingBay: string
+  durationLabel: string
+  passengers: number
+  indicativeUnitFareAed: number
+  indicativeTotalFareAed: number
+  currency: 'AED'
+  isMockData: true
+  previewDisclaimer: string
+}
 
 export type ShuttleAdapterErrorDetail = {
   code: ShuttleAdapterErrorCode
@@ -101,6 +149,17 @@ export interface ShuttleDiscoveryAdapter {
     options?: ShuttleRequestOptions,
   ): Promise<ShuttleResult<ShuttleRoute | null>>
   listRouteSlugs(): Promise<ShuttleResult<string[]>>
+  getSelectionDepartures(
+    locale: Locale,
+    slug: string,
+    direction: ShuttleSelectionDirection,
+    options?: ShuttleRequestOptions,
+  ): Promise<ShuttleResult<ShuttleDepartureOption[]>>
+  buildSelectionSummary(
+    locale: Locale,
+    input: ShuttleSelectionInput,
+    options?: ShuttleRequestOptions,
+  ): Promise<ShuttleResult<ShuttleSelectionSummary>>
 }
 
 export const DEFAULT_SHUTTLE_TIMEOUT_MS = 8000
@@ -559,6 +618,10 @@ function classifyShuttleError(error: unknown): ShuttleAdapterErrorDetail {
     const message = error instanceof Error ? error.message : 'Shuttle discovery error'
     if (code === 'TIMEOUT') return { code: 'TIMEOUT', message, retryable: true }
     if (code === 'CONTRACT_PENDING') return { code: 'CONTRACT_PENDING', message, retryable: false }
+    if (code === 'INVALID_INPUT') return { code: 'INVALID_INPUT', message, retryable: false }
+    if (code === 'DEPARTURE_UNAVAILABLE') {
+      return { code: 'DEPARTURE_UNAVAILABLE', message, retryable: false }
+    }
     if (code === 'UNAVAILABLE') return { code: 'UNAVAILABLE', message, retryable: true }
   }
   return {
@@ -567,6 +630,98 @@ function classifyShuttleError(error: unknown): ShuttleAdapterErrorDetail {
     retryable: true,
   }
 }
+
+export function getSupportedSelectionDirections(
+  routeDirection: ShuttleDirection,
+): ShuttleSelectionDirection[] {
+  if (routeDirection === 'bidirectional') {
+    return ['from_airport', 'to_airport']
+  }
+  return [routeDirection]
+}
+
+export function getSelectionDirectionLabel(
+  locale: Locale,
+  direction: ShuttleSelectionDirection,
+): string {
+  if (locale === 'ar') {
+    return direction === 'from_airport' ? 'من مبنى المسافرين A' : 'إلى مبنى المسافرين A'
+  }
+  return direction === 'from_airport' ? 'From Terminal A' : 'To Terminal A'
+}
+
+function shiftMockTime(time: string, deltaMinutes: number): string {
+  const [hoursStr, minsStr] = time.split(':')
+  const total = Number(hoursStr) * 60 + Number(minsStr) + deltaMinutes
+  const normalized = ((total % 1440) + 1440) % 1440
+  const hh = String(Math.floor(normalized / 60)).padStart(2, '0')
+  const mm = String(normalized % 60).padStart(2, '0')
+  return `${hh}:${mm}`
+}
+
+export function getMockDeparturesForRoute(
+  locale: Locale,
+  route: ShuttleRoute,
+  direction: ShuttleSelectionDirection,
+): ShuttleDepartureOption[] {
+  const supported = getSupportedSelectionDirections(route.direction)
+  if (!supported.includes(direction) || route.schedulePreview.length === 0) {
+    return []
+  }
+
+  const isReturnOnBidirectional = route.direction === 'bidirectional' && direction === 'to_airport'
+  const availableLabel = locale === 'ar' ? 'موعد تجريبي متاح' : 'Mock slot available'
+  const unavailableLabel = locale === 'ar' ? 'غير متوفر في المعاينة' : 'Unavailable in preview'
+
+  return route.schedulePreview.map((slot, index) => {
+    const time = isReturnOnBidirectional ? shiftMockTime(slot.time, 15) : slot.time
+    const boardingBay = isReturnOnBidirectional
+      ? locale === 'ar'
+        ? 'محطة المدينة — موقف الإياب'
+        : 'City Stop — Return Bay'
+      : slot.boardingBay
+    // Mark the first slot on multi-slot routes as unavailable in mock preview so
+    // unavailable departure handling can be experienced and tested deterministically.
+    const isUnavailable = index === 0 && route.schedulePreview.length > 1
+    return {
+      id: `${route.slug}:${direction}:${time.replace(':', '')}`,
+      time,
+      boardingBay,
+      serviceNote: slot.serviceNote,
+      direction,
+      availability: isUnavailable ? 'preview_unavailable' : 'preview_available',
+      availabilityLabel: isUnavailable ? unavailableLabel : availableLabel,
+    }
+  })
+}
+
+export function validateShuttlePassengerCount(
+  passengers: unknown,
+  locale: Locale = 'en',
+): { valid: true; count: number } | { valid: false; message: string } {
+  const numeric = typeof passengers === 'number' ? passengers : Number(passengers)
+  if (
+    !Number.isFinite(numeric) ||
+    !Number.isInteger(numeric) ||
+    numeric < MIN_PREVIEW_PASSENGERS ||
+    numeric > MAX_PREVIEW_PASSENGERS
+  ) {
+    return {
+      valid: false,
+      message:
+        locale === 'ar'
+          ? `يرجى إدخال عدد مسافرين صحيح بين ${MIN_PREVIEW_PASSENGERS} و ${MAX_PREVIEW_PASSENGERS} للمعاينة.`
+          : `Enter a whole passenger count between ${MIN_PREVIEW_PASSENGERS} and ${MAX_PREVIEW_PASSENGERS} for this preview.`,
+    }
+  }
+  return { valid: true, count: numeric }
+}
+
+const PREVIEW_SUMMARY_DISCLAIMER_EN =
+  'Indicative preview summary only — kept in page memory. No reservation, seat hold, cart item, or payment has been created.'
+
+const PREVIEW_SUMMARY_DISCLAIMER_AR =
+  'ملخص معاينة استرشادي فقط — محفوظ في ذاكرة الصفحة مؤقتاً. لم يتم إنشاء أي حجز أو تثبيت مقاعد أو عنصر سلة أو دفعة.'
 
 export type MockShuttleAdapterOptions = {
   simulatedDelayMs?: number
@@ -632,6 +787,111 @@ export class MockShuttleDiscoveryAdapter implements ShuttleDiscoveryAdapter {
   listRouteSlugs(): Promise<ShuttleResult<string[]>> {
     return this.run(() => ROUTES_EN.map((route) => route.slug))
   }
+
+  getSelectionDepartures(
+    locale: Locale,
+    slug: string,
+    direction: ShuttleSelectionDirection,
+    options?: ShuttleRequestOptions,
+  ): Promise<ShuttleResult<ShuttleDepartureOption[]>> {
+    const normalized = slug.trim().toLowerCase()
+    return this.run(() => {
+      const route = getShuttleRoutes(locale).find((item) => item.slug === normalized)
+      if (!route) {
+        throw Object.assign(new Error('Shuttle route not found'), { code: 'INVALID_INPUT' as const })
+      }
+      const supported = getSupportedSelectionDirections(route.direction)
+      if (!supported.includes(direction)) {
+        throw Object.assign(
+          new Error(
+            locale === 'ar'
+              ? 'الاتجاه المحدد غير مدعوم لهذا المسار.'
+              : 'The selected travel direction is not supported for this route.',
+          ),
+          { code: 'INVALID_INPUT' as const },
+        )
+      }
+      return getMockDeparturesForRoute(locale, route, direction)
+    }, options)
+  }
+
+  buildSelectionSummary(
+    locale: Locale,
+    input: ShuttleSelectionInput,
+    options?: ShuttleRequestOptions,
+  ): Promise<ShuttleResult<ShuttleSelectionSummary>> {
+    const normalized = input.routeSlug.trim().toLowerCase()
+    return this.run(() => {
+      const route = getShuttleRoutes(locale).find((item) => item.slug === normalized)
+      if (!route) {
+        throw Object.assign(new Error('Shuttle route not found'), { code: 'INVALID_INPUT' as const })
+      }
+
+      const passengerCheck = validateShuttlePassengerCount(input.passengers, locale)
+      if (!passengerCheck.valid) {
+        throw Object.assign(new Error(passengerCheck.message), { code: 'INVALID_INPUT' as const })
+      }
+
+      const supported = getSupportedSelectionDirections(route.direction)
+      if (!supported.includes(input.direction)) {
+        throw Object.assign(
+          new Error(
+            locale === 'ar'
+              ? 'الاتجاه المحدد غير مدعوم لهذا المسار.'
+              : 'The selected travel direction is not supported for this route.',
+          ),
+          { code: 'INVALID_INPUT' as const },
+        )
+      }
+
+      const departures = getMockDeparturesForRoute(locale, route, input.direction)
+      const selectedDeparture = departures.find((slot) => slot.id === input.departureId)
+      if (!selectedDeparture) {
+        throw Object.assign(
+          new Error(
+            locale === 'ar'
+              ? 'يرجى اختيار موعد مغادرة تجريبي متاح قبل معاينة الملخص.'
+              : 'Select an available mock departure before generating an indicative summary.',
+          ),
+          { code: 'INVALID_INPUT' as const },
+        )
+      }
+
+      if (selectedDeparture.availability !== 'preview_available') {
+        throw Object.assign(
+          new Error(
+            locale === 'ar'
+              ? 'موعد المغادرة المختار غير متوفر في المعاينة. يرجى اختيار موعد آخر.'
+              : 'The selected mock departure is unavailable in preview. Please choose another departure time.',
+          ),
+          { code: 'DEPARTURE_UNAVAILABLE' as const },
+        )
+      }
+
+      const isSwappedReturn = route.direction === 'bidirectional' && input.direction === 'to_airport'
+      return {
+        routeId: route.id,
+        routeSlug: route.slug,
+        routeCode: route.code,
+        routeName: route.name,
+        direction: input.direction,
+        directionLabel: getSelectionDirectionLabel(locale, input.direction),
+        pickupPoint: isSwappedReturn ? route.dropoffPoint : route.pickupPoint,
+        dropoffPoint: isSwappedReturn ? route.pickupPoint : route.dropoffPoint,
+        departureId: selectedDeparture.id,
+        departureTime: selectedDeparture.time,
+        boardingBay: selectedDeparture.boardingBay,
+        durationLabel: route.durationLabel,
+        passengers: passengerCheck.count,
+        indicativeUnitFareAed: route.indicativeFareAed,
+        indicativeTotalFareAed: route.indicativeFareAed * passengerCheck.count,
+        currency: 'AED',
+        isMockData: true,
+        previewDisclaimer:
+          locale === 'ar' ? PREVIEW_SUMMARY_DISCLAIMER_AR : PREVIEW_SUMMARY_DISCLAIMER_EN,
+      }
+    }, options)
+  }
 }
 
 /**
@@ -664,6 +924,14 @@ export class PendingLiveShuttleAdapter implements ShuttleDiscoveryAdapter {
   }
 
   listRouteSlugs(): Promise<ShuttleResult<string[]>> {
+    return this.failClosed()
+  }
+
+  getSelectionDepartures(): Promise<ShuttleResult<ShuttleDepartureOption[]>> {
+    return this.failClosed()
+  }
+
+  buildSelectionSummary(): Promise<ShuttleResult<ShuttleSelectionSummary>> {
     return this.failClosed()
   }
 }

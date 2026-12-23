@@ -205,6 +205,7 @@ Detailed verification evidence is recorded in [verification-fe-005.md](verificat
 ## ADM-005 — Shuttle Operations Foundation (`feature/adm-005-shuttle-operations`)
 
 See task-specific verification evidence in [adm-005-shuttle-operations-evidence.md](adm-005-shuttle-operations-evidence.md).
+
 ## WP-004 — Booking Contract Foundation
 
 Draft-only contract and pure snapshot value objects. No endpoint is registered. Shuttle selection, lounge selection and staff fulfillment surfaces remain owned by FE-006, FE-007 and ADM-006 respectively; shared contract/docs edits should be rebased and reviewed by those PR owners. CI changes are coordinated through the existing workflow and do not alter frontend behavior.
@@ -212,3 +213,7 @@ Draft-only contract and pure snapshot value objects. No endpoint is registered. 
 `composer test`: 30 tests / 148 assertions. `composer validate --strict` and `composer audit --locked` pass. `npm run check`: pass, 39 tests. `npm run build`: pass, Next.js and Angular. Local `composer standards` is blocked by tracked CRLF line endings; hosted CI must provide the full standards result.
 
 Pending Operations/provider approval: capacity fields and party rules, hold TTL and expiry release, cancellation eligibility, authoritative timezone, service eligibility, fare/tax composition, idempotency retention/replay behavior, and provider error mapping. No approved business rules are inferred by this draft.
+
+## FE-006 — Shuttle Selection Preview (`feature/fe-006-shuttle-selection`)
+
+See task-specific verification record in [fe-006-shuttle-selection.md](fe-006-shuttle-selection.md).

@@ -2,6 +2,7 @@ import type { GetServerSideProps } from 'next'
 import Head from 'next/head'
 import Link from 'next/link'
 import { ArrowRightIcon, BusIcon, ClockIcon, DirhamIcon, MapPinIcon } from '@/components/icons'
+import { ShuttleSelectionPreview } from '@/components/storefront/ShuttleSelectionPreview'
 import { Breadcrumb } from '@/components/ui/Breadcrumb'
 import { LinkButton } from '@/components/ui/Button'
 import { Container } from '@/components/ui/Container'
@@ -260,6 +261,8 @@ export default function ShuttleRouteDetailPage({
                   ))}
                 </ol>
               </div>
+
+              <ShuttleSelectionPreview locale={locale} route={route} isMockData={isMockData} />
             </div>
 
             {/* Right column: Indicative fare & Route summary */}
@@ -323,7 +326,13 @@ export default function ShuttleRouteDetailPage({
                 {route.disclaimer}
               </div>
 
-              <div className="mt-5">
+              <div className="mt-5 space-y-2.5">
+                <a
+                  href="#shuttle-selection-preview"
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-full bg-brand-700 px-5 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-brand-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-700"
+                >
+                  {isArabic ? 'معاينة اختيار الرحلة' : 'Preview shuttle selection'}
+                </a>
                 <LinkButton
                   href="/services/shuttle"
                   variant="outline"
