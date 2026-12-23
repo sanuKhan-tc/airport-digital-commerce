@@ -20,7 +20,8 @@ The WP-003 staff order read contract is proposed in [orders-v1.yaml](orders-v1.y
 | Public storefront catalog GraphQL | WPGraphQL/WooGraphQL | Installed plugin versions, introspected schema and verified product types, variations and taxonomy; local test site currently has neither GraphQL plugin |
 | Catalog compliance | Legal/Operations + backend | Approved alcohol eligibility, age, destination and quantity policy by airport |
 | Cart | WooGraphQL or Store API | Session header, rotation, mutation behavior and isolation |
-| Booking | Custom service | Slots, capacity, hold expiry, release and confirmation |
+| Booking | Custom service | Slots, capacity, hold expiry, release and confirmation (see [shuttle-operations-contract-plan.md](shuttle-operations-contract-plan.md)) |
+| Shuttle operations | WordPress + fleet/booking services | Read-only route/schedule/vehicle schemas, airport-local timezone authority, role capabilities, and future dispatch mutation audit rules (see [shuttle-operations-contract-plan.md](shuttle-operations-contract-plan.md)) |
 | Checkout | Integration layer | Idempotency, totals, stock and reservation coordination |
 | Payment | Payment provider | Hosted session, verified webhook and reconciliation |
 | Accounts | Identity service | Login, recovery, authorization and privacy rules |

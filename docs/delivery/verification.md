@@ -201,3 +201,7 @@ See dedicated verification record in [fe-004-shuttle-discovery.md](fe-004-shuttl
 ## FE-005 — Airport Lounge Discovery (`feature/fe-005-lounge-discovery`)
 
 Detailed verification evidence is recorded in [verification-fe-005.md](verification-fe-005.md) and integration gaps in [lounge-discovery-integration-gaps.md](../contracts/lounge-discovery-integration-gaps.md).
+
+## ADM-005 — Shuttle Operations Foundation (`feature/adm-005-shuttle-operations`)
+
+See task-specific verification evidence in [adm-005-shuttle-operations-evidence.md](adm-005-shuttle-operations-evidence.md).
