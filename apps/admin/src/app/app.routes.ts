@@ -28,6 +28,21 @@ export function ordersRouteMatcher(segments: UrlSegment[]): UrlMatchResult | nul
   return null;
 }
 
+export function staffUsersRouteMatcher(segments: UrlSegment[]): UrlMatchResult | null {
+  if (segments.length === 2 && segments[0].path === 'management' && segments[1].path === 'user') {
+    return { consumed: segments };
+  }
+  if (
+    segments.length === 3 &&
+    segments[0].path === 'management' &&
+    segments[1].path === 'user' &&
+    /^\d+$/.test(segments[2].path)
+  ) {
+    return { consumed: segments, posParams: { id: segments[2] } };
+  }
+  return null;
+}
+
 export const routes: Routes = [
   {
     path: '',
@@ -36,7 +51,7 @@ export const routes: Routes = [
     data: { title: 'Dashboard' }
   },
   {
-    path: 'management/user',
+    matcher: staffUsersRouteMatcher,
     component: StaffUsersPageComponent,
     data: { title: 'Staff Users' }
   },

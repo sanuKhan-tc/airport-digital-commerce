@@ -8,6 +8,7 @@
 | ADM-001 Angular Admin Foundation | Implemented | `feature/adm-001-angular-shell`: reusable standalone UI components, 7 staff routes, WP REST nonce session adapter, tests and build verified |
 | ADM-002 Staff Catalog Read Management | Implemented | `feature/adm-002-catalog-management`: Zayed V2 branded catalog view, search/category/brand/stock filters, sortable paginated table, deep-linked read-only detail drawer, typed WP-002 adapter, loading/empty/error/permission-unavailable states, unit & browser E2E verified |
 | ADM-003 Staff Order Management | Implemented | `feature/adm-003-order-management`: read-only order queue & `/app/staff/orders/:id` detail drawer, WP-003 ready typed REST adapter, search/status/sort/pagination, loading/empty/error/not-found/permission-denied states, inert modal focus management, unit & browser E2E verified |
+| ADM-004 Staff Users Management Foundation | Implemented | `feature/adm-004-staff-users`: read-only `/app/staff/management/user` & `:id` drawer, fail-closed WP boundary, synthetic preview mocks; see [adm-004-staff-users.md](adm-004-staff-users.md) |
 | P0-04 WordPress capability boundary | Implemented, staging verification pending | plugins/airport-commerce |
 | P0-05 Architecture and delivery documentation | Implemented | docs/ |
 | P0-06 Automated checks | Implemented | scripts/ and CI workflow |
