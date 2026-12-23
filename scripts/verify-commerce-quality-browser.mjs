@@ -185,13 +185,21 @@ async function run() {
     await cdp.eval(`Array.from(document.querySelectorAll('button')).find((b) => b.textContent.includes('Continue to collection preferences'))?.click()`);
     await waitForCondition(`document.activeElement?.id === 'checkout-step2-heading'`);
 
-    // Keyboard ArrowDown switches radio option and moves focus
+    // Roving tabIndex: only one radio participates in Tab order before and after ArrowDown
+    const initialRoving = await cdp.eval(`(() => ({
+      firstTab: document.querySelector('[data-pickup-option="terminal_a_arrivals"]')?.tabIndex,
+      secondTab: document.querySelector('[data-pickup-option="terminal_a_departures"]')?.tabIndex
+    }))()`);
+    assert.equal(initialRoving.firstTab, 0, 'First radio should be the single initial tab stop');
+    assert.equal(initialRoving.secondTab, -1, 'Unselected second radio must be tabIndex=-1');
+
+    // Keyboard ArrowDown switches radio option, roving tabIndex, and moves focus
     await cdp.eval(`(() => {
       const first = document.querySelector('[data-pickup-option="terminal_a_arrivals"]');
       first.focus();
       first.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true }));
     })()`);
-    await waitForCondition(`document.activeElement?.getAttribute('data-pickup-option') === 'terminal_a_departures' && document.activeElement?.getAttribute('aria-checked') === 'true'`);
+    await waitForCondition(`document.activeElement?.getAttribute('data-pickup-option') === 'terminal_a_departures' && document.activeElement?.getAttribute('aria-checked') === 'true' && document.querySelector('[data-pickup-option="terminal_a_departures"]')?.tabIndex === 0 && document.querySelector('[data-pickup-option="terminal_a_arrivals"]')?.tabIndex === -1`);
 
     await cdp.eval(`document.querySelector('input[type="checkbox"]')?.click()`);
     await cdp.eval(`Array.from(document.querySelectorAll('button')).find((b) => b.textContent.includes('Complete mock preview'))?.click()`);

@@ -51,6 +51,7 @@ test('FE-012 verifies keyboard focus hooks, radiogroup semantics, mobile button 
   assert.match(buttonStyles, /max-w-full/)
   assert.match(appSrc, /router\.asPath\.split\('\?'\)\[0\]/)
   assert.match(checkoutSrc, /role="radiogroup"/)
+  assert.match(checkoutSrc, /tabIndex=\{isTabStop \? 0 : -1\}/)
   assert.match(checkoutSrc, /step2HeadingRef\.current\?\.focus\(\)/)
   assert.match(checkoutSrc, /confirmHeadingRef\.current\?\.focus\(\)/)
   assert.match(shuttleSrc, /summaryHeadingRef\.current\?\.focus\(\)/)

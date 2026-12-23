@@ -630,21 +630,28 @@ export function CheckoutPreview({
                   >
                     {(['terminal_a_arrivals', 'terminal_a_departures'] as const).map((option, idx, list) => {
                       const isSelected = pickupWindow === option
+                      const isTabStop = pickupWindow ? isSelected : idx === 0
                       return (
                         <button
                           key={option}
                           type="button"
                           role="radio"
                           aria-checked={isSelected}
+                          tabIndex={isTabStop ? 0 : -1}
                           data-pickup-option={option}
                           onClick={() => {
                             setPickupWindow(option)
                             setValidationError(null)
                           }}
                           onKeyDown={(e) => {
-                            if (e.key === 'ArrowDown' || e.key === 'ArrowRight' || e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+                            const isForward =
+                              e.key === 'ArrowDown' || (isArabic ? e.key === 'ArrowLeft' : e.key === 'ArrowRight')
+                            const isBackward =
+                              e.key === 'ArrowUp' || (isArabic ? e.key === 'ArrowRight' : e.key === 'ArrowLeft')
+                            if (isForward || isBackward) {
                               e.preventDefault()
-                              const nextIdx = (idx + 1) % list.length
+                              const delta = isForward ? 1 : -1
+                              const nextIdx = (idx + delta + list.length) % list.length
                               const nextOption = list[nextIdx]
                               setPickupWindow(nextOption)
                               setValidationError(null)
