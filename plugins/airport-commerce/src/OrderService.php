@@ -8,11 +8,11 @@ final class OrderService {
 		}
 
 		$args = array(
-			'type'     => 'shop_order',
-			'limit'    => 100,
-			'orderby'  => 'date',
-			'order'    => 'DESC',
-			'return'   => 'objects',
+			'type'    => 'shop_order',
+			'limit'   => 100,
+			'orderby' => 'date',
+			'order'   => 'DESC',
+			'return'  => 'objects',
 		);
 		if ( '' !== $search ) {
 			$args['s'] = $search;
