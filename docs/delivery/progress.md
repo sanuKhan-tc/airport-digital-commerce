@@ -30,6 +30,7 @@
 | WP-003 Staff Order Read API | Implemented; live WooCommerce/HPOS verification pending | Merged [PR #13](https://github.com/sanuKhan-tc/airport-digital-commerce/pull/13); protected HPOS-aware WooCommerce CRUD read endpoints, per-order authorization, and [verification evidence](verification.md#wp-003--staff-order-read-api) |
 | OPS-001 WordPress Integration Verification | In progress — partial local evidence; authenticated checks blocked | [OPS-001 verification](verification.md#ops-001--wordpress-integration-verification): local XAMPP environment discovered, read-only multisite/GraphQL inspection and anonymous REST/cache probes recorded; authorized session, synthetic CRUD/order fixtures, HPOS and disposable upgrade checks remain pending |
 | WP-004 Booking Contract Foundation | In progress; provider and Operations decisions pending | Draft [booking-v1](../contracts/booking-v1.yaml); no live routes, payment or booking mutations enabled |
+| WP-005 Airport Cart Session Foundation | In progress; session provider decisions pending | Draft [cart-v1](../contracts/cart-v1.yaml), server-scoped domain models and validation tests; no live session/cart endpoints |
 
 ## Verification log
 

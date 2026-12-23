@@ -33,3 +33,7 @@ Do not invent GraphQL fields or mutations. Capture schema versions and sanitized
 
 `booking-v1.yaml` and [draft semantics](booking-v1-decisions.md) propose a shuttle/lounge availability and capacity-hold boundary. They are not an approved provider API and have no live implementation. Hold lifetime, capacity model, cancellation eligibility and provider-specific idempotency retention require Operations/provider approval.
 
+## Cart v1 (draft)
+
+`cart-v1.yaml` is a draft server-authoritative single-airport cart contract. Session, CSRF, expiry and idempotency boundaries are in [cart-v1-security.md](cart-v1-security.md). No live session or cart endpoint is enabled.
+

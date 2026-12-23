@@ -225,3 +225,8 @@ Pending Operations/provider approval: capacity fields and party rules, hold TTL 
 ## FE-006 — Shuttle Selection Preview (`feature/fe-006-shuttle-selection`)
 
 See task-specific verification record in [fe-006-shuttle-selection.md](fe-006-shuttle-selection.md).
+## WP-005 — Airport Cart Session Foundation
+
+Draft contract and pure domain validation only. No session persistence, REST route, cart mutation, checkout, payment or live reservation is enabled. Provider-dependent service hold validation is fail-closed and requires approved WP-004 provider semantics. Session store, cookie lifetime, CSRF and idempotency-retention details remain deployment/platform decisions.
+
+`composer test`: 31 tests / 153 assertions; `composer validate --strict` and `composer audit --locked` pass. Local `composer standards` is blocked by tracked CRLF line endings. npm checks and hosted CI pending.

@@ -1,0 +1,47 @@
+openapi: 3.1.0
+info:
+  title: Proposed Airport Cart Session Boundary
+  version: 1.0.0-draft
+  description: Draft contract only; no live cart endpoints or session persistence are enabled.
+paths:
+  /cart/v1/session:
+    get:
+      operationId: getAirportCart
+      description: Read the server-managed cart scoped to the active trusted airport child site.
+      responses:
+        '200': { description: Airport-scoped cart and server price snapshots; private, no-store. }
+  /cart/v1/lines:
+    post:
+      operationId: addAirportCartLine
+      description: Draft only. Accept product/service references and quantity; ignore browser airport, price, currency and totals. Server resolves current site, catalog price and service hold validity.
+      responses:
+        '200': { description: Updated authoritative cart; private, no-store. }
+        '400': { description: Invalid quantity or line shape; safe error. }
+        '409': { description: Cross-airport reference, expired hold or inconsistent currency; safe error. }
+        '503': { description: Catalog/provider unavailable; safe error. }
+components:
+  schemas:
+    PriceSnapshot:
+      type: object
+      required: [amount, currency, quotedAt]
+      properties:
+        amount: { type: string, pattern: '^[0-9]+(\.[0-9]+)?$' }
+        currency: { type: string, pattern: '^[A-Z]{3}$' }
+        quotedAt: { type: string, format: date-time }
+    CartLine:
+      type: object
+      required: [type, reference, quantity, price]
+      properties:
+        type: { type: string, enum: [product, shuttle, lounge] }
+        reference: { type: string, minLength: 1 }
+        quantity: { type: integer, minimum: 1 }
+        price: { $ref: '#/components/schemas/PriceSnapshot', description: Response only; never accepted as authoritative request data. }
+        holdReference: { type: string, description: Required for service lines after provider approval. }
+        holdExpiresAt: { type: string, format: date-time }
+    Cart:
+      type: object
+      required: [airportSiteId, currency, lines]
+      properties:
+        airportSiteId: { type: integer, minimum: 1, description: Server-derived active child site. }
+        currency: { type: string, pattern: '^[A-Z]{3}$', description: Server-derived and consistent across all lines. }
+        lines: { type: array, items: { $ref: '#/components/schemas/CartLine' } }

@@ -1,5 +1,8 @@
 <?php
 use AirportCommerce\AuditLogger;
+use AirportCommerce\AirportCart;
+use AirportCommerce\CartLine;
+use AirportCommerce\CartPriceSnapshot;
 use AirportCommerce\BookingAvailabilitySnapshot;
 use AirportCommerce\BookingPriceSnapshot;
 use AirportCommerce\CatalogService;
@@ -14,6 +17,27 @@ use AirportCommerce\Schema;
 use PHPUnit\Framework\TestCase;
 
 final class FoundationTest extends TestCase {
+	public function test_cart_rejects_cross_airport_bad_quantity_expired_hold_and_currency_mismatch() {
+		$now   = new DateTimeImmutable( '2026-12-23T10:00:00+04:00' );
+		$price = new CartPriceSnapshot( '25.00', 'AED', $now );
+		$cart  = new AirportCart( 7, 'AED' );
+		self::assertCount( 1, $cart->with_line( new CartLine( 7, 'product', '42', 1, $price ), $now )->lines );
+		self::assertInvalidCartOperation( static function () use ( $cart, $price, $now ) { $cart->with_line( new CartLine( 8, 'product', '42', 1, $price ), $now ); } );
+		self::assertInvalidCartOperation( static function () use ( $price ) { new CartLine( 7, 'product', '42', 0, $price ); } );
+		self::assertInvalidCartOperation( static function () use ( $cart, $price, $now ) { $cart->with_line( new CartLine( 7, 'shuttle', 'trip-1', 1, $price, 'hold-1', $now ), $now ); } );
+		self::assertInvalidCartOperation( static function () use ( $cart, $now ) { $cart->with_line( new CartLine( 7, 'product', '43', 1, new CartPriceSnapshot( '10.00', 'USD', $now ) ), $now ); } );
+	}
+
+	private static function assertInvalidCartOperation( $operation ) {
+		try {
+			$operation();
+		} catch ( InvalidArgumentException $error ) {
+			self::assertNotSame( '', $error->getMessage() );
+			return;
+		}
+		self::fail( 'Invalid cart operation was accepted.' );
+	}
+
 	public function test_booking_snapshots_validate_only_shared_shape_and_server_price_fields() {
 		$quoted = new DateTimeImmutable( '2026-12-23T10:00:00+04:00' );
 		$price  = new BookingPriceSnapshot( '125.00', 'AED', $quoted );
