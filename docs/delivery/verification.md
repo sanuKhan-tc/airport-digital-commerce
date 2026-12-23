@@ -111,6 +111,10 @@ The local WordPress core lives under `C:\xampp\htdocs\airport-commerce-test` and
 
 Detailed verification evidence and required backend contract are recorded in [adm-004-staff-users.md](adm-004-staff-users.md).
 
+## ADM-006 — Category Fulfillment Preview (`feature/adm-006-category-fulfillment`)
+
+Detailed verification evidence and pending backend contract are recorded in [adm-006-category-fulfillment.md](adm-006-category-fulfillment.md).
+
 ## FE-001 — Storefront Design System and Homepage (`feature/fe-001-storefront-homepage`)
 
 | Check | Result |

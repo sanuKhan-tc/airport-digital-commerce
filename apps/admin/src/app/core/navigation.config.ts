@@ -44,7 +44,8 @@ export const STAFF_NAV_SECTIONS: readonly NavSection[] = [
     label: 'Main Menu',
     items: [
       { label: 'Dashboard', route: '/', icon: 'dashboard', exact: true },
-      { label: 'Orders', route: '/orders', icon: 'orders' }
+      { label: 'Orders', route: '/orders', icon: 'orders' },
+      { label: 'Fulfillment', route: '/fulfillment', icon: 'products' }
     ]
   },
   {
