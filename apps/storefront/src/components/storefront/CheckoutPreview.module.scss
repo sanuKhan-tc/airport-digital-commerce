@@ -1,0 +1,183 @@
+.hero {
+  position: relative;
+  overflow: hidden;
+  padding: 6.5rem 0 2.5rem;
+  color: #fff;
+  background:
+    radial-gradient(ellipse 80% 60% at 15% 20%, rgb(46 118 96 / 0.35), transparent 55%),
+    var(--color-brand-950, #002a26);
+
+  @media (min-width: 768px) {
+    padding: 7.75rem 0 3rem;
+  }
+}
+
+.stepper {
+  display: grid;
+  grid-template-columns: repeat(1, minmax(0, 1fr));
+  gap: 0.75rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+
+  @media (min-width: 640px) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.stepItem {
+  display: flex;
+  align-items: center;
+  gap: 0.65rem;
+  border-radius: 0.75rem;
+  border: 1px solid var(--color-line-200, #e3ecea);
+  background: var(--color-surface, #fff);
+  padding: 0.75rem 1rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-ink-600, #465755);
+}
+
+.stepItemActive {
+  border-color: var(--color-brand-700, #005850);
+  background: var(--color-brand-50, #edf7f5);
+  color: var(--color-brand-900, #00332e);
+}
+
+.stepItemDone {
+  border-color: #136841;
+  background: #e6f5ee;
+  color: #136841;
+}
+
+.stepNum {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 999px;
+  background: var(--color-line-200, #e3ecea);
+  font-size: 0.75rem;
+  font-weight: 700;
+  flex-shrink: 0;
+}
+
+.stepItemActive .stepNum {
+  background: var(--color-brand-700, #005850);
+  color: #fff;
+}
+
+.stepItemDone .stepNum {
+  background: #136841;
+  color: #fff;
+}
+
+.layoutGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.75rem;
+
+  > * {
+    min-width: 0;
+  }
+
+  @media (min-width: 1024px) {
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 0.85fr);
+    align-items: start;
+  }
+}
+
+.panel {
+  border-radius: var(--radius-card, 0.875rem);
+  border: 1px solid var(--color-line-200, #e3ecea);
+  background: var(--color-surface, #fff);
+  padding: 1.25rem;
+
+  @media (min-width: 640px) {
+    padding: 1.5rem;
+  }
+}
+
+.lineRow {
+  border-radius: 0.75rem;
+  border: 1px solid var(--color-line-200, #e3ecea);
+  background: var(--color-surface, #fff);
+  padding: 1rem;
+}
+
+.lineRowBlocked {
+  border-style: dashed;
+  border-color: #d97706;
+  background: #fffbeb;
+}
+
+.statusPill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 0.2rem 0.65rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.statusAvailable {
+  background: #e6f5ee;
+  color: #136841;
+}
+
+.statusExpired {
+  background: #fef4d7;
+  color: #8a5a00;
+}
+
+.statusUnavailable {
+  background: #fdecec;
+  color: #a62626;
+}
+
+.optionCard {
+  display: block;
+  width: 100%;
+  text-align: start;
+  border-radius: 0.75rem;
+  border: 1.5px solid var(--color-line-200, #e3ecea);
+  background: var(--color-surface, #fff);
+  padding: 0.9rem 1rem;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+
+  &:hover {
+    border-color: var(--color-brand-500, #158577);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-brand-700, #005850);
+    outline-offset: 2px;
+  }
+}
+
+.optionCardSelected {
+  border-color: var(--color-brand-700, #005850);
+  background: var(--color-brand-50, #edf7f5);
+  box-shadow: 0 0 0 1px var(--color-brand-700, #005850);
+}
+
+.summaryCard {
+  border-radius: var(--radius-card, 0.875rem);
+  border: 1px solid var(--color-line-200, #e3ecea);
+  background: var(--color-surface-muted, #f7fafa);
+  padding: 1.25rem;
+
+  @media (min-width: 640px) {
+    padding: 1.5rem;
+  }
+}
+
+.confirmationBanner {
+  border-radius: var(--radius-card, 0.875rem);
+  border: 1.5px solid #136841;
+  background: #e6f5ee;
+  padding: 1.25rem;
+}

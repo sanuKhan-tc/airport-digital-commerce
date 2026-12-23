@@ -245,3 +245,7 @@ Draft-only checkout contract and isolated `CheckoutAttempt` validation. It binds
 ## FE-008 — Mixed Cart Preview (`feature/fe-008-mixed-cart`)
 
 See task-specific verification record in [fe-008-mixed-cart.md](fe-008-mixed-cart.md).
+
+## FE-009 — Checkout Preview (`feature/fe-009-checkout-preview`)
+
+See task-specific verification record in [fe-009-checkout-preview.md](fe-009-checkout-preview.md).

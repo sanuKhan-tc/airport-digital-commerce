@@ -65,3 +65,5 @@ jobs:
         run: node scripts/verify-lounge-selection-browser.mjs
       - name: Run FE-008 mixed cart preview browser regression tests
         run: node scripts/verify-mixed-cart-browser.mjs
+      - name: Run FE-009 checkout preview browser regression tests
+        run: node scripts/verify-checkout-preview-browser.mjs
