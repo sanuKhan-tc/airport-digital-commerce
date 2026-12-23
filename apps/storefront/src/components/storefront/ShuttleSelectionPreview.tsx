@@ -4,6 +4,7 @@ import { BusIcon, ClockIcon, DirhamIcon } from '@/components/icons'
 import { Button, LinkButton } from '@/components/ui/Button'
 import { StatePanel } from '@/components/ui/StatePanel'
 import { Typography } from '@/components/ui/Typography'
+import { buildShuttleCartLineId } from '@/lib/adapters/mixed-cart-adapter'
 import { usePreviewCart } from '@/lib/context/PreviewCartContext'
 import {
   DEFAULT_SHUTTLE_TIMEOUT_MS,
@@ -630,7 +631,11 @@ export function ShuttleSelectionPreview({
                   onClick={() => {
                     const outcome = addPreviewItem(
                       {
-                        id: `cart-shuttle-${summary.routeSlug}`,
+                        id: buildShuttleCartLineId(
+                          summary.routeSlug,
+                          summary.direction,
+                          summary.departureId,
+                        ),
                         kind: 'shuttle',
                         kindLabel: isArabic ? 'حافلة المطار إكسبريس' : 'Airport Shuttle',
                         airportCode: 'AUH',

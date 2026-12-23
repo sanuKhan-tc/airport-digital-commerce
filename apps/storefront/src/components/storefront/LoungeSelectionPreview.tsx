@@ -6,6 +6,7 @@ import { Button, LinkButton } from '@/components/ui/Button'
 import { Container } from '@/components/ui/Container'
 import { StatePanel } from '@/components/ui/StatePanel'
 import { Typography } from '@/components/ui/Typography'
+import { buildLoungeCartLineId } from '@/lib/adapters/mixed-cart-adapter'
 import { usePreviewCart } from '@/lib/context/PreviewCartContext'
 import type { LoungeDetail } from '@/lib/adapters/lounge-adapter'
 import {
@@ -572,26 +573,24 @@ export function LoungeSelectionPreview({
                     variant="primary"
                     data-testid="lounge-add-preview-cart"
                     onClick={() => {
-                      const unitPrice =
-                        indicativeSummary.totalGuests > 0
-                          ? Math.round(
-                              indicativeSummary.indicativeTotalAed / indicativeSummary.totalGuests,
-                            )
-                          : indicativeSummary.indicativeTotalAed
                       const outcome = addPreviewItem(
                         {
-                          id: `cart-lounge-${lounge.slug}`,
+                          id: buildLoungeCartLineId(
+                            lounge.slug,
+                            indicativeSummary.visitDate,
+                            indicativeSummary.optionId,
+                          ),
                           kind: 'lounge',
                           kindLabel: isArabic ? 'صالة المطار' : 'Airport Lounge',
                           airportCode: 'AUH',
                           title: indicativeSummary.loungeName,
                           subtitle: `${indicativeSummary.optionTitle} · ${indicativeSummary.visitDate}`,
                           href: `/services/lounges/${lounge.slug}`,
-                          unitPriceAed: unitPrice,
+                          unitPriceAed: indicativeSummary.indicativeUnitPriceAed,
                           currency: 'AED',
                           quantity: indicativeSummary.totalGuests,
                           minQuantity: 1,
-                          maxQuantity: 6,
+                          maxQuantity: MAX_TOTAL_GUESTS,
                           unitLabel: isArabic ? 'ضيف' : 'guest',
                           status: 'preview_available',
                           statusLabel: isArabic ? 'متوفر في المعاينة' : 'Mock Available',

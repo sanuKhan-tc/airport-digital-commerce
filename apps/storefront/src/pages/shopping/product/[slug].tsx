@@ -10,6 +10,7 @@ import { Container } from '@/components/ui/Container'
 import { StatePanel } from '@/components/ui/StatePanel'
 import { Typography } from '@/components/ui/Typography'
 import { ProductCard } from '@/components/storefront/ProductCard'
+import { buildProductCartLineId } from '@/lib/adapters/mixed-cart-adapter'
 import { usePreviewCart } from '@/lib/context/PreviewCartContext'
 import { getStockLabel } from '@/lib/adapters/catalog-adapter'
 import {
@@ -329,7 +330,7 @@ export default function ProductDetailPage({
                     onClick={() => {
                       const outcome = addPreviewItem(
                         {
-                          id: `cart-prod-${product.slug}`,
+                          id: buildProductCartLineId(product.slug),
                           kind: 'product',
                           kindLabel: isArabic ? 'منتج سوق حرة' : 'Duty-Free Retail',
                           airportCode: 'AUH',

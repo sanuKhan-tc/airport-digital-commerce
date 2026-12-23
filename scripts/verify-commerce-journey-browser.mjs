@@ -179,12 +179,16 @@ async function run() {
     // 1. Product Detail -> Add to preview cart -> client-side link to /cart
     await waitForCondition(`document.readyState === 'complete' && Boolean(document.querySelector('[data-testid="pdp-add-preview-cart"]'))`);
     await new Promise((r) => setTimeout(r, 800));
+    const productPrice = Number(
+      (await cdp.eval(`document.querySelector('strong.inline-flex')?.textContent || ''`)).replace(/[^0-9]/g, ''),
+    );
+    assert.ok(productPrice > 0, `Expected positive PDP price, got ${productPrice}`);
     await cdp.eval(`document.querySelector('[data-testid="pdp-add-preview-cart"]')?.click()`);
     await waitForCondition(`Boolean(document.querySelector('[data-testid="pdp-cart-feedback"]'))`);
     await cdp.eval(`document.querySelector('[data-testid="pdp-view-preview-cart"]')?.click()`);
     await waitForCondition(`window.location.pathname === '/cart' && document.querySelectorAll('[data-cart-item-id]').length === 1 && Boolean(document.querySelector('[data-cart-item-kind="product"]'))`);
 
-    // 2. Client-side navigate to Shuttle route detail -> preview summary -> Add shuttle to cart
+    // 2. Client-side navigate to Shuttle route detail -> add outbound twice (combines qty 2), then add return direction (distinct line!)
     await cdp.eval(`window.next.router.push('/services/shuttle/auh-abu-dhabi-city')`);
     await waitForCondition(`window.location.pathname === '/services/shuttle/auh-abu-dhabi-city' && Boolean(document.querySelector('#shuttle-selection-preview'))`);
     await new Promise((r) => setTimeout(r, 400));
@@ -192,27 +196,83 @@ async function run() {
     await waitForCondition(`Boolean(document.querySelector('[data-testid="shuttle-add-preview-cart"]'))`);
     await cdp.eval(`document.querySelector('[data-testid="shuttle-add-preview-cart"]')?.click()`);
     await waitForCondition(`Boolean(document.querySelector('[data-testid="shuttle-cart-feedback"]'))`);
+    // Identical outbound selection added again -> must combine into qty 2 on the same shuttle line
+    await cdp.eval(`document.querySelector('[data-testid="shuttle-add-preview-cart"]')?.click()`);
 
-    // 3. Client-side navigate to Lounge detail -> wait for indicative summary -> Add lounge to cart -> View cart
+    // Switch direction to To Terminal A on the SAME route -> must create a second distinct shuttle line
+    await cdp.eval(`document.querySelector('[data-direction-option="to_airport"]')?.click()`);
+    await waitForCondition(`document.querySelector('[data-direction-option="to_airport"]')?.getAttribute('aria-pressed') === 'true' && document.body.innerText.includes('Return Bay')`);
+    await cdp.eval(`Array.from(document.querySelectorAll('#shuttle-selection-preview button')).find((b) => b.textContent.includes('Preview indicative summary'))?.click()`);
+    await waitForCondition(`Boolean(document.querySelector('[data-testid="shuttle-add-preview-cart"]')) && document.querySelector('[data-testid="shuttle-indicative-summary"]').textContent.includes('To Terminal A')`);
+    await cdp.eval(`document.querySelector('[data-testid="shuttle-add-preview-cart"]')?.click()`);
+
+    // 3. Client-side navigate to Lounge detail -> add standard-3h, then extended-6h (distinct option), then next day standard-3h (distinct date)
     await cdp.eval(`window.next.router.push('/services/lounges/pearl-lounge')`);
     await waitForCondition(`window.location.pathname === '/services/lounges/pearl-lounge' && Boolean(document.querySelector('[data-testid="lounge-add-preview-cart"]'))`);
+    const loungePrice1 = Number(
+      (await cdp.eval(`document.querySelector('[data-testid="indicative-total"]')?.textContent || ''`)).replace(/[^0-9]/g, ''),
+    );
     await cdp.eval(`document.querySelector('[data-testid="lounge-add-preview-cart"]')?.click()`);
     await waitForCondition(`Boolean(document.querySelector('[data-testid="lounge-cart-feedback"]'))`);
+
+    // Select second distinct lounge option (extended-6h) on the SAME lounge & date
+    await cdp.eval(`document.querySelector('[data-testid="lounge-visit-option"][data-option-code="extended-6h"]')?.click()`);
+    await waitForCondition(`document.querySelector('[data-testid="lounge-visit-option"][data-option-code="extended-6h"]')?.getAttribute('aria-checked') === 'true'`);
+    const loungePrice2 = Number(
+      (await cdp.eval(`document.querySelector('[data-testid="indicative-total"]')?.textContent || ''`)).replace(/[^0-9]/g, ''),
+    );
+    assert.notEqual(loungePrice1, loungePrice2, 'Distinct lounge options should have distinct indicative prices');
+    await cdp.eval(`document.querySelector('[data-testid="lounge-add-preview-cart"]')?.click()`);
+
+    // Change visit date (+1 day) and select standard-3h on the SAME lounge -> third distinct lounge line
+    await cdp.eval(`(() => {
+      const input = document.querySelector('input[type="date"]');
+      const d = new Date(input.value + 'T00:00:00Z');
+      d.setUTCDate(d.getUTCDate() + 1);
+      const nextDate = d.toISOString().slice(0, 10);
+      const setter = Object.getOwnPropertyDescriptor(window.HTMLInputElement.prototype, 'value').set;
+      setter.call(input, nextDate);
+      input.dispatchEvent(new Event('input', { bubbles: true }));
+      input.dispatchEvent(new Event('change', { bubbles: true }));
+    })()`);
+    await new Promise((r) => setTimeout(r, 400));
+    await waitForCondition(`Boolean(document.querySelector('[data-testid="lounge-visit-option"][data-option-code="standard-3h"]'))`);
+    await cdp.eval(`document.querySelector('[data-testid="lounge-visit-option"][data-option-code="standard-3h"]')?.click()`);
+    await waitForCondition(`document.querySelector('[data-testid="lounge-visit-option"][data-option-code="standard-3h"]')?.getAttribute('aria-checked') === 'true'`);
+    await cdp.eval(`document.querySelector('[data-testid="lounge-add-preview-cart"]')?.click()`);
     await cdp.eval(`document.querySelector('[data-testid="lounge-view-preview-cart"]')?.click()`);
 
-    // 4. Verify all 3 connected verticals (product + shuttle + lounge) are preserved in /cart with zero browser storage
-    await waitForCondition(`window.location.pathname === '/cart' && document.querySelectorAll('[data-cart-item-id]').length === 3`);
-    const cartState = await cdp.eval(`(() => ({
-      hasProduct: Boolean(document.querySelector('[data-cart-item-kind="product"]')),
-      hasShuttle: Boolean(document.querySelector('[data-cart-item-kind="shuttle"]')),
-      hasLounge: Boolean(document.querySelector('[data-cart-item-kind="lounge"]')),
-      hasMemoryNotice: Boolean(document.querySelector('[data-testid="cart-memory-notice"]')),
-      localStorageLen: window.localStorage.length,
-      sessionStorageLen: window.sessionStorage.length
-    }))()`);
-    assert.equal(cartState.hasProduct, true);
-    assert.equal(cartState.hasShuttle, true);
-    assert.equal(cartState.hasLounge, true);
+    // 4. Verify 6 distinct lines (1 product + 2 shuttle directions + 3 lounge option/date combos) and EXACT indicative total
+    const expectedTotal = productPrice + 40 + 20 + loungePrice1 + loungePrice2 + loungePrice1;
+    await waitForCondition(`window.location.pathname === '/cart' && document.querySelectorAll('[data-cart-item-id]').length === 6`);
+    const cartState = await cdp.eval(`(() => {
+      const shuttles = Array.from(document.querySelectorAll('[data-cart-item-kind="shuttle"]'));
+      const lounges = Array.from(document.querySelectorAll('[data-cart-item-kind="lounge"]'));
+      const outboundQty = shuttles
+        .find((el) => el.getAttribute('data-cart-item-id')?.includes(':from_airport:'))
+        ?.querySelector('input[type="number"]')?.value;
+      const inboundQty = shuttles
+        .find((el) => el.getAttribute('data-cart-item-id')?.includes(':to_airport:'))
+        ?.querySelector('input[type="number"]')?.value;
+      const subtotalRaw = document.querySelector('[data-testid="mixed-cart-subtotal"]')?.textContent || '';
+      return {
+        productCount: document.querySelectorAll('[data-cart-item-kind="product"]').length,
+        shuttleCount: shuttles.length,
+        loungeCount: lounges.length,
+        outboundQty,
+        inboundQty,
+        subtotalNumeric: Number(subtotalRaw.replace(/[^0-9]/g, '')),
+        hasMemoryNotice: Boolean(document.querySelector('[data-testid="cart-memory-notice"]')),
+        localStorageLen: window.localStorage.length,
+        sessionStorageLen: window.sessionStorage.length
+      };
+    })()`);
+    assert.equal(cartState.productCount, 1);
+    assert.equal(cartState.shuttleCount, 2, 'Distinct shuttle directions on same route must be separate cart lines');
+    assert.equal(cartState.loungeCount, 3, 'Distinct lounge options and dates on same lounge must be separate cart lines');
+    assert.equal(cartState.outboundQty, '2', 'Identical shuttle selection must combine quantities');
+    assert.equal(cartState.inboundQty, '1', 'Distinct return shuttle selection must remain separate');
+    assert.equal(cartState.subtotalNumeric, expectedTotal, `Expected exact indicative subtotal ${expectedTotal}, got ${cartState.subtotalNumeric}`);
     assert.equal(cartState.hasMemoryNotice, true);
     assert.equal(cartState.localStorageLen, 0);
     assert.equal(cartState.sessionStorageLen, 0);
