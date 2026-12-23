@@ -26,6 +26,7 @@ final class Plugin {
 		}
 
 		add_action( 'init', array( __CLASS__, 'register_routes' ) );
+		add_filter( 'rest_post_dispatch', array( __CLASS__, 'private_staff_rest_response' ), 10, 3 );
 		add_filter(
 			'query_vars',
 			static function ( $vars ) {
@@ -96,6 +97,17 @@ final class Plugin {
 
 	public static function deactivate() {
 		flush_rewrite_rules();
+	}
+
+	public static function private_staff_rest_response( $response, $server, $request ) {
+		if ( 0 !== stripos( $request->get_route(), '/airport-commerce/v1/staff/' ) ) {
+			return $response;
+		}
+		if ( is_wp_error( $response ) ) {
+			$response = rest_convert_error_to_response( $response );
+		}
+		$response->header( 'Cache-Control', 'private, no-store' );
+		return $response;
 	}
 
 	public static function woocommerce_notice() {

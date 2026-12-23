@@ -150,6 +150,35 @@ The local WordPress core lives under `C:\xampp\htdocs\airport-commerce-test` and
 | Pagination follow-up | Before high-volume rollout, coordinate a versioned contract change with the admin client to use an opaque cursor and `hasMore` instead of exact `total` / `totalPages`. The server can then scan ordered candidate batches only until it has enough authorized orders for the requested page, while retaining per-order `edit_shop_order` checks. Validate cursor stability and behavior under concurrent order changes with HPOS integration tests. |
 | Live WordPress/WooCommerce order integration | Pending — unauthenticated XAMPP REST probe timed out without a response; no staging endpoint is configured. Live HPOS behavior still needs request verification. |
 
+## OPS-001 — WordPress Integration Verification (`test/ops-001-wordpress-integration`)
+
+Evidence recorded 2026-12-23 against the local XAMPP install at `http://localhost:8080`. No settings were changed and no customer/payment data was read or written.
+
+| Area | Result |
+| --- | --- |
+| Environment | PASS — WordPress 7.2 (database schema 64486), PHP 8.2.12, WooCommerce 11.4.1, MariaDB 10.4.32; WordPress Multisite with site IDs 1 (main) and 2 (`/airport-test/`). Airport Commerce 0.2.0 and WooCommerce are network-active. |
+| Site configuration | PASS — `product_brand` is registered on both sites. HPOS is enabled on site 1 and disabled on site 2. Both sites have stored `/app/staff` rewrite rules. Existing sites only were inspected; no child site was created. |
+| Staff route | PASS — anonymous requests to `/app/staff/` and `/airport-test/app/staff/` returned the WordPress login page (HTTP 200). This confirms the anonymous redirect-to-login behavior, not authenticated Angular boot or asset loading. |
+| Anonymous REST security | FAIL on the currently installed merged-master plugin — 18/26 probes passed. All tested endpoints denied no-cookie requests on both sites. Missing-nonce errors from `/staff/me` and catalog endpoints lacked `private, no-store`; order endpoint errors had the headers. The OPS-001 branch adds one shared `rest_post_dispatch` filter and a PHPUnit regression test. The local XAMPP plugin junction still points at the pre-OPS-001 merged-master checkout, so this fix has not been live-installed or re-probed. |
+| Nonce behavior | NOT VERIFIED — the probes sent no cookie with either no nonce or an invalid nonce. Valid-cookie/missing-nonce, invalid authenticated nonce and expired nonce behavior require an authorized synthetic staff session. |
+| Staff Angular assets | NOT VERIFIED — unauthenticated requests stopped at the WordPress login page. |
+| Product/catalog integration | NOT VERIFIED — no authenticated synthetic staff session was available for WooCommerce product creation, catalog REST, category/brand filtering, price, stock or variation checks. |
+| Orders and HPOS | NOT VERIFIED — no authenticated synthetic order fixtures were used. HPOS is enabled on site 1 and disabled on site 2, but order collection/detail behavior, object permissions, pagination totals and cross-site order isolation were not exercised live. Per-order authorization and total filtering remain covered by PHPUnit tests. |
+| Multisite provisioning and upgrade | NOT VERIFIED — existing child-site state and rewrites were read. New-site initialization and plugin upgrade behavior require a disposable local database/site clone; no upgrade or activation was performed on the existing site. |
+| GraphQL discovery | PASS — WPGraphQL, FaustWP and WooGraphQL plugin directories are absent. No plugins were installed or activated; schema capabilities and fields are therefore unavailable to verify. |
+| Repeatable probe | Added `npm run verify:wordpress:integration -- --base-url=http://localhost:8080 --child-prefix=/airport-test`. It performs anonymous staff-route, REST authorization and cache-header checks without credentials or writes. Current merged-master run result: 18 pass / 8 fail, matching the cache-header gap above. |
+| Branch validation | PASS — `composer test` 29 tests / 142 assertions; `composer validate --strict`; `composer audit --locked` (no advisories); PHP lint; `npm run check` (24 tests); `npm run build` (Next.js storefront and Angular admin). Local `composer standards` remains blocked by tracked CRLF files on Windows; full hosted CI is required for WordPress-Extra standards evidence. |
+
+### OPS-001 blockers and next actions
+
+| Blocker | Owner | Next action |
+| --- | --- | --- |
+| Private cache headers missing on staff and catalog permission errors in the installed master plugin | Codex | Merge OPS-001 only after CI passes; then install the branch package into a disposable local clone and rerun the anonymous probe. No production/staging install. |
+| No authenticated synthetic staff session or fixture IDs | Local WordPress administrator + Codex | Create a disposable test account with least-privilege staff and WooCommerce capabilities; rerun valid, missing, invalid and expired nonce, object-permission, CRUD and site-isolation checks. Keep credentials outside Git. |
+| No disposable WordPress database clone | Local WordPress administrator + Codex | Clone the local multisite database and files, then test child-site provisioning and plugin upgrade against synthetic records only. |
+| HPOS order path not exercised | Codex | Run synthetic order collection/detail tests on the clone with HPOS enabled, including authorized-only totals and performance measurements. |
+| GraphQL plugins/schema absent | WordPress platform owner | Provide an authorized environment with installed target versions or sanitized schema artifacts; do not install plugins on shared staging for this task. |
+
 ## FE-003 — Public Catalog Integration Preparation (`feature/fe-003-live-catalog-adapter`)
 
 | Check | Result |

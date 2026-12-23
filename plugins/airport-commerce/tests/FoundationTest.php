@@ -125,6 +125,38 @@ final class FoundationTest extends TestCase {
 		self::assertSame( array( 'id' => 19, 'displayName' => 'Airport Staff' ), $response->data );
 	}
 
+	public function test_all_staff_rest_errors_receive_private_no_store_headers() {
+		foreach ( array( '/airport-commerce/v1/staff/me', '/airport-commerce/v1/staff/catalog/products', '/airport-commerce/v1/staff/orders' ) as $route ) {
+			$request = new class( $route ) {
+				private $route;
+				public function __construct( $route ) { $this->route = $route; }
+				public function get_route() { return $this->route; }
+			};
+			$response = Plugin::private_staff_rest_response( new WP_Error( 'rest_forbidden' ), null, $request );
+			self::assertSame( 'private, no-store', $response->headers['Cache-Control'] );
+		}
+		foreach ( array( '/AIRPORT-COMMERCE/v1/staff/me', '/airport-commerce/V1/STAFF/orders' ) as $route ) {
+			$request = new class( $route ) {
+				private $route;
+				public function __construct( $route ) { $this->route = $route; }
+				public function get_route() { return $this->route; }
+			};
+			$response = Plugin::private_staff_rest_response( new WP_Error( 'rest_forbidden' ), null, $request );
+			self::assertSame( 'private, no-store', $response->headers['Cache-Control'] );
+		}
+
+		$request = new class {
+			public function get_route() { return '/airport-commerce/v1/staff/me'; }
+		};
+		$success = rest_ensure_response( array( 'id' => 19 ) );
+		self::assertSame( 'private, no-store', Plugin::private_staff_rest_response( $success, null, $request )->headers['Cache-Control'] );
+
+		$request = new class {
+			public function get_route() { return '/wp/v2/posts'; }
+		};
+		self::assertInstanceOf( WP_Error::class, Plugin::private_staff_rest_response( new WP_Error( 'other_error' ), null, $request ) );
+	}
+
 	public function test_staff_catalog_routes_require_product_capability_and_no_store() {
 		( new CatalogController() )->register();
 		$routes = array_column( $GLOBALS['airport_test_routes'], 1 );
@@ -250,7 +282,7 @@ final class FoundationTest extends TestCase {
 		$denied = $controller->order( $detail_request );
 		self::assertInstanceOf( WP_Error::class, $denied );
 		self::assertSame( 'staff_order_forbidden', $denied->code );
-		$cached_denial = $GLOBALS['airport_test_filters']['rest_post_dispatch'][0]( $denied, null, new class { public function get_route() { return '/airport-commerce/v1/staff/orders/91'; } } );
+		$cached_denial = Plugin::private_staff_rest_response( $denied, null, new class { public function get_route() { return '/airport-commerce/v1/staff/orders/91'; } } );
 		self::assertSame( 'private, no-store', $cached_denial->headers['Cache-Control'] );
 		$GLOBALS['airport_test_capability_results']['edit_shop_order:91'] = true;
 		self::assertSame( 'A-0091', $controller->order( $detail_request )->data['number'] );
@@ -283,7 +315,7 @@ final class FoundationTest extends TestCase {
 		self::assertSame( 'A-0091', $GLOBALS['airport_test_order_args']['s'] );
 		self::assertSame( array( 'wc-processing' ), $GLOBALS['airport_test_order_args']['status'] );
 		self::assertSame( 'fulfilled', $GLOBALS['airport_test_order_args']['fulfillment_status'] );
-		$cached = $GLOBALS['airport_test_filters']['rest_post_dispatch'][0]( $result, null, new class { public function get_route() { return '/airport-commerce/v1/staff/orders'; } } );
+		$cached = Plugin::private_staff_rest_response( $result, null, new class { public function get_route() { return '/airport-commerce/v1/staff/orders'; } } );
 		self::assertSame( 'private, no-store', $cached->headers['Cache-Control'] );
 		$GLOBALS['airport_test_site_id'] = 8;
 		self::assertSame( array(), $controller->orders( $request )->data['items'] );
@@ -359,7 +391,7 @@ final class FoundationTest extends TestCase {
 		$error = $controller->orders( $request );
 		self::assertInstanceOf( WP_Error::class, $error );
 		self::assertSame( 'staff_orders_unavailable', $error->code );
-		self::assertSame( 'private, no-store', $GLOBALS['airport_test_filters']['rest_post_dispatch'][0]( $error, null, new class { public function get_route() { return '/airport-commerce/v1/staff/orders'; } } )->headers['Cache-Control'] );
+		self::assertSame( 'private, no-store', Plugin::private_staff_rest_response( $error, null, new class { public function get_route() { return '/airport-commerce/v1/staff/orders'; } } )->headers['Cache-Control'] );
 		$GLOBALS['airport_test_order_query_error'] = false;
 		$GLOBALS['airport_test_order_result'] = new WP_Error( 'private_database_detail' );
 		self::assertSame( 'staff_orders_unavailable', $controller->orders( $request )->code );
