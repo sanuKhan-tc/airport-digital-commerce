@@ -35,6 +35,7 @@ final class FoundationTest extends TestCase {
 		$GLOBALS['airport_test_orders_by_site'] = array();
 		$GLOBALS['airport_test_order_result'] = null;
 		$GLOBALS['airport_test_order_query_error'] = false;
+		$GLOBALS['airport_test_order_args'] = array();
 		$GLOBALS['airport_test_terms'] = array();
 		$GLOBALS['airport_test_taxonomies'] = array( 'product_cat', 'product_brand' );
 		$GLOBALS['wpdb']->columns = array();
@@ -264,7 +265,7 @@ final class FoundationTest extends TestCase {
 		);
 		$request = new class {
 			public function get_param( $name ) {
-				return array( 'page' => 2, 'per_page' => 10, 'search' => 'A-0091', 'status' => 'processing', 'fulfillment_status' => '' )[ $name ];
+				return array( 'page' => 2, 'per_page' => 10, 'search' => 'A-0091', 'status' => 'processing', 'fulfillment_status' => 'fulfilled' )[ $name ];
 			}
 		};
 
@@ -280,6 +281,7 @@ final class FoundationTest extends TestCase {
 		self::assertSame( 10, $GLOBALS['airport_test_order_args']['limit'] );
 		self::assertSame( 'A-0091', $GLOBALS['airport_test_order_args']['s'] );
 		self::assertSame( array( 'wc-processing' ), $GLOBALS['airport_test_order_args']['status'] );
+		self::assertSame( 'fulfilled', $GLOBALS['airport_test_order_args']['fulfillment_status'] );
 		$cached = $GLOBALS['airport_test_filters']['rest_post_dispatch'][0]( $result, null, new class { public function get_route() { return '/airport-commerce/v1/staff/orders'; } } );
 		self::assertSame( 'private, no-store', $cached->headers['Cache-Control'] );
 		$GLOBALS['airport_test_site_id'] = 8;
@@ -295,7 +297,7 @@ final class FoundationTest extends TestCase {
 		self::assertSame( 'processing', $result['status'] );
 		self::assertSame( 'AED', $result['currency'] );
 		self::assertSame( '24.50', $result['total'] );
-		self::assertNull( $result['fulfillmentStatus'] );
+		self::assertSame( 'no_fulfillments', $result['fulfillmentStatus'] );
 		self::assertSame(
 			array( 'id' => 7, 'productId' => 42, 'name' => 'Test perfume', 'quantity' => 2, 'total' => '24.50' ),
 			$result['lineItems'][0]
@@ -320,10 +322,15 @@ final class FoundationTest extends TestCase {
 		$list_args = $GLOBALS['airport_test_routes'][0][2]['args'];
 		self::assertTrue( $list_args['status']['validate_callback']( 'processing' ) );
 		self::assertFalse( $list_args['status']['validate_callback']( 'not-a-status' ) );
+		self::assertTrue( $list_args['fulfillment_status']['validate_callback']( 'fulfilled' ) );
 		self::assertFalse( $list_args['fulfillment_status']['validate_callback']( 'unsupported' ) );
 		self::assertFalse( $list_args['page']['validate_callback']( 0 ) );
 		self::assertFalse( $list_args['per_page']['validate_callback']( 101 ) );
 		self::assertFalse( $list_args['search']['validate_callback']( str_repeat( 'x', 101 ) ) );
+		$error = ( new OrderService() )->orders( 1, 20, '', '', 'unsupported' );
+		self::assertInstanceOf( WP_Error::class, $error );
+		self::assertSame( 'staff_fulfillment_filter_unsupported', $error->code );
+		self::assertSame( array(), $GLOBALS['airport_test_order_args'] );
 		$GLOBALS['airport_test_order_query_error'] = true;
 		$request = new class {
 			public function get_param( $name ) { return array( 'page' => 1, 'per_page' => 20, 'search' => '', 'status' => '', 'fulfillment_status' => '' )[ $name ]; }

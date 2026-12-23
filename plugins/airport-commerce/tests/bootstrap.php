@@ -1,6 +1,7 @@
 <?php
 define( 'ABSPATH', __DIR__ . '/fixtures/' );
 define( 'AIRPORT_COMMERCE_VERSION', '0.2.0' );
+require_once __DIR__ . '/fixtures/FulfillmentUtils.php';
 require_once dirname( __DIR__ ) . '/vendor/autoload.php';
 
 class WP_REST_Server {
@@ -100,6 +101,7 @@ $GLOBALS['airport_test_wc_products_by_site'] = array();
 $GLOBALS['airport_test_orders_by_site'] = array();
 $GLOBALS['airport_test_order_result'] = null;
 $GLOBALS['airport_test_order_query_error'] = false;
+$GLOBALS['airport_test_order_args'] = array();
 $GLOBALS['airport_test_terms'] = array();
 $GLOBALS['airport_test_taxonomies'] = array( 'product_cat', 'product_brand' );
 

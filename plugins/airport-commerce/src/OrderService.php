@@ -3,6 +3,10 @@ namespace AirportCommerce;
 
 final class OrderService {
 	public function orders( $page, $per_page, $search = '', $status = '', $fulfillment_status = '' ) {
+		if ( '' !== $fulfillment_status && ! self::is_valid_fulfillment_status( $fulfillment_status ) ) {
+			return new \WP_Error( 'staff_fulfillment_filter_unsupported', __( 'The fulfillment status filter is unavailable or invalid.', 'airport-commerce' ), array( 'status' => 400 ) );
+		}
+
 		$args = array(
 			'type'     => 'shop_order',
 			'limit'    => $per_page,
@@ -80,7 +84,7 @@ final class OrderService {
 
 	public static function is_valid_fulfillment_status( $status ) {
 		$class = 'Automattic\\WooCommerce\\Admin\\Features\\Fulfillments\\FulfillmentUtils';
-		return self::supports_fulfillment_statuses() && is_string( $status ) && is_callable( array( $class, 'is_valid_order_fulfillment_status' ) ) && $class::is_valid_order_fulfillment_status( $status );
+		return self::supports_fulfillment_statuses() && is_string( $status ) && is_callable( array( $class, 'get_order_fulfillment_status_meta_query' ) ) && is_callable( array( $class, 'is_valid_order_fulfillment_status' ) ) && $class::is_valid_order_fulfillment_status( $status );
 	}
 
 	private static function fulfillment_status( $order ) {
