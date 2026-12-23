@@ -249,3 +249,7 @@ See task-specific verification record in [fe-008-mixed-cart.md](fe-008-mixed-car
 ## FE-009 — Checkout Preview (`feature/fe-009-checkout-preview`)
 
 See task-specific verification record in [fe-009-checkout-preview.md](fe-009-checkout-preview.md).
+
+## FE-010 — Customer Account Foundation (`feature/fe-010-customer-account-foundation`)
+
+Detailed verification evidence is recorded in [verification-fe-010.md](verification-fe-010.md) and integration gaps in [customer-account-integration-gaps.md](../contracts/customer-account-integration-gaps.md).
