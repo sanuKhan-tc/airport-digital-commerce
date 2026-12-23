@@ -1,5 +1,7 @@
 <?php
 use AirportCommerce\AuditLogger;
+use AirportCommerce\BookingAvailabilitySnapshot;
+use AirportCommerce\BookingPriceSnapshot;
 use AirportCommerce\CatalogService;
 use AirportCommerce\OrderService;
 use AirportCommerce\ProductMetadata;
@@ -12,6 +14,16 @@ use AirportCommerce\Schema;
 use PHPUnit\Framework\TestCase;
 
 final class FoundationTest extends TestCase {
+	public function test_booking_snapshots_validate_only_shared_shape_and_server_price_fields() {
+		$quoted = new DateTimeImmutable( '2026-12-23T10:00:00+04:00' );
+		$price  = new BookingPriceSnapshot( '125.00', 'AED', $quoted );
+		$snapshot = new BookingAvailabilitySnapshot( 7, 'shuttle', 'provider-ref', new DateTimeImmutable( '2026-12-24T10:00:00+04:00' ), new DateTimeImmutable( '2026-12-23T10:05:00+04:00' ), $price );
+		self::assertSame( 7, $snapshot->airport_site_id );
+		self::assertSame( 'AED', $snapshot->price->currency );
+		$this->expectException( InvalidArgumentException::class );
+		new BookingAvailabilitySnapshot( 0, 'lounge', 'ref', $snapshot->starts_at, $snapshot->expires_at, $price );
+	}
+
 	protected function setUp(): void {
 		$_POST = array( 'airport_commerce_product_metadata_nonce' => 'valid-nonce' );
 		$GLOBALS['airport_test_options'] = array();

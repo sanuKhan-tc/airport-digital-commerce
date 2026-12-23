@@ -218,6 +218,8 @@ require_once dirname( __DIR__ ) . '/src/AuditLogger.php';
 require_once dirname( __DIR__ ) . '/src/ProductMetadata.php';
 require_once dirname( __DIR__ ) . '/src/CatalogService.php';
 require_once dirname( __DIR__ ) . '/src/OrderService.php';
+require_once dirname( __DIR__ ) . '/src/BookingPriceSnapshot.php';
+require_once dirname( __DIR__ ) . '/src/BookingAvailabilitySnapshot.php';
 require_once dirname( __DIR__ ) . '/src/REST/StaffController.php';
 require_once dirname( __DIR__ ) . '/src/REST/CatalogController.php';
 require_once dirname( __DIR__ ) . '/src/REST/OrderController.php';
