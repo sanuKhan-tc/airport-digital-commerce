@@ -199,6 +199,49 @@ Evidence recorded 2026-12-23 against the local XAMPP install at `http://localhos
 | HPOS order path not exercised | Codex | Run synthetic order collection/detail tests on the clone with HPOS enabled, including authorized-only totals and performance measurements. |
 | GraphQL plugins/schema absent | WordPress platform owner | Provide an authorized environment with installed target versions or sanitized schema artifacts; do not install plugins on shared staging for this task. |
 
+## OPS-002 — Integration Verification (`test/ops-002-integration-verification`)
+
+Evidence recorded 2026-12-23 from the latest `origin/master` (`3c7ab6ca2ce888392fccf5ef6cd67dad72894a44`). Environment discovery was read-only. The local XAMPP WordPress files identify WordPress 7.2 and WooCommerce 11.4.1, consistent with OPS-001. No records, settings, plugin state or database contents were changed or inspected.
+
+Validation: `composer audit --locked`, `composer validate --strict`, `composer test` (35 tests / 183 assertions), and PHP lint passed. Local `composer standards` fails only on existing tracked CRLF line endings. `npm test` passed (77 tests). `npm ci` failed on Windows with `ENOTEMPTY` while removing an existing `node_modules/lodash/fp`; an attempted non-clean install did not complete. Consequently `npm run build` and `npm run package:plugin` could not complete because workspace dependencies/build artifacts were unavailable. Hosted CI is required for full standards, build, packaging and browser-test evidence.
+
+### PASS
+
+| Check | Evidence |
+| --- | --- |
+| Environment identification | PHP CLI 8.2.12 and XAMPP WordPress 7.2 / WooCommerce 11.4.1 files found. OPS-001 previously recorded MariaDB 10.4.32, multisite sites 1 and 2, and HPOS enabled on site 1 / disabled on site 2; this task did not query current DB-backed state. |
+| Cart and checkout domain validation | Existing deterministic PHPUnit coverage exercises airport isolation, empty carts, quantity and currency validation, booking hold references/expiry, changed prices, stable fingerprints across fresh quote timestamps, and idempotency conflicts. These are domain tests, not WordPress REST or persistence integration. |
+| Reproducible anonymous probe | Existing `npm run verify:wordpress:integration -- --base-url=http://localhost:8080 --child-prefix=/airport-test` harness is available. It uses only anonymous GET requests and makes no writes. It did not complete because requests to the local WordPress install timed out. |
+
+### FAIL
+
+| Check | Evidence |
+| --- | --- |
+| Local WordPress HTTP/bootstrap availability | Anonymous route and REST probes timed out; a direct CLI `wp-load.php` bootstrap also timed out. The local Apache and MariaDB processes were present, but the WordPress environment did not answer. This blocks live integration testing; it is not evidence of an application authorization defect. |
+
+### NOT VERIFIED
+
+| Check | Missing evidence |
+| --- | --- |
+| Product and order reads | No authenticated synthetic staff session or product/order fixtures; catalog and order collection/detail endpoints were not exercised. |
+| HPOS enabled and disabled | OPS-001 recorded both configurations on existing sites, but no authenticated order request was run in either configuration for this task. |
+| Staff authentication and REST nonces | Missing, invalid, expired and valid nonce behavior with a logged-in synthetic user was not tested. |
+| Cross-site isolation and object permissions | No two-site authenticated product/order requests or least-privilege/object-denial fixtures were exercised. |
+| Plugin activation and upgrade | No activation, child-site provisioning, migration or upgrade was attempted. OPS-001 requires a disposable clone; this task did not establish that the existing local database is disposable. |
+| Live cart/checkout | No live cart or checkout endpoints exist. Domain-only validation passed; provider-backed hold revalidation, persistence and payment are intentionally unavailable. |
+| Provider and identity decisions | Booking provider semantics, staff/customer identity/session design, payment provider, reconciliation and operational policies remain unapproved and without integration credentials/contracts. |
+
+### Reproduction and blockers
+
+Run `composer test` in `plugins/airport-commerce` for deterministic domain and WordPress-mock tests. For live checks, first provide a responsive disposable multisite clone with synthetic-only records, a least-privilege staff test account, one authorized and one unauthorized order/product per site, and both HPOS configurations. Then run the anonymous probe above, add authenticated REST calls in a local-only harness using a cookie and REST nonce supplied through protected process environment (never command-line arguments or Git), and verify `Cache-Control: private, no-store` for successes and denials. Run activation and upgrade only on that disposable clone. Capture status codes, sanitized response keys, site IDs, capability outcomes and elapsed time without names, emails, addresses, tokens or payment data.
+
+| Blocker | Owner | Next action |
+| --- | --- | --- |
+| Local XAMPP WordPress requests and CLI bootstrap time out | Local environment owner + Codex | Restore the disposable test site's database/bootstrap and HTTP health, then repeat probes; do not use shared staging as a substitute. |
+| No authenticated synthetic fixtures/session | Local WordPress administrator + Codex | Provision a disposable test user and synthetic fixtures with narrowly scoped capabilities; provide no credentials in Git or chat logs. |
+| Provider and identity contracts are unresolved | Operations, identity and provider owners | Approve contracts before enabling live booking, cart persistence or checkout/payment tests. |
+
+
 ## FE-003 — Public Catalog Integration Preparation (`feature/fe-003-live-catalog-adapter`)
 
 | Check | Result |
