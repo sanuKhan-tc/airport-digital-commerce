@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react'
-import type { GetStaticProps } from 'next'
+import { useEffect, useRef, useState } from 'react'
+import type { GetServerSideProps } from 'next'
 import Head from 'next/head'
 import { useRouter } from 'next/router'
 import { ChevronLeftIcon, ChevronRightIcon, CloseIcon, SearchIcon } from '@/components/icons'
@@ -17,7 +17,7 @@ import type {
 import {
   DEFAULT_CATALOG_TIMEOUT_MS,
   getPublicCatalogAdapter,
-  type AuthoritativeCatalogProduct,
+  type AuthoritativeCatalogPage,
   type CatalogAdapterErrorDetail,
   type CatalogAdapterMode,
 } from '@/lib/adapters/public-catalog'
@@ -25,11 +25,20 @@ import { DEFAULT_OG_IMAGE, SITE_URL } from '@/lib/seo'
 import { cn } from '@/lib/cn'
 import type { Locale } from '../../../../../packages/contracts/src/airport'
 
+type ActiveCatalogQuery = {
+  category: CatalogCategoryId | 'all'
+  brand: string
+  q: string
+  sort: CatalogSortOption
+  page: number
+}
+
 type ShoppingPageProps = {
   locale: Locale
   adapterMode: CatalogAdapterMode
   isMockData: boolean
-  initialProducts: AuthoritativeCatalogProduct[]
+  activeQuery: ActiveCatalogQuery
+  catalog: AuthoritativeCatalogPage | null
   categories: (CatalogCategoryMeta & { count: number })[]
   adapterError: CatalogAdapterErrorDetail | null
 }
@@ -83,15 +92,44 @@ function getErrorCopy(error: CatalogAdapterErrorDetail, isArabic: boolean) {
   }
 }
 
-export const getStaticProps: GetStaticProps<ShoppingPageProps> = async ({ locale }) => {
+export const getServerSideProps: GetServerSideProps<ShoppingPageProps> = async ({
+  locale,
+  query,
+  res,
+}) => {
   const activeLocale: Locale = locale === 'ar' ? 'ar' : 'en'
   const adapter = getPublicCatalogAdapter()
   const timeoutMs = Number(process.env.CATALOG_TIMEOUT_MS) || DEFAULT_CATALOG_TIMEOUT_MS
 
+  const activeQuery: ActiveCatalogQuery = {
+    category: parseCategory(query.category),
+    brand: parseString(query.brand),
+    q: parseString(query.q),
+    sort: parseSort(query.sort),
+    page: parsePage(query.page),
+  }
+
+  // Delegate filtering, search, sorting, and pagination directly to the catalog adapter
+  // so authoritative totals, page bounds, and available facet counts are preserved.
   const [productsResult, categoriesResult] = await Promise.all([
-    adapter.listProducts(activeLocale, { page: 1, pageSize: 24 }, { timeoutMs }),
+    adapter.listProducts(
+      activeLocale,
+      {
+        category: activeQuery.category,
+        brand: activeQuery.brand || undefined,
+        q: activeQuery.q || undefined,
+        sort: activeQuery.sort,
+        page: activeQuery.page,
+        pageSize: PAGE_SIZE,
+      },
+      { timeoutMs },
+    ),
     adapter.listCategories(activeLocale, { timeoutMs }),
   ])
+
+  if (productsResult.isMockData || !productsResult.ok) {
+    res.setHeader('Cache-Control', 'private, no-store')
+  }
 
   if (!productsResult.ok) {
     return {
@@ -99,11 +137,11 @@ export const getStaticProps: GetStaticProps<ShoppingPageProps> = async ({ locale
         locale: activeLocale,
         adapterMode: adapter.mode,
         isMockData: productsResult.isMockData,
-        initialProducts: [],
+        activeQuery,
+        catalog: null,
         categories: categoriesResult.ok ? categoriesResult.data : [],
         adapterError: productsResult.error,
       },
-      revalidate: 60,
     }
   }
 
@@ -112,95 +150,67 @@ export const getStaticProps: GetStaticProps<ShoppingPageProps> = async ({ locale
       locale: activeLocale,
       adapterMode: adapter.mode,
       isMockData: productsResult.isMockData,
-      initialProducts: productsResult.data.items,
+      activeQuery: {
+        ...activeQuery,
+        page: productsResult.data.page,
+      },
+      catalog: productsResult.data,
       categories: categoriesResult.ok ? categoriesResult.data : productsResult.data.categories,
       adapterError: null,
     },
-    revalidate: 300,
   }
 }
 
 export default function ShoppingCatalogPage({
   locale,
   isMockData,
-  initialProducts,
+  activeQuery,
+  catalog,
   categories,
   adapterError,
 }: ShoppingPageProps) {
   const router = useRouter()
   const isArabic = locale === 'ar'
-  const [isRefreshing, setIsRefreshing] = useState(false)
+  const [searchInput, setSearchInput] = useState(activeQuery.q)
+  const [isLoading, setIsLoading] = useState(false)
+  const searchTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null)
 
-  const category = parseCategory(router.query.category)
-  const brand = parseString(router.query.brand)
-  const searchQuery = parseString(router.query.q)
-  const sort = parseSort(router.query.sort)
-  const page = parsePage(router.query.page)
+  useEffect(() => {
+    setSearchInput(activeQuery.q)
+  }, [activeQuery.q])
 
-  const catalog = useMemo(() => {
-    const activeBrand = brand.trim().toLowerCase()
-    const term = searchQuery.trim().toLowerCase()
-    const categoryFiltered =
-      category === 'all'
-        ? initialProducts
-        : initialProducts.filter((item) => item.category === category)
-
-    const brandMap = new Map<string, { slug: string; name: string; count: number }>()
-    for (const item of categoryFiltered) {
-      const existing = brandMap.get(item.brandSlug)
-      if (existing) existing.count += 1
-      else brandMap.set(item.brandSlug, { slug: item.brandSlug, name: item.brand, count: 1 })
-    }
-
-    let filtered = categoryFiltered
-    if (activeBrand) {
-      filtered = filtered.filter((item) => item.brandSlug === activeBrand)
-    }
-    if (term) {
-      filtered = filtered.filter(
-        (item) =>
-          item.name.toLowerCase().includes(term) ||
-          item.brand.toLowerCase().includes(term) ||
-          item.sku.toLowerCase().includes(term) ||
-          item.categoryLabel.toLowerCase().includes(term),
-      )
-    }
-
-    const sorted = [...filtered].sort((a, b) => {
-      switch (sort) {
-        case 'price-asc':
-          return a.priceSnapshot.current - b.priceSnapshot.current
-        case 'price-desc':
-          return b.priceSnapshot.current - a.priceSnapshot.current
-        case 'name-asc':
-          return a.name.localeCompare(b.name, isArabic ? 'ar' : 'en')
-        case 'featured':
-        default:
-          return Number(Boolean(b.featured)) - Number(Boolean(a.featured))
+  useEffect(() => {
+    const handleStart = (url: string) => {
+      if (url.startsWith('/shopping') || url.startsWith('/ar/shopping')) {
+        setIsLoading(true)
       }
-    })
-
-    const totalItems = sorted.length
-    const totalPages = Math.max(1, Math.ceil(totalItems / PAGE_SIZE))
-    const safePage = Math.max(1, Math.min(totalPages, page))
-    const start = (safePage - 1) * PAGE_SIZE
-
-    return {
-      items: sorted.slice(start, start + PAGE_SIZE),
-      totalItems,
-      page: safePage,
-      pageSize: PAGE_SIZE,
-      totalPages,
-      availableBrands: Array.from(brandMap.values()).sort((a, b) => a.name.localeCompare(b.name)),
     }
-  }, [initialProducts, category, brand, searchQuery, sort, page, isArabic])
+    const handleDone = () => setIsLoading(false)
+
+    router.events.on('routeChangeStart', handleStart)
+    router.events.on('routeChangeComplete', handleDone)
+    router.events.on('routeChangeError', handleDone)
+    return () => {
+      router.events.off('routeChangeStart', handleStart)
+      router.events.off('routeChangeComplete', handleDone)
+      router.events.off('routeChangeError', handleDone)
+    }
+  }, [router.events])
+
+  useEffect(() => {
+    return () => {
+      if (searchTimerRef.current) clearTimeout(searchTimerRef.current)
+    }
+  }, [])
+
+  const { category, brand, sort, page } = activeQuery
 
   function updateQuery(next: Record<string, string | undefined>) {
     const merged: Record<string, string> = {}
     const current: Record<string, string | undefined> = {
       category: category !== 'all' ? category : undefined,
       brand: brand || undefined,
-      q: searchQuery || undefined,
+      q: activeQuery.q || undefined,
       sort: sort !== 'featured' ? sort : undefined,
       page: page > 1 ? String(page) : undefined,
       ...next,
@@ -211,22 +221,30 @@ export default function ShoppingCatalogPage({
     }
 
     void router.replace({ pathname: '/shopping', query: merged }, undefined, {
-      shallow: true,
       scroll: false,
     })
   }
 
+  function handleSearchChange(value: string) {
+    setSearchInput(value)
+    if (searchTimerRef.current) clearTimeout(searchTimerRef.current)
+    searchTimerRef.current = setTimeout(() => {
+      updateQuery({ q: value.trim() || undefined, page: undefined })
+    }, 250)
+  }
+
   function resetFilters() {
-    void router.replace({ pathname: '/shopping' }, undefined, { shallow: true, scroll: false })
+    setSearchInput('')
+    if (searchTimerRef.current) clearTimeout(searchTimerRef.current)
+    void router.replace({ pathname: '/shopping' }, undefined, { scroll: false })
   }
 
   function handleRetry() {
-    setIsRefreshing(true)
-    void router.replace(router.asPath).finally(() => setIsRefreshing(false))
+    void router.replace(router.asPath, undefined, { scroll: false })
   }
 
   const hasActiveFilters =
-    category !== 'all' || Boolean(brand) || Boolean(searchQuery.trim()) || sort !== 'featured'
+    category !== 'all' || Boolean(brand) || Boolean(activeQuery.q.trim()) || sort !== 'featured'
 
   const isIndexable = !isMockData && Boolean(SITE_URL) && !adapterError
   const pageTitle = isArabic
@@ -236,8 +254,16 @@ export default function ShoppingCatalogPage({
     ? 'تصفح كتالوج السوق الحرة في مطار زايد الدولي للعطور والمشروبات مع خيارات التصفية حسب الفئة والعلامة التجارية.'
     : 'Browse Zayed International Airport Duty-Free fragrances and spirits by category, brand, and price.'
 
-  const startIndex = catalog.totalItems === 0 ? 0 : (catalog.page - 1) * catalog.pageSize + 1
-  const endIndex = Math.min(catalog.totalItems, catalog.page * catalog.pageSize)
+  const allCategoryCount = categories.reduce((sum, cat) => sum + cat.count, 0)
+  const totalItems = catalog?.totalItems ?? 0
+  const currentPage = catalog?.page ?? 1
+  const pageSize = catalog?.pageSize ?? PAGE_SIZE
+  const totalPages = catalog?.totalPages ?? 1
+  const items = catalog?.items ?? []
+  const availableBrands = catalog?.availableBrands ?? []
+
+  const startIndex = totalItems === 0 ? 0 : (currentPage - 1) * pageSize + 1
+  const endIndex = Math.min(totalItems, currentPage * pageSize)
   const errorCopy = adapterError ? getErrorCopy(adapterError, isArabic) : null
 
   return (
@@ -317,7 +343,7 @@ export default function ShoppingCatalogPage({
                   className={cn('catalog-pill', category === 'all' && 'is-active')}
                 >
                   <span>{isArabic ? 'الكل' : 'All'}</span>
-                  <span className="text-xs opacity-80">({initialProducts.length})</span>
+                  <span className="text-xs opacity-80">({allCategoryCount})</span>
                 </button>
                 {categories.map((cat) => (
                   <button
@@ -353,8 +379,8 @@ export default function ShoppingCatalogPage({
                     <input
                       id="catalog-search"
                       type="search"
-                      value={searchQuery}
-                      onChange={(event) => updateQuery({ q: event.target.value, page: undefined })}
+                      value={searchInput}
+                      onChange={(event) => handleSearchChange(event.target.value)}
                       placeholder={
                         isArabic
                           ? 'ابحث بالاسم أو العلامة التجارية أو الرمز...'
@@ -362,10 +388,14 @@ export default function ShoppingCatalogPage({
                       }
                       className="catalog-input ps-9 pe-9"
                     />
-                    {searchQuery ? (
+                    {searchInput ? (
                       <button
                         type="button"
-                        onClick={() => updateQuery({ q: undefined, page: undefined })}
+                        onClick={() => {
+                          setSearchInput('')
+                          if (searchTimerRef.current) clearTimeout(searchTimerRef.current)
+                          updateQuery({ q: undefined, page: undefined })
+                        }}
                         aria-label={isArabic ? 'مسح البحث' : 'Clear search'}
                         className="absolute top-1/2 -translate-y-1/2 end-2.5 text-ink-500 hover:text-ink-900"
                       >
@@ -391,7 +421,7 @@ export default function ShoppingCatalogPage({
                     className="catalog-select"
                   >
                     <option value="">{isArabic ? 'جميع العلامات التجارية' : 'All brands'}</option>
-                    {catalog.availableBrands.map((b) => (
+                    {availableBrands.map((b) => (
                       <option key={b.slug} value={b.slug}>
                         {b.name} ({b.count})
                       </option>
@@ -432,13 +462,13 @@ export default function ShoppingCatalogPage({
               {/* Results summary + reset */}
               <div className="mt-6 flex flex-wrap items-center justify-between gap-3">
                 <p className="text-sm text-ink-700" role="status" aria-live="polite">
-                  {catalog.totalItems === 0
+                  {totalItems === 0
                     ? isArabic
                       ? 'لا توجد منتجات مطابقة'
                       : '0 products found'
                     : isArabic
-                      ? `عرض ${startIndex}–${endIndex} من أصل ${catalog.totalItems} منتج`
-                      : `Showing ${startIndex}–${endIndex} of ${catalog.totalItems} products`}
+                      ? `عرض ${startIndex}–${endIndex} من أصل ${totalItems} منتج`
+                      : `Showing ${startIndex}–${endIndex} of ${totalItems} products`}
                 </p>
 
                 {hasActiveFilters ? (
@@ -450,12 +480,12 @@ export default function ShoppingCatalogPage({
 
               {/* Product Grid / States */}
               <div className="mt-6">
-                {isRefreshing ? (
+                {isLoading ? (
                   <StatePanel
                     variant="loading"
                     title={isArabic ? 'جارٍ تحميل الكتالوج…' : 'Loading catalog…'}
                   />
-                ) : catalog.items.length === 0 ? (
+                ) : items.length === 0 ? (
                   <StatePanel
                     variant="empty"
                     title={isArabic ? 'لم يتم العثور على منتجات مطابقة' : 'No matching products'}
@@ -469,7 +499,7 @@ export default function ShoppingCatalogPage({
                   />
                 ) : (
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                    {catalog.items.map((product) => (
+                    {items.map((product) => (
                       <ProductCard
                         key={product.slug}
                         product={{
@@ -491,24 +521,24 @@ export default function ShoppingCatalogPage({
               </div>
 
               {/* Pagination */}
-              {catalog.totalPages > 1 ? (
+              {totalPages > 1 ? (
                 <nav
                   className="catalog-pagination"
                   aria-label={isArabic ? 'التنقل بين الصفحات' : 'Pagination'}
                 >
                   <span className="text-sm text-ink-500">
                     {isArabic
-                      ? `صفحة ${catalog.page} من ${catalog.totalPages}`
-                      : `Page ${catalog.page} of ${catalog.totalPages}`}
+                      ? `صفحة ${currentPage} من ${totalPages}`
+                      : `Page ${currentPage} of ${totalPages}`}
                   </span>
 
                   <div className="flex items-center gap-2">
                     <button
                       type="button"
-                      disabled={catalog.page <= 1}
+                      disabled={currentPage <= 1}
                       onClick={() =>
                         updateQuery({
-                          page: catalog.page - 1 > 1 ? String(catalog.page - 1) : undefined,
+                          page: currentPage - 1 > 1 ? String(currentPage - 1) : undefined,
                         })
                       }
                       className="catalog-pagination__btn"
@@ -521,17 +551,17 @@ export default function ShoppingCatalogPage({
                       />
                     </button>
 
-                    {Array.from({ length: catalog.totalPages }, (_, i) => i + 1).map((pageNum) => (
+                    {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => (
                       <button
                         key={pageNum}
                         type="button"
-                        aria-current={pageNum === catalog.page ? 'page' : undefined}
+                        aria-current={pageNum === currentPage ? 'page' : undefined}
                         onClick={() =>
                           updateQuery({ page: pageNum > 1 ? String(pageNum) : undefined })
                         }
                         className={cn(
                           'catalog-pagination__btn',
-                          pageNum === catalog.page && 'is-current',
+                          pageNum === currentPage && 'is-current',
                         )}
                       >
                         {pageNum}
@@ -540,8 +570,8 @@ export default function ShoppingCatalogPage({
 
                     <button
                       type="button"
-                      disabled={catalog.page >= catalog.totalPages}
-                      onClick={() => updateQuery({ page: String(catalog.page + 1) })}
+                      disabled={currentPage >= totalPages}
+                      onClick={() => updateQuery({ page: String(currentPage + 1) })}
                       className="catalog-pagination__btn"
                       aria-label={isArabic ? 'الصفحة التالية' : 'Next page'}
                     >

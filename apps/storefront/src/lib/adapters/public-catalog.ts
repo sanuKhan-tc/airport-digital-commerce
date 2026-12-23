@@ -146,6 +146,7 @@ export async function withCatalogTimeout<T>(
   }
 
   let timer: ReturnType<typeof setTimeout> | undefined
+  let onAbort: (() => void) | undefined
   try {
     return await Promise.race([
       work(),
@@ -158,21 +159,21 @@ export async function withCatalogTimeout<T>(
           )
         }, timeoutMs)
 
-        signal?.addEventListener(
-          'abort',
-          () => {
+        if (signal) {
+          onAbort = () => {
             reject(
               Object.assign(new Error('Catalog request aborted'), {
                 code: 'UNAVAILABLE' as const,
               }),
             )
-          },
-          { once: true },
-        )
+          }
+          signal.addEventListener('abort', onAbort, { once: true })
+        }
       }),
     ])
   } finally {
     if (timer) clearTimeout(timer)
+    if (onAbort) signal?.removeEventListener('abort', onAbort)
   }
 }
 

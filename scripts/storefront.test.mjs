@@ -196,6 +196,14 @@ test('storefront source preserves Pages Router, no hardcoded production canonica
     'utf8',
   );
   assert.equal(adapterSource.includes('gql`'), false, 'Do not invent GraphQL queries before schema verification');
+
+  // FE-003 guard: /shopping must delegate search, filter, sort, and pagination to the adapter via getServerSideProps
+  const shoppingSource = readFileSync(
+    join(storefrontSrc, 'pages', 'shopping', 'index.tsx'),
+    'utf8',
+  );
+  assert.ok(shoppingSource.includes('getServerSideProps'), '/shopping must use getServerSideProps for adapter-level queries');
+  assert.equal(shoppingSource.includes('pageSize: 24'), false, '/shopping must not fetch a fixed 24-item slice for local pagination');
 });
 
 test('FE-003 PublicCatalogAdapter mock mode returns authoritative price and availability snapshots', async () => {
@@ -267,4 +275,21 @@ test('FE-003 PublicCatalogAdapter live mode fails closed and timeout/error state
     () => withCatalogTimeout(() => new Promise((r) => setTimeout(r, 60)), 10),
     (err) => err && err.code === 'TIMEOUT',
   );
+
+  // Verify abort listener is cleaned up in finally after successful completion
+  let added = 0;
+  let removed = 0;
+  const fakeSignal = {
+    aborted: false,
+    addEventListener(type, fn) {
+      if (type === 'abort' && typeof fn === 'function') added += 1;
+    },
+    removeEventListener(type, fn) {
+      if (type === 'abort' && typeof fn === 'function') removed += 1;
+    },
+  };
+  const okValue = await withCatalogTimeout(async () => 'ok', 1000, fakeSignal);
+  assert.equal(okValue, 'ok');
+  assert.equal(added, 1);
+  assert.equal(removed, 1);
 });
