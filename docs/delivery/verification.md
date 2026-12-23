@@ -250,7 +250,7 @@ Draft-only checkout contract and isolated `CheckoutAttempt` validation. It binds
 
 Pure cart-to-checkout transition validates trusted airport scope, nonempty cart, current server prices/currencies, and hold expiry against a deterministic request clock. Provider-neutral idempotency storage and verified-payment reconciliation ports are defined without implementations. Synthetic tests cover changed prices, mixed currencies, cross-airport access, expiry and duplicate/replay/conflict behavior. OPS-001 has no authenticated live checkout or provider evidence; no persistence, endpoint or payment action is enabled.
 
-`composer test`: 35 tests / 175 assertions; `composer validate --strict` and `composer audit --locked` pass. Targeted PHPCS for new checkout classes passes; full local standards remains blocked by tracked CRLF line endings in existing plugin files. `npm run check`: pass, 70 tests; `npm run build`: pass for Next.js and Angular. Hosted CI is pending. These are deterministic domain tests, not authenticated WordPress/provider integration evidence.
+`composer test`: 35 tests / 175 assertions; `composer validate --strict` and `composer audit --locked` pass. Targeted PHPCS for new checkout classes passes; full local standards remains blocked by tracked CRLF line endings in existing plugin files. `npm run check`: pass, 70 tests; `npm run build`: pass for Next.js and Angular. Full hosted Validate CI, including Composer standards, plugin packaging and browser regression suites, passed on [PR #32](https://github.com/sanuKhan-tc/airport-digital-commerce/actions/runs/51312281345). These are deterministic domain tests, not authenticated WordPress/provider integration evidence.
 
 ## FE-008 — Mixed Cart Preview (`feature/fe-008-mixed-cart`)
 
