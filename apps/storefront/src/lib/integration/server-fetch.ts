@@ -116,9 +116,23 @@ export async function executeServerContractRequest<T>(
 
     let jsonPayload: unknown = null
     if (response.status !== 204) {
+      let onParseAbort: (() => void) | undefined
       try {
-        jsonPayload = await response.json()
-      } catch {
+        jsonPayload = await Promise.race([
+          response.json(),
+          new Promise<never>((_, reject) => {
+            if (controller.signal.aborted) {
+              reject(new Error('Aborted during response body parsing'))
+              return
+            }
+            onParseAbort = () => reject(new Error('Aborted during response body parsing'))
+            controller.signal.addEventListener('abort', onParseAbort, { once: true })
+          }),
+        ])
+      } catch (parseErr) {
+        if (timedOut || controller.signal.aborted || req.signal?.aborted) {
+          throw parseErr
+        }
         return {
           ok: false,
           source: 'live',
@@ -129,6 +143,10 @@ export async function executeServerContractRequest<T>(
             retryable: response.status >= 500,
             httpStatus: response.status,
           },
+        }
+      } finally {
+        if (onParseAbort) {
+          controller.signal.removeEventListener('abort', onParseAbort)
         }
       }
     }
@@ -179,6 +197,18 @@ export async function executeServerContractRequest<T>(
         error: {
           code: 'TIMEOUT',
           message: `Backend contract request timed out after ${timeoutMs}ms.`,
+          retryable: true,
+        },
+      }
+    }
+    if (req.signal?.aborted || controller.signal.aborted) {
+      return {
+        ok: false,
+        source: 'live',
+        isMockData: false,
+        error: {
+          code: 'UNAVAILABLE',
+          message: 'Backend contract request was aborted.',
           retryable: true,
         },
       }

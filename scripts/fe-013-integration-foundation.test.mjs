@@ -175,6 +175,63 @@ test('FE-013 server transport enforces private no-store, safe error mapping, tim
   assert.equal(timedOut.error.retryable, true)
   assert.equal(added, 1)
   assert.equal(removed, 1)
+
+  // 6. Stalled response.json() body hitting timeout must return TIMEOUT, not INVALID_RESPONSE
+  const stalledBodyTimeout = await executeServerContractRequest({
+    url: 'https://example.invalid/cart/v1/session',
+    timeoutMs: 20,
+    validate: validateCartSessionV1,
+    fetchImpl: async () =>
+      ({
+        ok: true,
+        status: 200,
+        headers: new Headers({
+          'content-type': 'application/json',
+          'cache-control': 'private, no-store',
+        }),
+        json: () => new Promise(() => {}),
+      }),
+  })
+  assert.equal(stalledBodyTimeout.ok, false)
+  assert.equal(stalledBodyTimeout.error.code, 'TIMEOUT')
+  assert.equal(stalledBodyTimeout.error.retryable, true)
+
+  // 7. External AbortSignal cancellation during stalled response.json() returns UNAVAILABLE, not INVALID_RESPONSE
+  const abortController = new AbortController()
+  const stalledBodyAbortPromise = executeServerContractRequest({
+    url: 'https://example.invalid/cart/v1/session',
+    timeoutMs: 5000,
+    signal: abortController.signal,
+    validate: validateCartSessionV1,
+    fetchImpl: async () =>
+      ({
+        ok: true,
+        status: 200,
+        headers: new Headers({
+          'content-type': 'application/json',
+          'cache-control': 'private, no-store',
+        }),
+        json: () => new Promise(() => {}),
+      }),
+  })
+  setTimeout(() => abortController.abort(), 15)
+  const stalledBodyAborted = await stalledBodyAbortPromise
+  assert.equal(stalledBodyAborted.ok, false)
+  assert.equal(stalledBodyAborted.error.code, 'UNAVAILABLE')
+  assert.equal(stalledBodyAborted.error.retryable, true)
+
+  // 8. Genuine malformed JSON body (no timeout or abort) still returns INVALID_RESPONSE
+  const malformedJson = await executeServerContractRequest({
+    url: 'https://example.invalid/cart/v1/session',
+    validate: validateCartSessionV1,
+    fetchImpl: async () =>
+      new Response('not-json', {
+        status: 200,
+        headers: { 'content-type': 'application/json', 'cache-control': 'private, no-store' },
+      }),
+  })
+  assert.equal(malformedJson.ok, false)
+  assert.equal(malformedJson.error.code, 'INVALID_RESPONSE')
 })
 
 test('FE-013 live integration suite fails closed across all 5 domains while mock mode remains intact', async () => {
