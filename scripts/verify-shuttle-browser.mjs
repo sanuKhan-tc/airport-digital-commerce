@@ -12,17 +12,42 @@ const PORT = 3109;
 const CDP_PORT = 9231;
 
 const BROWSER_CANDIDATES = [
-  process.env.CHROME_PATH,
   'C:\\Program Files (x86)\\Microsoft\\Edge\\Application\\msedge.exe',
   'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe',
   '/usr/bin/google-chrome',
   '/usr/bin/google-chrome-stable',
   '/usr/bin/chromium',
   '/usr/bin/chromium-browser',
-].filter(Boolean);
+];
 
 function findBrowser() {
-  return BROWSER_CANDIDATES.find((candidate) => existsSync(candidate));
+  const configuredPath = process.env.CHROME_PATH?.trim();
+  if (configuredPath) {
+    assert.ok(
+      existsSync(configuredPath),
+      `Configured CHROME_PATH does not exist: ${configuredPath}`,
+    );
+    return configuredPath;
+  }
+
+  const detected = BROWSER_CANDIDATES.find((candidate) => existsSync(candidate));
+  assert.ok(
+    detected,
+    'No Chromium/Chrome/Edge browser binary found. Set CHROME_PATH or install Chromium/Chrome before running this suite.',
+  );
+  return detected;
+}
+
+function assertStorefrontBuildPresent() {
+  assert.ok(
+    existsSync(nextBin),
+    `Missing Next.js binary at ${nextBin}. Run npm ci or npm install first.`,
+  );
+  const buildIdPath = join(storefrontDir, '.next', 'BUILD_ID');
+  assert.ok(
+    existsSync(buildIdPath),
+    `Missing storefront production build output at ${buildIdPath}. Run "npm run build -w @airport/storefront" first.`,
+  );
 }
 
 async function waitForUrl(url, timeoutMs = 15000) {
@@ -94,8 +119,8 @@ async function connectCdp() {
 }
 
 async function run() {
+  assertStorefrontBuildPresent();
   const browserPath = findBrowser();
-  assert.ok(browserPath, 'No Chromium/Edge browser binary found');
 
   const server = spawn(process.execPath, [nextBin, 'start', '-p', String(PORT)], {
     cwd: storefrontDir,

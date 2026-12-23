@@ -18,6 +18,6 @@
 | `npm run typecheck -w @airport/storefront` | Pass — 0 TypeScript errors |
 | `npm run build -w @airport/storefront` | Pass — `next build --webpack` compiled cleanly (`ƒ /services/shuttle`, `ƒ /services/shuttle/[slug]`) |
 | `npm test` | Pass — includes task-specific `scripts/fe-004-shuttle.test.mjs` (adapter filtering, search, detail lookup, fail-closed live mode, timeout & abort cleanup, `noindex`/`404` guards) |
-| `node scripts/verify-shuttle-browser.mjs` | Pass — live headless Edge CDP checks: Homepage CTA → `/services/shuttle`, Dubai region filter, `/services/shuttle/auh-dubai-ibn-battuta` schedule table & disclaimer, HTTP `404` on unknown slug, `/ar/services/shuttle` RTL, and 390px mobile zero overflow |
+| `node scripts/verify-shuttle-browser.mjs` | Pass — wired into `.github/workflows/ci.yml` after `npm run build` reusing `CHROME_PATH` with explicit missing-browser and missing-`.next/BUILD_ID` guards; verifies Homepage CTA → `/services/shuttle`, Dubai region filter, `/services/shuttle/auh-dubai-ibn-battuta` schedule table & disclaimer, HTTP `404` on unknown slug, `/ar/services/shuttle` RTL, and 390px mobile zero overflow |
 | `node scripts/verify-storefront-browser.mjs` | Pass — shared storefront regression runner remains green |
 | Boundary compliance | Pages Router + FaustWP + Apollo Client 3 preserved; no reservations, cart, payment, live seat claims, shared token edits, shared nav edits, WordPress plugin edits, or Angular edits |
