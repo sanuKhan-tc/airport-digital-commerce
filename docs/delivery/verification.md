@@ -193,3 +193,7 @@ Evidence recorded 2026-12-23 against the local XAMPP install at `http://localhos
 ## FE-004 — Airport Shuttle Discovery (`feature/fe-004-shuttle-discovery`)
 
 See dedicated verification record in [fe-004-shuttle-discovery.md](fe-004-shuttle-discovery.md) and assumptions in [shuttle-discovery-assumptions.md](../contracts/shuttle-discovery-assumptions.md).
+
+## FE-005 — Airport Lounge Discovery (`feature/fe-005-lounge-discovery`)
+
+Detailed verification evidence is recorded in [verification-fe-005.md](verification-fe-005.md) and integration gaps in [lounge-discovery-integration-gaps.md](../contracts/lounge-discovery-integration-gaps.md).
