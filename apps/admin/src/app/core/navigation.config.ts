@@ -2,6 +2,7 @@ export type AdminIconName =
   | 'dashboard'
   | 'orders'
   | 'transactions'
+  | 'promotions'
   | 'products'
   | 'routes'
   | 'schedules'
@@ -54,7 +55,8 @@ export const STAFF_NAV_SECTIONS: readonly NavSection[] = [
     id: 'catalog',
     label: 'Commerce',
     items: [
-      { label: 'Products', route: '/products', icon: 'products' }
+      { label: 'Products', route: '/products', icon: 'products' },
+      { label: 'Promotions', route: '/promotions', icon: 'promotions' }
     ]
   },
   {

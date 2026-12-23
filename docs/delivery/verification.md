@@ -123,6 +123,10 @@ Detailed verification evidence and pending backend contract are recorded in [adm
 
 Detailed verification evidence and pending backend contract are recorded in [adm-008-transactions-reporting.md](adm-008-transactions-reporting.md).
 
+## ADM-009 — Promotions Management Preview (`feature/adm-009-promotions`)
+
+Detailed verification evidence and pending backend contract are recorded in [adm-009-promotions-management.md](adm-009-promotions-management.md).
+
 ## FE-001 — Storefront Design System and Homepage (`feature/fe-001-storefront-homepage`)
 
 | Check | Result |
