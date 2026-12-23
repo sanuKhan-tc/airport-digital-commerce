@@ -1,0 +1,88 @@
+openapi: 3.1.0
+info:
+  title: Proposed Airport Booking Boundary
+  version: 1.0.0-draft
+  description: Draft only. Routes remain disabled until provider and Operations decisions are approved.
+paths:
+  /booking/v1/availability:
+    get:
+      operationId: checkBookingAvailability
+      description: Proposed public read. Resolve one airport from trusted child-site context; never accept site identity from the client.
+      parameters:
+        - { in: query, name: serviceType, required: true, schema: { type: string, enum: [shuttle, lounge] } }
+        - { in: query, name: serviceRef, required: true, schema: { type: string, minLength: 1, maxLength: 128 } }
+        - { in: query, name: startsAt, required: true, schema: { type: string, format: date-time } }
+        - { in: query, name: partySize, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        '200':
+          description: Provider-authoritative availability and price snapshot; no hold is created.
+          headers: { Cache-Control: { schema: { type: string, enum: ['private, no-store'] } } }
+          content: { application/json: { schema: { $ref: '#/components/schemas/AvailabilitySnapshot' } } }
+        '400': { $ref: '#/components/responses/SafeError' }
+        '404': { $ref: '#/components/responses/SafeError' }
+        '409': { $ref: '#/components/responses/SafeError' }
+        '503': { $ref: '#/components/responses/SafeError' }
+  /booking/v1/holds:
+    post:
+      operationId: createCapacityHold
+      description: Proposed only. Revalidate capacity and price atomically at the provider; client-supplied price or airport identity is ignored. No payment or order is created.
+      parameters:
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: { type: string, minLength: 16, maxLength: 128 }
+      responses:
+        '201': { description: Provider hold reference, airport scope, authoritative price snapshot and provider expiry; private, no-store. }
+        '400': { $ref: '#/components/responses/SafeError' }
+        '409': { description: Capacity unavailable or idempotency key reused with different request; private, no-store. }
+        '503': { $ref: '#/components/responses/SafeError' }
+  /booking/v1/holds/{holdRef}:
+    delete:
+      operationId: cancelCapacityHold
+      description: Proposed idempotent cancellation of an unexpired hold on the active child site. No refund or payment action is implied.
+      parameters:
+        - { in: path, name: holdRef, required: true, schema: { type: string, minLength: 1, maxLength: 128 } }
+        - in: header
+          name: Idempotency-Key
+          required: true
+          schema: { type: string, minLength: 16, maxLength: 128 }
+      responses:
+        '204': { description: Hold cancelled or already terminal; private, no-store. }
+        '404': { $ref: '#/components/responses/SafeError' }
+        '409': { $ref: '#/components/responses/SafeError' }
+        '503': { $ref: '#/components/responses/SafeError' }
+components:
+  schemas:
+    PriceSnapshot:
+      type: object
+      required: [amount, currency, quotedAt]
+      properties:
+        amount: { type: string, pattern: '^[0-9]+(\.[0-9]+)?$' }
+        currency: { type: string, pattern: '^[A-Z]{3}$' }
+        quotedAt: { type: string, format: date-time }
+    AvailabilitySnapshot:
+      type: object
+      required: [airportSiteId, serviceType, serviceRef, startsAt, capacity, price, expiresAt]
+      properties:
+        airportSiteId: { type: integer, minimum: 1, description: Derived by server from trusted child-site context. }
+        serviceType: { type: string, enum: [shuttle, lounge] }
+        serviceRef: { type: string }
+        startsAt: { type: string, format: date-time }
+        capacity: { type: object, additionalProperties: true, description: Provider-defined authoritative capacity snapshot; exact fields require approval. }
+        price: { $ref: '#/components/schemas/PriceSnapshot' }
+        expiresAt: { type: string, format: date-time, description: Provider snapshot expiry; duration is unresolved. }
+    CapacityHold:
+      type: object
+      required: [holdRef, airportSiteId, serviceType, serviceRef, status, expiresAt, price]
+      properties:
+        holdRef: { type: string }
+        airportSiteId: { type: integer, minimum: 1, description: Derived from active child-site context. }
+        serviceType: { type: string, enum: [shuttle, lounge] }
+        serviceRef: { type: string }
+        status: { type: string, enum: [held, expired, cancelled] }
+        expiresAt: { type: string, format: date-time }
+        price: { $ref: '#/components/schemas/PriceSnapshot' }
+    SafeError:
+      description: Safe error without provider payloads, credentials, passenger data, or internal details.
+      headers: { Cache-Control: { schema: { type: string, enum: ['private, no-store'] } } }
+      content: { application/json: { schema: { type: object, required: [code, message], properties: { code: { type: string }, message: { type: string } } } } }

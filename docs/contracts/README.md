@@ -29,3 +29,7 @@ The WP-003 staff order read contract is proposed in [orders-v1.yaml](orders-v1.y
 | Policy | Backend | Return fees, cancellation cutoff and refund eligibility |
 
 Do not invent GraphQL fields or mutations. Capture schema versions and sanitized examples in a reviewed contract before implementation. Use backend policy and airport local time for eligibility.
+# Booking v1 (draft)
+
+`booking-v1.yaml` and [draft semantics](booking-v1-decisions.md) propose a shuttle/lounge availability and capacity-hold boundary. They are not an approved provider API and have no live implementation. Hold lifetime, capacity model, cancellation eligibility and provider-specific idempotency retention require Operations/provider approval.
+
