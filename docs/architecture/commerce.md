@@ -16,6 +16,8 @@ Lounge requires eligibility, guest count and slot capacity. Shuttle requires pic
 
 ## Checkout sequence
 
+The WP-005 cart foundation is a draft-only, single-airport model. Future persistence must bind session state to trusted child-site context; changing airport rotates the session. Browser prices and airport IDs are never authoritative. See `docs/contracts/cart-v1-security.md`; session store, cookie lifetime, CSRF mechanism and idempotency retention require platform approval.
+
 1. Load the server-authoritative cart and validate airport and currency.
 2. Revalidate stock, capacity, coupons, policy and required traveler inputs.
 3. Reserve resources according to the approved backend contract.
