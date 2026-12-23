@@ -32,6 +32,25 @@ The full audit reports findings for @faustwp/cli, archiver, readdir-glob and min
 
 No live WordPress, payment, booking or production deployment was tested.
 
+## OPS-004 — WP Engine deployment readiness documentation
+
+**Result: DOCUMENTATION REVIEW PASS; operational verification NOT VERIFIED.** The deployment runbook now contains a named environment/release gate table, a staging deployment sequence, secret inventory rules, smoke-test expectations, backup checkpoint requirements and a rollback procedure. It follows the project boundary that only custom plugin files and generated Angular assets are packaged; WordPress core and real secrets remain outside Git. It also records that no plugin-specific health endpoint exists and that CDN/header behavior, backup restore, capacity budgets and host runtime remain unverified.
+
+The runbook was prepared from the latest `origin/master` commit `d2f1374` on 2026-12-23. The platform documentation confirms that a connected repository branch can trigger Headless Platform redeployment and that environment variable changes apply to later builds; this is why branch, environment and secret controls are explicit gates. Current guides reviewed: [deploy from an existing repository](https://developers.wpengine.com/docs/headless-platform/getting-started/deploy-from-existing-repo), [Headless environment variables](https://developers.wpengine.com/docs/headless-platform/platform-guides/environment-variables), and [WP Engine backup and restore](https://wpengine.com/support/restore/). Account-specific access, environment names, region, Node/PHP versions, connected branches, backup policy and restore procedure were not inspected.
+
+No staging or production environment was accessed or changed. No deployment, backup, restore, environment setting, DNS or domain mapping was performed. `git diff --check` passed. The complete GitHub Validate workflow passed on [PR #39 run 51345242095](https://github.com/sanuKhan-tc/airport-digital-commerce/actions/runs/51345242095); this validates repository CI, not the unperformed WP Engine operational gates listed below.
+
+| Gate | Status | Owner / next action |
+| --- | --- | --- |
+| WP Engine account, environment topology and least-privilege access | NOT VERIFIED | Platform owner: provide approved environment inventory and operator/approver roles. |
+| Connected branch and auto-redeploy behavior | NOT VERIFIED | Platform owner: confirm the actual staging/production app branch mapping without changing it. |
+| Runtime, build commands, ports and required values | NOT VERIFIED | Platform + Codex: compare the account configuration with the repository manifests and smoke-build staging. |
+| Secret management, rotation and build-log redaction | NOT VERIFIED | Security + platform: approve storage/rotation procedure and verify server-only Faust key handling. |
+| TLS, cache/CDN exclusions, response headers and health monitoring | NOT VERIFIED | Platform + security: provide edge configuration and approved probe/alert targets; the plugin has no dedicated health endpoint. |
+| Backup retention, restore access and recovery test | NOT VERIFIED | Platform + operations: confirm current account policy and perform an authorized staging restore exercise. |
+| Capacity budgets, observability and incident response | NOT VERIFIED | Operations + platform: approve service targets, dashboards, contacts and escalation. |
+| Production release | NOT RUN | Human release owner: grant explicit approval only after every gate has evidence. |
+
 ## WP-001 — WordPress Plugin Foundation (`feature/wp-001-plugin-foundation`)
 
 | Check | Result |

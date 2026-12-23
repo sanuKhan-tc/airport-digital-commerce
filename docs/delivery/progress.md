@@ -32,7 +32,8 @@
 | FE-011 Connected Commerce Journey | Implemented (synthetic in-memory E2E preview) | `feature/fe-011-commerce-journey`: connects PDP, Shuttle, and Lounge previews → `/cart` → `/checkout` → mock confirmation via in-memory `PreviewCartProvider` with refresh, airport-switch, expired-selection, and empty-cart handling; evidence in [fe-011-commerce-journey.md](fe-011-commerce-journey.md) |
 | FE-012 Commerce Journey Quality | Implemented (audit & regression fixes) | `feature/fe-012-commerce-quality`: keyboard focus restoration, Checkout `radiogroup` arrow navigation, EN↔AR dynamic cart badge localization, `min-h`/`max-w-full` responsive buttons, stable route keying, and 8-route quality browser suite; evidence in [fe-012-commerce-quality.md](fe-012-commerce-quality.md) |
 | P1-01 Storefront design access | In progress | Copied Zayed V2 link updated; delivered Zayed V2 assets integrated into FE-001; live Figma MCP inspection still gated by Starter-plan quota |
-| P1-02 Hosting and domain configuration | Pending | WP Engine account configuration required |
+| P1-02 Hosting and domain configuration | Blocked on account/topology decisions; readiness procedure documented | [deployment runbook](../operations/deployment.md): needs WP Engine environment ownership, domain mapping, runtime/build configuration, secrets controls and staging access |
+| OPS-004 WP Engine deployment readiness | Documentation prepared; operational verification pending | [deployment readiness and rollback gates](../operations/deployment.md#deployment-readiness-gates); no WP Engine settings or environments changed |
 | P1-03 Integration contracts | Pending | Schema and provider decisions required |
 | P1-04 Staff role matrix | Pending | Operations approval required |
 | WP-001 WordPress plugin foundation | Implemented | [PR #2](https://github.com/sanuKhan-tc/airport-digital-commerce/pull/2), local XAMPP multisite verified, staging pending |
