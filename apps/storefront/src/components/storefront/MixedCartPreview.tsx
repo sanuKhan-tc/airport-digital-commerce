@@ -615,10 +615,11 @@ export function MixedCartPreview({
                 href="/checkout"
                 variant="primary"
                 fullWidth
+                className="whitespace-normal text-center"
                 data-testid="cart-proceed-checkout"
                 icon={<ArrowRightIcon size={15} className={cn(isArabic && 'rotate-180')} />}
               >
-                {isArabic ? 'المتابعة إلى معاينة إتمام الطلب' : 'Proceed to checkout preview'}
+                {isArabic ? 'المتابعة لمعاينة إتمام الطلب' : 'Proceed to checkout preview'}
               </LinkButton>
               {hasUserSelections &&
               cart.items.some(
@@ -628,6 +629,7 @@ export function MixedCartPreview({
                   type="button"
                   variant="outline"
                   fullWidth
+                  className="whitespace-normal text-center"
                   disabled={busy}
                   data-testid="cart-simulate-expired"
                   onClick={() => {
