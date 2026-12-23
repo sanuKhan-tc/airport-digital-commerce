@@ -49,7 +49,7 @@ export default function App({ Component, pageProps }: AppProps) {
         </a>
         <PreviewCartProvider>
           <SiteChrome>
-            <Component {...pageProps} key={router.asPath} />
+            <Component {...pageProps} key={`${locale}:${router.asPath.split('?')[0]}`} />
           </SiteChrome>
         </PreviewCartProvider>
       </div>

@@ -62,6 +62,16 @@ export function MixedCartPreview({
   const [simRetryConsumed, setSimRetryConsumed] = useState<boolean>(false)
 
   const abortRef = useRef<AbortController | null>(null)
+  const emptyContainerRef = useRef<HTMLDivElement | null>(null)
+  const hadItemsRef = useRef<boolean>((resolvedInitialCart?.items.length ?? 0) > 0)
+
+  useEffect(() => {
+    const count = cart?.items.length ?? 0
+    if (hadItemsRef.current && count === 0) {
+      emptyContainerRef.current?.focus()
+    }
+    hadItemsRef.current = count > 0
+  }, [cart?.items.length])
 
   useEffect(() => {
     const nextCart = hasUserSelections ? getCartSnapshot(locale) : initialCart
@@ -350,7 +360,12 @@ export function MixedCartPreview({
 
       {/* Empty cart state */}
       {!cart || cart.items.length === 0 ? (
-        <div data-testid="mixed-cart-empty" className="space-y-5">
+        <div
+          ref={emptyContainerRef}
+          tabIndex={-1}
+          data-testid="mixed-cart-empty"
+          className="space-y-5 focus:outline-2 focus:outline-offset-2 focus:outline-brand-700"
+        >
           <StatePanel
             variant="empty"
             title={

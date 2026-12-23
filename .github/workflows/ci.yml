@@ -77,3 +77,5 @@ jobs:
         run: node scripts/verify-account-browser.mjs
       - name: Run FE-011 connected commerce journey browser regression tests
         run: node scripts/verify-commerce-journey-browser.mjs
+      - name: Run FE-012 commerce journey quality browser regression tests
+        run: node scripts/verify-commerce-quality-browser.mjs

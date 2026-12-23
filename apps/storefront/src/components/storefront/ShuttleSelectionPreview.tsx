@@ -72,6 +72,13 @@ export function ShuttleSelectionPreview({
   const { addPreviewItem } = usePreviewCart()
 
   const abortRef = useRef<AbortController | null>(null)
+  const summaryHeadingRef = useRef<HTMLHeadingElement | null>(null)
+
+  useEffect(() => {
+    if (summary) {
+      summaryHeadingRef.current?.focus()
+    }
+  }, [summary])
 
   // Reset in-memory state when navigating to a different route slug or locale
   useEffect(() => {
@@ -565,9 +572,14 @@ export function ShuttleSelectionPreview({
               className="shuttle-summary-box"
             >
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <Typography variant="h5" as="h3" id="shuttle-summary-heading" className="text-ink-900">
+                <h3
+                  ref={summaryHeadingRef}
+                  tabIndex={-1}
+                  id="shuttle-summary-heading"
+                  className="fs-h5 font-semibold text-ink-900 focus:outline-2 focus:outline-offset-2 focus:outline-brand-700"
+                >
                   {isArabic ? 'الملخص الاسترشادي (معاينة فقط)' : 'Indicative Selection Summary (Preview Only)'}
-                </Typography>
+                </h3>
                 <span className="rounded-full bg-brand-100 px-2.5 py-0.5 text-xs font-semibold text-brand-900">
                   {summary.routeCode}
                 </span>

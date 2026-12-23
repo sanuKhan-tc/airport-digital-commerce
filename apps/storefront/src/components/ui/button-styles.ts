@@ -12,15 +12,15 @@ const variantClasses: Record<ButtonVariant, string> = {
 }
 
 const sizeClasses: Record<ButtonSize, string> = {
-  xs: 'h-8 px-3.5 text-xs gap-1.5',
-  sm: 'h-9 px-4 fs-cta-link gap-1.5',
-  md: 'h-11 px-6 fs-cta gap-2',
-  lg: 'h-11 px-7 fs-cta gap-2',
+  xs: 'min-h-8 py-1 px-3.5 text-xs gap-1.5',
+  sm: 'min-h-9 py-1.5 px-4 fs-cta-link gap-1.5',
+  md: 'min-h-11 py-2 px-6 fs-cta gap-2',
+  lg: 'min-h-11 py-2 px-7 fs-cta gap-2',
 }
 
 export function buttonClasses(variant: ButtonVariant, size: ButtonSize, fullWidth?: boolean, className?: string) {
   return cn(
-    'inline-flex items-center justify-center cursor-pointer rounded-full font-semibold transition-colors duration-150',
+    'inline-flex max-w-full items-center justify-center cursor-pointer rounded-full font-semibold transition-colors duration-150',
     'disabled:cursor-not-allowed disabled:opacity-50',
     variantClasses[variant],
     sizeClasses[size],

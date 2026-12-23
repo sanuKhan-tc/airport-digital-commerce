@@ -318,3 +318,7 @@ Detailed verification evidence is recorded in [verification-fe-010.md](verificat
 ## FE-011 — Connected Commerce Journey (`feature/fe-011-commerce-journey`)
 
 See task-specific verification record in [fe-011-commerce-journey.md](fe-011-commerce-journey.md).
+
+## FE-012 — Commerce Journey Quality (`feature/fe-012-commerce-quality`)
+
+See audit findings and verification record in [fe-012-commerce-quality.md](fe-012-commerce-quality.md).

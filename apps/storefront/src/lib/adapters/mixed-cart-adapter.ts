@@ -358,12 +358,40 @@ export function buildSampleMixedCartItems(
   ]
 }
 
+export function getLocalizedCartKindLabel(locale: Locale, kind: MixedCartLineKind): string {
+  if (kind === 'product') return locale === 'ar' ? 'منتج سوق حرة' : 'Duty-Free Retail'
+  if (kind === 'shuttle') return locale === 'ar' ? 'حافلة المطار إكسبريس' : 'Airport Shuttle'
+  return locale === 'ar' ? 'صالة المطار' : 'Airport Lounge'
+}
+
+export function getLocalizedCartStatusLabel(
+  locale: Locale,
+  status: MixedCartItemStatus,
+): string {
+  if (status === 'preview_available') return locale === 'ar' ? 'متوفر في المعاينة' : 'Mock Available'
+  if (status === 'preview_expired') return locale === 'ar' ? 'منتهي في المعاينة' : 'Expired in Preview'
+  return locale === 'ar' ? 'غير متوفر في المعاينة' : 'Unavailable in Preview'
+}
+
+export function getLocalizedCartUnitLabel(locale: Locale, kind: MixedCartLineKind): string {
+  if (kind === 'product') return locale === 'ar' ? 'قطعة' : 'item'
+  if (kind === 'shuttle') return locale === 'ar' ? 'مسافر' : 'passenger'
+  return locale === 'ar' ? 'ضيف' : 'guest'
+}
+
 export function buildMixedCartSnapshot(
   locale: Locale,
   airportCode: AirportSiteCode,
   items: MixedCartLineItem[],
 ): MixedCartSnapshot {
-  const scopedItems = items.filter((item) => item.airportCode === airportCode)
+  const scopedItems = items
+    .filter((item) => item.airportCode === airportCode)
+    .map((item) => ({
+      ...item,
+      kindLabel: getLocalizedCartKindLabel(locale, item.kind),
+      statusLabel: getLocalizedCartStatusLabel(locale, item.status),
+      unitLabel: getLocalizedCartUnitLabel(locale, item.kind),
+    }))
   return {
     airportCode,
     airportName: getAirportDisplayName(locale, airportCode),
