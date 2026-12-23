@@ -1,0 +1,192 @@
+// Zayed V2 Customer Account Foundation (FE-010) styles
+
+.hero {
+  position: relative;
+  overflow: hidden;
+  padding: 6.5rem 0 2.5rem;
+  color: #fff;
+  background:
+    radial-gradient(ellipse 80% 60% at 15% 20%, rgb(46 118 96 / 0.35), transparent 55%),
+    var(--color-brand-950, #002a26);
+
+  @media (min-width: 768px) {
+    padding: 7.5rem 0 3rem;
+  }
+}
+
+.layout {
+  display: grid;
+  gap: 1.5rem;
+
+  > * {
+    min-width: 0;
+  }
+
+  @media (min-width: 1024px) {
+    grid-template-columns: 16.5rem minmax(0, 1fr);
+    align-items: start;
+    gap: 2rem;
+  }
+}
+
+.navPanel {
+  border-radius: var(--radius-card, 0.875rem);
+  border: 1px solid var(--color-line-200, #e3ecea);
+  background: var(--color-surface, #fff);
+  padding: 0.75rem;
+  box-shadow: 0 2px 10px rgb(16 28 27 / 0.04);
+}
+
+.navList {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.navLink {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  border-radius: 0.5rem;
+  padding: 0.625rem 0.875rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-ink-700, #33413f);
+  transition: background-color 0.15s ease, color 0.15s ease;
+
+  &:hover {
+    background: var(--color-brand-50, #f3fbf9);
+    color: var(--color-brand-800, #003e39);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-action-600, #2e3768);
+    outline-offset: 2px;
+  }
+}
+
+.navLinkActive {
+  background: var(--color-brand-700, #00534c);
+  color: #fff;
+
+  &:hover {
+    background: var(--color-brand-800, #003e39);
+    color: #fff;
+  }
+}
+
+.navDivider {
+  margin: 0.5rem 0.5rem;
+  border-top: 1px solid var(--color-line-100, #eef5f3);
+}
+
+.navGroupLabel {
+  padding: 0.375rem 0.875rem 0.25rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--color-ink-500, #5c6b69);
+}
+
+.card {
+  border-radius: var(--radius-card, 0.875rem);
+  border: 1px solid var(--color-line-200, #e3ecea);
+  background: var(--color-surface, #fff);
+  padding: 1.25rem;
+  box-shadow: 0 2px 10px rgb(16 28 27 / 0.04);
+
+  @media (min-width: 640px) {
+    padding: 1.5rem;
+  }
+}
+
+.statGrid {
+  display: grid;
+  gap: 1rem;
+  margin-top: 1.25rem;
+
+  @media (min-width: 640px) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.statTile {
+  border-radius: 0.75rem;
+  border: 1px solid var(--color-line-200, #e3ecea);
+  background: var(--color-surface-muted, #f7fafa);
+  padding: 1rem;
+}
+
+.noticeBox {
+  border-radius: 0.75rem;
+  border: 1px solid var(--color-brand-100, #e1f4f0);
+  background: var(--color-brand-50, #f3fbf9);
+  padding: 1rem 1.125rem;
+  font-size: 0.8125rem;
+  line-height: 1.55;
+  color: var(--color-ink-700, #33413f);
+}
+
+.previewResponse {
+  border-radius: 0.75rem;
+  border: 1px solid var(--color-brand-600, #0a6c63);
+  background: var(--color-brand-50, #f3fbf9);
+  padding: 1rem 1.25rem;
+  font-size: 0.875rem;
+  color: var(--color-ink-900, #101c1b);
+}
+
+.historyCard {
+  border-radius: 0.75rem;
+  border: 1px solid var(--color-line-200, #e3ecea);
+  background: var(--color-surface, #fff);
+  padding: 1.125rem;
+  transition: border-color 0.15s ease;
+
+  &:hover {
+    border-color: var(--color-brand-600, #0a6c63);
+  }
+}
+
+.statusPill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 0.2rem 0.65rem;
+  font-size: 0.72rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.statusConfirmed {
+  background: var(--color-brand-100, #e1f4f0);
+  color: var(--color-brand-800, #003e39);
+}
+
+.statusCompleted {
+  background: #e6f5ee;
+  color: #136841;
+}
+
+.statusCancelled {
+  background: #fdecec;
+  color: #a62626;
+}
+
+.langOption {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  border-radius: 0.75rem;
+  border: 2px solid var(--color-line-200, #e3ecea);
+  background: var(--color-surface, #fff);
+  padding: 1.125rem;
+  text-align: start;
+}
+
+.langOptionActive {
+  border-color: var(--color-brand-700, #00534c);
+  background: var(--color-brand-50, #f3fbf9);
+}
