@@ -57,3 +57,5 @@ jobs:
         run: node scripts/verify-lounge-browser.mjs
       - name: Run FE-006 shuttle selection preview browser regression tests
         run: node scripts/verify-shuttle-selection-browser.mjs
+      - name: Run FE-007 lounge selection browser regression tests
+        run: node scripts/verify-lounge-selection-browser.mjs
