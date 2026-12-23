@@ -7,6 +7,7 @@ import { ShuttleSchedulesPageComponent } from './features/shuttle/shuttle-schedu
 import { ShuttleVehiclesPageComponent } from './features/shuttle/shuttle-vehicles.page';
 import { StaffUsersPageComponent } from './features/staff-users/staff-users.page';
 import { FulfillmentPageComponent } from './features/fulfillment/fulfillment.page';
+import { TransactionsPageComponent } from './features/transactions/transactions.page';
 import { NotFoundPageComponent } from './features/not-found/not-found.page';
 
 export function productsRouteMatcher(segments: UrlSegment[]): UrlMatchResult | null {
@@ -54,6 +55,16 @@ export function fulfillmentRouteMatcher(segments: UrlSegment[]): UrlMatchResult 
   return null;
 }
 
+export function transactionsRouteMatcher(segments: UrlSegment[]): UrlMatchResult | null {
+  if (segments.length === 1 && segments[0].path === 'transactions') {
+    return { consumed: segments };
+  }
+  if (segments.length === 2 && segments[0].path === 'transactions' && /^\d+$/.test(segments[1].path)) {
+    return { consumed: segments, posParams: { id: segments[1] } };
+  }
+  return null;
+}
+
 export const routes: Routes = [
   {
     path: '',
@@ -95,6 +106,11 @@ export const routes: Routes = [
     matcher: fulfillmentRouteMatcher,
     component: FulfillmentPageComponent,
     data: { title: 'Category Fulfillment' }
+  },
+  {
+    matcher: transactionsRouteMatcher,
+    component: TransactionsPageComponent,
+    data: { title: 'Transactions' }
   },
   {
     path: '**',
