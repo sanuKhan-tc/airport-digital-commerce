@@ -11,21 +11,6 @@ final class OrderController {
 	}
 
 	public function register() {
-		add_filter(
-			'rest_post_dispatch',
-			static function ( $response, $server, $request ) {
-				if ( 0 !== strpos( $request->get_route(), '/airport-commerce/v1/staff/orders' ) ) {
-					return $response;
-				}
-				if ( is_wp_error( $response ) ) {
-					$response = rest_convert_error_to_response( $response );
-				}
-				$response->header( 'Cache-Control', 'private, no-store' );
-				return $response;
-			},
-			10,
-			3
-		);
 		$permission = static function () {
 			return current_user_can( 'manage_airport_staff' ) && current_user_can( 'edit_shop_orders' );
 		};

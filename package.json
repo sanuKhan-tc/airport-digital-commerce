@@ -17,6 +17,7 @@
     "test:admin:browser": "node --test scripts/admin-browser.e2e.mjs",
     "check": "npm run typecheck && npm test",
     "build:admin": "npm run build -w @airport/admin",
-    "package:plugin": "node scripts/package-plugin.mjs"
+    "package:plugin": "node scripts/package-plugin.mjs",
+    "verify:wordpress:integration": "node scripts/verify-wordpress-integration.mjs"
   }
 }
