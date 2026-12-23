@@ -37,3 +37,7 @@ Do not invent GraphQL fields or mutations. Capture schema versions and sanitized
 
 `cart-v1.yaml` is a draft server-authoritative single-airport cart contract. Session, CSRF, expiry and idempotency boundaries are in [cart-v1-security.md](cart-v1-security.md). No live session or cart endpoint is enabled.
 
+## Checkout v1 (draft)
+
+`checkout-v1.yaml` and [security/payment boundaries](checkout-v1-security.md) describe a proposed single-airport checkout attempt, server-authoritative totals, hold revalidation and idempotent duplicate handling. Payment verification and reconciliation are explicit server-to-server boundaries; provider and identity decisions remain open. No checkout, order mutation, payment or callback route is enabled.
+

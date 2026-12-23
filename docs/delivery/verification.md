@@ -236,6 +236,12 @@ Draft contract and pure domain validation only. No session persistence, REST rou
 
 `composer test`: 31 tests / 153 assertions; `composer validate --strict` and `composer audit --locked` pass. Local `composer standards` is blocked by tracked CRLF line endings; hosted Validate workflow passed all checks on [PR #23](https://github.com/sanuKhan-tc/airport-digital-commerce/actions/runs/51274728416). `npm run check` passed (51 tests) and `npm run build` passed for Next.js storefront and Angular admin.
 
+## WP-006 — Checkout Contract Foundation
+
+Draft-only checkout contract and isolated `CheckoutAttempt` validation. It binds a cart to trusted airport scope, requires an idempotency key, and revalidates existing booking holds against one supplied clock. No route, order mutation, total calculation policy, payment callback or reconciliation job is enabled. Tax/fee/discount/rounding rules, identity, payment provider, idempotency storage and reconciliation ownership remain unresolved.
+
+`composer test`: 33 tests / 161 assertions; `composer validate --strict` and `composer audit --locked` pass. Targeted PHPCS for `CheckoutAttempt.php` passes. Full local `composer standards` remains blocked by tracked CRLF line endings in existing plugin files. `npm run check`: pass, 59 tests; `npm run build`: pass for Next.js and Angular. Hosted CI is pending. `npm ci` reports four moderate npm advisories; no dependency changes were made in this backend contract slice.
+
 ## FE-008 — Mixed Cart Preview (`feature/fe-008-mixed-cart`)
 
 See task-specific verification record in [fe-008-mixed-cart.md](fe-008-mixed-cart.md).

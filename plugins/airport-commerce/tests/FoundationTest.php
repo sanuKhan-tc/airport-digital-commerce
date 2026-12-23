@@ -3,6 +3,7 @@ use AirportCommerce\AuditLogger;
 use AirportCommerce\AirportCart;
 use AirportCommerce\CartLine;
 use AirportCommerce\CartPriceSnapshot;
+use AirportCommerce\CheckoutAttempt;
 use AirportCommerce\BookingAvailabilitySnapshot;
 use AirportCommerce\BookingPriceSnapshot;
 use AirportCommerce\CatalogService;
@@ -37,6 +38,16 @@ final class FoundationTest extends TestCase {
 		self::assertInvalidCartOperation( static function () use ( $line, $price, $now ) { new AirportCart( 7, 'AED', array( new CartLine( 7, 'shuttle', 'trip-1', 1, $price, 'hold-1', new DateTimeImmutable( '2030-01-01T09:59:59+04:00' ) ) ), $now ); } );
 		self::assertInvalidCartOperation( static function () use ( $price ) { new CartLine( 7, 'shuttle', 'trip-1', 1, $price, '', new DateTimeImmutable( '2030-01-01T10:05:00+04:00' ) ); } );
 		self::assertInvalidCartOperation( static function () use ( $price ) { new CartLine( 7, 'lounge', 'lounge-1', 1, $price, " \t ", new DateTimeImmutable( '2030-01-01T10:05:00+04:00' ) ); } );
+	}
+
+	public function test_checkout_attempt_validates_airport_idempotency_and_hold_expiry() {
+		$now  = new DateTimeImmutable( '2030-01-01T10:00:00+04:00' );
+		$cart = new AirportCart( 7, 'AED', array( new CartLine( 7, 'shuttle', 'trip-1', 1, new CartPriceSnapshot( '25.00', 'AED', $now ), 'hold-1', new DateTimeImmutable( '2030-01-01T10:05:00+04:00' ) ) ), $now );
+		self::assertSame( 'AED', ( new CheckoutAttempt( 7, $cart, 'checkout-request-0001', $now ) )->cart->currency );
+		self::assertInvalidCartOperation( static function () use ( $cart, $now ) { new CheckoutAttempt( 8, $cart, 'checkout-request-0001', $now ); } );
+		self::assertInvalidCartOperation( static function () use ( $cart, $now ) { new CheckoutAttempt( 7, $cart, 'short', $now ); } );
+		$expired = new AirportCart( 7, 'AED', array( new CartLine( 7, 'lounge', 'lounge-1', 1, new CartPriceSnapshot( '10.00', 'AED', $now ), 'hold-2', new DateTimeImmutable( '2030-01-01T10:00:00+04:00' ) ) ), new DateTimeImmutable( '2030-01-01T09:59:00+04:00' ) );
+		self::assertInvalidCartOperation( static function () use ( $expired, $now ) { new CheckoutAttempt( 7, $expired, 'checkout-request-0001', $now ); } );
 	}
 
 	private static function assertInvalidCartOperation( $operation ) {
