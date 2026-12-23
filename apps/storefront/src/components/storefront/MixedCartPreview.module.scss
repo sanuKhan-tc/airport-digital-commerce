@@ -1,0 +1,208 @@
+.hero {
+  position: relative;
+  overflow: hidden;
+  padding: 6.5rem 0 2.5rem;
+  color: #fff;
+  background:
+    radial-gradient(ellipse 80% 60% at 15% 20%, rgb(46 118 96 / 0.35), transparent 55%),
+    var(--color-brand-950, #002a26);
+
+  @media (min-width: 768px) {
+    padding: 7.75rem 0 3rem;
+  }
+}
+
+.layoutGrid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1.75rem;
+
+  > * {
+    min-width: 0;
+  }
+
+  @media (min-width: 1024px) {
+    grid-template-columns: minmax(0, 1.45fr) minmax(0, 0.85fr);
+    align-items: start;
+  }
+}
+
+.airportBar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem 1.25rem;
+  border-radius: var(--radius-card, 0.875rem);
+  border: 1px solid var(--color-line-200, #e3ecea);
+  background: var(--color-surface, #fff);
+  padding: 1rem 1.25rem;
+}
+
+.airportPill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  border: 1px solid var(--color-line-300, #c8dad6);
+  background: var(--color-surface, #fff);
+  padding: 0.4rem 0.9rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--color-ink-800, #1f3331);
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+
+  &:hover:not(:disabled) {
+    border-color: var(--color-brand-600, #0d6e63);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-brand-700, #005850);
+    outline-offset: 2px;
+  }
+}
+
+.airportPillActive {
+  border-color: var(--color-brand-700, #005850);
+  background: var(--color-brand-700, #005850);
+  color: #fff;
+}
+
+.lineCard {
+  border-radius: var(--radius-card, 0.875rem);
+  border: 1px solid var(--color-line-200, #e3ecea);
+  background: var(--color-surface, #fff);
+  padding: 1.25rem;
+}
+
+.lineCardBlocked {
+  border-style: dashed;
+  border-color: #d97706;
+  background: #fffbeb;
+}
+
+.kindBadge {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  border-radius: 999px;
+  padding: 0.2rem 0.65rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  background: var(--color-brand-50, #edf7f5);
+  color: var(--color-brand-800, #004740);
+}
+
+.statusPill {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 999px;
+  padding: 0.2rem 0.65rem;
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.statusAvailable {
+  background: #e6f5ee;
+  color: #136841;
+}
+
+.statusExpired {
+  background: #fef4d7;
+  color: #8a5a00;
+}
+
+.statusUnavailable {
+  background: #fdecec;
+  color: #a62626;
+}
+
+.stepperBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--color-line-300, #c8dad6);
+  background: var(--color-surface, #fff);
+  font-size: 1rem;
+  font-weight: 700;
+  color: var(--color-ink-900, #101c1b);
+  cursor: pointer;
+
+  &:hover:not(:disabled) {
+    border-color: var(--color-brand-600, #0d6e63);
+    background: var(--color-brand-50, #edf7f5);
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-brand-700, #005850);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+}
+
+.qtyInput {
+  width: 4rem;
+  height: 2.25rem;
+  border-radius: 0.5rem;
+  border: 1px solid var(--color-line-300, #c8dad6);
+  background: var(--color-surface, #fff);
+  text-align: center;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--color-ink-900, #101c1b);
+
+  &:focus-visible {
+    outline: 2px solid var(--color-brand-700, #005850);
+    outline-offset: 2px;
+  }
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+.qtyInputError {
+  border-color: #b91c1c;
+  background: #fef2f2;
+}
+
+.removeBtn {
+  border: 0;
+  background: transparent;
+  padding: 0.35rem 0.5rem;
+  border-radius: 0.375rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: #a62626;
+  cursor: pointer;
+
+  &:hover {
+    background: #fdecec;
+  }
+
+  &:focus-visible {
+    outline: 2px solid #a62626;
+    outline-offset: 2px;
+  }
+}
+
+.summaryCard {
+  border-radius: var(--radius-card, 0.875rem);
+  border: 1px solid var(--color-line-200, #e3ecea);
+  background: var(--color-surface-muted, #f7fafa);
+  padding: 1.25rem;
+
+  @media (min-width: 640px) {
+    padding: 1.5rem;
+  }
+}
