@@ -1,17 +1,23 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
+import { ChangeDetectionStrategy, Component, OnInit, computed, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import {
-  MOCK_CATEGORY_FULFILLMENT,
-  MOCK_DASHBOARD_METRICS,
-  MOCK_ORDERS,
-  type BadgeTone,
-  type MockOrder
-} from '../../core/mock-data';
+  ReportingFetchError,
+  ReportingPermissionError,
+  ReportingUnavailableError,
+  type CategoryFulfillmentReportRow,
+  type DashboardReportSnapshot,
+  type ReportingDateRange,
+  type ReportingTrendPoint
+} from '../../core/dashboard-reporting.adapter';
+import { StaffDashboardReportingService } from '../../core/staff-dashboard-reporting.service';
 import { PageHeaderComponent } from '../../shared/components/page-header/page-header.component';
 import { DashboardCardComponent } from '../../shared/components/dashboard-card/dashboard-card.component';
 import { DataTableComponent, type TableColumn } from '../../shared/components/data-table/data-table.component';
 import { StatusBadgeComponent } from '../../shared/components/status-badge/status-badge.component';
+import { StatePanelComponent } from '../../shared/components/state-panel/state-panel.component';
 import { IconComponent } from '../../shared/components/icon/icon.component';
+
+type PreviewStateOverride = 'live' | 'loading' | 'empty' | 'error' | 'forbidden';
 
 @Component({
   selector: 'admin-dashboard-page',
@@ -22,10 +28,34 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
     DashboardCardComponent,
     DataTableComponent,
     StatusBadgeComponent,
+    StatePanelComponent,
     IconComponent
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   styles: [`
+    .control-select {
+      height: 2rem;
+      padding-inline: 0.625rem 1.5rem;
+      border-radius: var(--radius-sm);
+      border: 1px solid var(--admin-border-strong);
+      background: var(--admin-surface);
+      color: var(--admin-ink-secondary);
+      font-size: 0.8125rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .governance-banner {
+      display: flex;
+      align-items: flex-start;
+      gap: 0.625rem;
+      padding: 0.875rem 1rem;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--admin-border);
+      background: var(--admin-primary-soft);
+      color: var(--admin-primary);
+      font-size: 0.8125rem;
+      line-height: 1.45;
+    }
     .card-panel {
       padding: 1.5rem;
       display: flex;
@@ -34,6 +64,7 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
     }
     .panel-head {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 0.75rem;
@@ -48,6 +79,51 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
       margin: 0.25rem 0 0;
       font-size: 0.8125rem;
       color: var(--admin-muted);
+    }
+    .chart-bars {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(3.25rem, 1fr));
+      gap: 0.75rem;
+      align-items: end;
+      min-height: 11.5rem;
+      padding-block: 0.75rem 0.25rem;
+      border-block-end: 1px solid var(--admin-border);
+    }
+    .bar-col {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.375rem;
+      height: 100%;
+      justify-content: flex-end;
+    }
+    .bar-value {
+      font-size: 0.72rem;
+      font-weight: 600;
+      color: var(--admin-muted);
+      white-space: nowrap;
+    }
+    .bar-track {
+      width: 100%;
+      max-width: 2.5rem;
+      height: 7.5rem;
+      border-radius: var(--radius-sm);
+      background: var(--admin-surface-subtle);
+      display: flex;
+      align-items: flex-end;
+      overflow: hidden;
+    }
+    .bar-fill {
+      width: 100%;
+      border-radius: var(--radius-sm);
+      background: linear-gradient(180deg, var(--admin-accent), var(--admin-primary));
+      transition: height var(--transition-fast);
+    }
+    .bar-label {
+      font-size: 0.75rem;
+      font-weight: 600;
+      color: var(--admin-ink-secondary);
+      text-align: center;
     }
     .category-list {
       list-style: none;
@@ -141,139 +217,323 @@ import { IconComponent } from '../../shared/components/icon/icon.component';
   template: `
     <div class="page-stack">
       <admin-page-header
-        heading="Airport Commerce Overview"
-        subtitle="Unified Abu Dhabi Airport operations summary across retail and shuttle services."
-        mockBadge="Mock Data · Placeholder"
+        heading="Airport Commerce Reporting"
+        subtitle="Synthetic and proposed operational reporting foundation across retail and shuttle categories."
+        [mockBadge]="sourceBadgeLabel()"
       >
-        <a routerLink="/orders" class="btn btn-primary">View All Orders</a>
+        <label class="sr-only" for="dashboard-date-range">Reporting date range</label>
+        <select
+          id="dashboard-date-range"
+          class="control-select"
+          aria-label="Reporting date range"
+          [value]="dateRange()"
+          (change)="onDateRangeChange($event)"
+        >
+          <option value="7d">Last 7 days</option>
+          <option value="14d">Last 14 days</option>
+          <option value="30d">Last 30 days</option>
+        </select>
+
+        <label class="sr-only" for="dashboard-state-preview">Dashboard view state preview</label>
+        <select
+          id="dashboard-state-preview"
+          class="control-select"
+          aria-label="Dashboard state preview"
+          [value]="previewState()"
+          (change)="onPreviewStateChange($event)"
+        >
+          <option value="live">State: Active Data</option>
+          <option value="loading">State: Loading</option>
+          <option value="empty">State: Empty</option>
+          <option value="error">State: Error</option>
+          <option value="forbidden">State: Permission Denied</option>
+        </select>
+
+        <button type="button" class="btn btn-secondary btn-sm" (click)="reloadReport()">
+          Refresh
+        </button>
       </admin-page-header>
 
-      <section class="kpi-grid" aria-label="Key operational metrics">
-        @for (metric of metrics; track metric.id) {
-          <admin-dashboard-card [metric]="metric" />
-        }
-      </section>
+      <div class="governance-banner" role="note">
+        <admin-icon name="shield" [size]="18" />
+        <span>
+          <strong>Synthetic & Proposed KPIs:</strong> Metrics below are placeholder reporting proposals pending operations sign-off and backend reporting contracts. Live reports, exports, and mutations are disabled.
+        </span>
+      </div>
 
-      <section class="dashboard-split" aria-label="Fulfillment breakdown and quick access">
-        <div class="surface-card card-panel">
+      @if (effectiveLoading()) {
+        <div class="surface-card">
+          <admin-state-panel mode="loading" title="Loading dashboard reporting snapshot..." />
+        </div>
+      } @else if (effectiveForbiddenMessage()) {
+        <div class="surface-card">
+          <admin-state-panel
+            mode="forbidden"
+            title="Permission unavailable"
+            [description]="effectiveForbiddenMessage()"
+            actionLabel="Re-verify access"
+            (action)="reloadReport()"
+          />
+        </div>
+      } @else if (effectiveErrorMessage()) {
+        <div class="surface-card">
+          <admin-state-panel
+            mode="error"
+            title="Unable to load reporting data"
+            [description]="effectiveErrorMessage()"
+            actionLabel="Retry"
+            (action)="reloadReport()"
+          />
+        </div>
+      } @else if (!effectiveSnapshot()) {
+        <div class="surface-card">
+          <admin-state-panel
+            mode="empty"
+            title="No reporting data available"
+            description="No synthetic reporting data is available for the selected date range."
+            actionLabel="Reset filters"
+            (action)="resetToDefault()"
+          />
+        </div>
+      } @else if (effectiveSnapshot(); as report) {
+        <section class="kpi-grid" aria-label="Synthetic sales and order summary cards">
+          @for (metric of report.summaryCards; track metric.id) {
+            <admin-dashboard-card [metric]="metric" />
+          }
+        </section>
+
+        <section class="surface-card card-panel" aria-label="Sales and order trend chart">
           <div class="panel-head">
             <div>
-              <h3>Category Fulfillment Share</h3>
-              <p class="panel-sub">Synthetic 7-day breakdown pending operations contract</p>
+              <h3>Sales & Order Trend ({{ report.rangeLabel }})</h3>
+              <p class="panel-sub">Visual bar trend paired with an accessible tabular breakdown below</p>
             </div>
-            <admin-status-badge label="Retail & Shuttle" tone="neutral" />
+            <admin-status-badge label="Synthetic · Proposed" tone="info" />
           </div>
 
-          <ul class="category-list">
-            @for (item of categoryFulfillment; track item.category) {
-              <li class="category-row">
-                <div class="cat-meta">
-                  <span class="cat-name">{{ item.category }}</span>
-                  <span class="cat-orders">{{ item.ordersCount }} orders · {{ item.sharePercent }}%</span>
+          <div class="chart-bars" aria-hidden="true">
+            @for (point of report.trendSeries; track point.periodLabel) {
+              <div class="bar-col">
+                <span class="bar-value">{{ formatCompactAed(point.salesAed) }}</span>
+                <div class="bar-track">
+                  <div class="bar-fill" [style.height.%]="barHeightPercent(point.salesAed)"></div>
                 </div>
-                <div class="progress-track" aria-hidden="true">
-                  <div class="progress-fill" [style.width.%]="item.sharePercent"></div>
-                </div>
-                <span class="cat-delta" [class.up]="item.trend === 'up'" [class.down]="item.trend === 'down'">
-                  <admin-icon [name]="item.trend === 'up' ? 'arrow-up' : 'arrow-down'" [size]="14" />
-                  {{ item.delta }}
-                </span>
-              </li>
+                <span class="bar-label">{{ point.periodLabel }}</span>
+              </div>
             }
-          </ul>
-        </div>
+          </div>
 
-        <div class="surface-card card-panel">
-          <div class="panel-head">
-            <div>
-              <h3>Operational Workspaces</h3>
-              <p class="panel-sub">Quick navigation across staff modules</p>
+          <admin-data-table
+            caption="Accessible data table for sales and order trend chart"
+            [columns]="trendColumns"
+            [rows]="report.trendSeries"
+            trackByField="periodLabel"
+            [cellTemplates]="{ salesAed: salesTpl }"
+          />
+        </section>
+
+        <section class="dashboard-split" aria-label="Category fulfillment overview and workspaces">
+          <div class="surface-card card-panel">
+            <div class="panel-head">
+              <div>
+                <h3>Category-Level Fulfillment Overview</h3>
+                <p class="panel-sub">Proposed fulfillment breakdown kept separate from WooCommerce order status</p>
+              </div>
+              <a routerLink="/fulfillment" class="btn btn-secondary btn-sm">Open Queues</a>
+            </div>
+
+            <ul class="category-list">
+              @for (item of report.categoryOverview; track item.category) {
+                <li class="category-row">
+                  <div class="cat-meta">
+                    <span class="cat-name">{{ item.category }}</span>
+                    <span class="cat-orders">{{ item.handedOverCount }} handed over · {{ item.sharePercent }}%</span>
+                  </div>
+                  <div class="progress-track" aria-hidden="true">
+                    <div class="progress-fill" [style.width.%]="item.sharePercent"></div>
+                  </div>
+                  <span class="cat-delta" [class.up]="item.trend === 'up'" [class.down]="item.trend === 'down'">
+                    <admin-icon [name]="item.trend === 'up' ? 'arrow-up' : 'arrow-down'" [size]="14" />
+                    {{ item.delta }}
+                  </span>
+                </li>
+              }
+            </ul>
+
+            <admin-data-table
+              caption="Accessible data table for category-level fulfillment overview"
+              [columns]="categoryColumns"
+              [rows]="report.categoryOverview"
+              trackByField="category"
+              [cellTemplates]="{ sharePercent: shareTpl }"
+            />
+          </div>
+
+          <div class="surface-card card-panel">
+            <div class="panel-head">
+              <div>
+                <h3>Operational Workspaces</h3>
+                <p class="panel-sub">Read-only navigation across staff modules</p>
+              </div>
+            </div>
+
+            <div class="quick-links">
+              <a routerLink="/orders" class="quick-link">
+                <admin-icon name="orders" [size]="18" />
+                <span>Order Management</span>
+              </a>
+              <a routerLink="/fulfillment" class="quick-link">
+                <admin-icon name="products" [size]="18" />
+                <span>Category Fulfillment</span>
+              </a>
+              <a routerLink="/products" class="quick-link">
+                <admin-icon name="products" [size]="18" />
+                <span>Product Catalog</span>
+              </a>
+              <a routerLink="/shuttle/routes" class="quick-link">
+                <admin-icon name="routes" [size]="18" />
+                <span>Shuttle Routes</span>
+              </a>
+              <a routerLink="/shuttle/schedules" class="quick-link">
+                <admin-icon name="schedules" [size]="18" />
+                <span>Shuttle Schedules</span>
+              </a>
+              <a routerLink="/management/user" class="quick-link">
+                <admin-icon name="users" [size]="18" />
+                <span>Staff Users</span>
+              </a>
             </div>
           </div>
+        </section>
 
-          <div class="quick-links">
-            <a routerLink="/orders" class="quick-link">
-              <admin-icon name="orders" [size]="18" />
-              <span>Order Queue</span>
-            </a>
-            <a routerLink="/products" class="quick-link">
-              <admin-icon name="products" [size]="18" />
-              <span>Product Catalog</span>
-            </a>
-            <a routerLink="/shuttle/routes" class="quick-link">
-              <admin-icon name="routes" [size]="18" />
-              <span>Shuttle Routes</span>
-            </a>
-            <a routerLink="/shuttle/schedules" class="quick-link">
-              <admin-icon name="schedules" [size]="18" />
-              <span>Shuttle Schedules</span>
-            </a>
-            <a routerLink="/shuttle/vehicles" class="quick-link">
-              <admin-icon name="vehicles" [size]="18" />
-              <span>Fleet Vehicles</span>
-            </a>
-            <a routerLink="/management/user" class="quick-link">
-              <admin-icon name="users" [size]="18" />
-              <span>Staff Users</span>
-            </a>
-          </div>
-        </div>
-      </section>
+        <ng-template #salesTpl let-row>
+          {{ report.currency }} {{ row.salesAed.toLocaleString('en-US') }}
+        </ng-template>
 
-      <section aria-label="Recent airport orders">
-        <div class="panel-head" style="margin-block-end: 0.75rem;">
-          <div>
-            <h3>Recent Orders (Mock Preview)</h3>
-            <p class="panel-sub">Latest synthetic order records across Terminal A and Curbside West</p>
-          </div>
-          <a routerLink="/orders" class="btn btn-secondary btn-sm">Manage Orders</a>
-        </div>
-
-        <admin-data-table
-          caption="Recent mock airport orders"
-          [columns]="columns"
-          [rows]="recentOrders"
-          trackByField="orderNumber"
-          [cellTemplates]="{ totalAed: totalTpl, fulfillmentStatus: statusTpl }"
-        />
-      </section>
-
-      <ng-template #totalTpl let-row>
-        AED {{ row.totalAed }}
-      </ng-template>
-
-      <ng-template #statusTpl let-row>
-        <admin-status-badge [label]="row.fulfillmentStatus" [tone]="statusTone(row.fulfillmentStatus)" />
-      </ng-template>
+        <ng-template #shareTpl let-row>
+          {{ row.sharePercent }}%
+        </ng-template>
+      }
     </div>
   `
 })
-export class DashboardPageComponent {
-  readonly metrics = MOCK_DASHBOARD_METRICS;
-  readonly categoryFulfillment = MOCK_CATEGORY_FULFILLMENT;
-  readonly recentOrders = MOCK_ORDERS.slice(0, 6);
+export class DashboardPageComponent implements OnInit {
+  private readonly reportingService = inject(StaffDashboardReportingService);
+  private requestCounter = 0;
 
-  readonly columns: readonly TableColumn<MockOrder>[] = [
-    { key: 'orderNumber', header: 'Order ID', emphasize: true },
-    { key: 'createdLabel', header: 'Created' },
-    { key: 'travelerRef', header: 'Reference' },
-    { key: 'category', header: 'Category' },
-    { key: 'totalAed', header: 'Total', align: 'end' },
-    { key: 'fulfillmentStatus', header: 'Status' }
+  readonly dateRange = signal<ReportingDateRange>('7d');
+  readonly previewState = signal<PreviewStateOverride>('live');
+  readonly snapshot = signal<DashboardReportSnapshot | null>(null);
+  readonly dataSource = signal<'mock' | 'wordpress-rest'>('mock');
+
+  readonly loading = signal(false);
+  readonly errorMessage = signal('');
+  readonly forbiddenMessage = signal('');
+
+  readonly trendColumns: readonly TableColumn<ReportingTrendPoint>[] = [
+    { key: 'periodLabel', header: 'Period', emphasize: true },
+    { key: 'salesAed', header: 'Synthetic Sales', align: 'end' },
+    { key: 'ordersCount', header: 'Orders', align: 'end' },
+    { key: 'fulfilledCount', header: 'Fulfilled (Proposed)', align: 'end' }
   ];
 
-  statusTone(status: MockOrder['fulfillmentStatus']): BadgeTone {
-    switch (status) {
-      case 'Completed':
-      case 'Ready':
-        return 'success';
-      case 'Pending':
-        return 'warning';
-      case 'Confirmed':
-      case 'Processing':
-        return 'info';
-      case 'Cancelled':
-        return 'danger';
+  readonly categoryColumns: readonly TableColumn<CategoryFulfillmentReportRow>[] = [
+    { key: 'category', header: 'Category', emphasize: true },
+    { key: 'queuedCount', header: 'Queued', align: 'end' },
+    { key: 'activeCount', header: 'Active', align: 'end' },
+    { key: 'handedOverCount', header: 'Handed Over', align: 'end' },
+    { key: 'sharePercent', header: 'Share', align: 'end' }
+  ];
+
+  readonly sourceBadgeLabel = computed(() =>
+    this.dataSource() === 'wordpress-rest'
+      ? 'WP REST · Read-Only'
+      : 'Synthetic · Proposed KPIs'
+  );
+
+  readonly effectiveLoading = computed(() => this.previewState() === 'loading' || this.loading());
+
+  readonly effectiveForbiddenMessage = computed(() => {
+    if (this.previewState() === 'forbidden') {
+      return 'Dashboard reporting requires approved KPI definitions and backend reporting permissions.';
     }
+    return this.forbiddenMessage();
+  });
+
+  readonly effectiveErrorMessage = computed(() => {
+    if (this.previewState() === 'error') {
+      return 'Simulated reporting REST error. Retry once the approved reporting endpoint is reachable.';
+    }
+    return this.errorMessage();
+  });
+
+  readonly effectiveSnapshot = computed<DashboardReportSnapshot | null>(() => {
+    if (this.previewState() === 'empty') {
+      return null;
+    }
+    return this.snapshot();
+  });
+
+  ngOnInit(): void {
+    void this.reloadReport();
+  }
+
+  async reloadReport(): Promise<void> {
+    const reqId = ++this.requestCounter;
+    this.previewState.set('live');
+    this.loading.set(true);
+    this.errorMessage.set('');
+    this.forbiddenMessage.set('');
+
+    try {
+      const result = await this.reportingService.loadReport(this.dateRange());
+      if (reqId !== this.requestCounter) return;
+      this.snapshot.set(result);
+      this.dataSource.set(result.source);
+    } catch (error: unknown) {
+      if (reqId !== this.requestCounter) return;
+      this.snapshot.set(null);
+      if (error instanceof ReportingPermissionError || error instanceof ReportingUnavailableError) {
+        this.forbiddenMessage.set(error.message);
+      } else if (error instanceof ReportingFetchError) {
+        this.errorMessage.set(error.message);
+      } else {
+        this.errorMessage.set('Unexpected error loading dashboard reporting snapshot.');
+      }
+    } finally {
+      if (reqId === this.requestCounter) {
+        this.loading.set(false);
+      }
+    }
+  }
+
+  onDateRangeChange(event: Event): void {
+    const next = (event.target as HTMLSelectElement).value as ReportingDateRange;
+    this.dateRange.set(next);
+    void this.reloadReport();
+  }
+
+  onPreviewStateChange(event: Event): void {
+    const next = (event.target as HTMLSelectElement).value as PreviewStateOverride;
+    this.previewState.set(next);
+  }
+
+  resetToDefault(): void {
+    this.previewState.set('live');
+    this.dateRange.set('7d');
+    void this.reloadReport();
+  }
+
+  barHeightPercent(salesAed: number): number {
+    const series = this.effectiveSnapshot()?.trendSeries ?? [];
+    const max = Math.max(1, ...series.map((p) => p.salesAed));
+    return Math.max(14, Math.round((salesAed / max) * 100));
+  }
+
+  formatCompactAed(amount: number): string {
+    if (amount >= 1000) {
+      return `${Math.round(amount / 1000)}K`;
+    }
+    return String(amount);
   }
 }
