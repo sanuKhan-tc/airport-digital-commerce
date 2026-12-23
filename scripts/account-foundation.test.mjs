@@ -152,5 +152,49 @@ test('FE-010 account source enforces no passwords, no browser storage, no GraphQ
       pageSrc.includes("res.setHeader('Cache-Control', 'private, no-store')"),
       `${page} must set Cache-Control: private, no-store`,
     );
+    assert.ok(
+      pageSrc.includes('getCustomerAccountAdapter()'),
+      `${page} must resolve the configured account adapter via getCustomerAccountAdapter()`,
+    );
+    assert.equal(
+      pageSrc.includes('new MockCustomerAccountAdapter'),
+      false,
+      `${page} must not unconditionally instantiate MockCustomerAccountAdapter`,
+    );
+  }
+});
+
+test('FE-010 auth preview pages fail closed in live mode without exposing mock success', async () => {
+  const prev = process.env.ACCOUNT_ADAPTER_MODE;
+  try {
+    process.env.ACCOUNT_ADAPTER_MODE = 'live';
+    const liveAdapter = createCustomerAccountAdapter();
+    assert.equal(liveAdapter.mode, 'live');
+    assert.ok(liveAdapter instanceof PendingLiveAccountAdapter);
+
+    for (const action of ['login', 'register', 'recover']) {
+      for (const locale of ['en', 'ar']) {
+        const res = await liveAdapter.previewAuthAction(locale, action);
+        assert.equal(res.ok, false, `live ${action} (${locale}) must fail closed`);
+        assert.equal(res.source, 'live');
+        assert.equal(res.isMockData, false);
+        assert.equal(res.error.code, 'IDENTITY_CONTRACT_NOT_VERIFIED');
+        assert.equal(res.error.retryable, false);
+      }
+    }
+
+    process.env.ACCOUNT_ADAPTER_MODE = 'mock';
+    const mockAdapter = createCustomerAccountAdapter();
+    assert.equal(mockAdapter.mode, 'mock');
+    for (const action of ['login', 'register', 'recover']) {
+      const res = await mockAdapter.previewAuthAction('en', action);
+      assert.equal(res.ok, true, `mock ${action} should return synthetic preview`);
+      assert.equal(res.source, 'mock');
+      assert.equal(res.isMockData, true);
+      assert.equal(res.data.status, 'preview_only');
+    }
+  } finally {
+    if (prev === undefined) delete process.env.ACCOUNT_ADAPTER_MODE;
+    else process.env.ACCOUNT_ADAPTER_MODE = prev;
   }
 });

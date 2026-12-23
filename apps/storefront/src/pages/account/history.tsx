@@ -189,6 +189,7 @@ export default function AccountHistoryPage({
     <AccountShell
       locale={locale}
       activeSection="history"
+      isMockData={!adapterError}
       breadcrumbLabel={isArabic ? 'سجل الطلبات والحجوزات' : 'Orders & Bookings'}
       pageTitle={
         isArabic

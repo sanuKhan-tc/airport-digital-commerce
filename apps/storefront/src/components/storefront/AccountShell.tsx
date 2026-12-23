@@ -24,6 +24,7 @@ type AccountShellProps = {
   heading: string
   subtitle: string
   breadcrumbLabel?: string
+  isMockData?: boolean
   children: ReactNode
 }
 
@@ -34,6 +35,7 @@ export function AccountShell({
   heading,
   subtitle,
   breadcrumbLabel,
+  isMockData = true,
   children,
 }: AccountShellProps) {
   const isArabic = locale === 'ar'
@@ -107,18 +109,20 @@ export function AccountShell({
         </Container>
       </section>
 
-      <div className="zayed-mock-banner" role="note" data-testid="account-synthetic-banner">
-        <Container className="flex flex-wrap items-center justify-between gap-2">
-          <span>
-            {isArabic
-              ? 'معاينة أساس حساب العملاء (FE-010) — بدون مصادقة حقيقية أو كلمات مرور أو بيانات مسافرين شخصية أو تخزين في المتصفح.'
-              : 'Synthetic customer account foundation (FE-010) — no real authentication, passwords, traveler PII, or browser storage.'}
-          </span>
-          <span className="font-semibold text-brand-700">
-            {isArabic ? 'معاينة تجريبية' : 'Synthetic Preview'}
-          </span>
-        </Container>
-      </div>
+      {isMockData ? (
+        <div className="zayed-mock-banner" role="note" data-testid="account-synthetic-banner">
+          <Container className="flex flex-wrap items-center justify-between gap-2">
+            <span>
+              {isArabic
+                ? 'معاينة أساس حساب العملاء (FE-010) — بدون مصادقة حقيقية أو كلمات مرور أو بيانات مسافرين شخصية أو تخزين في المتصفح.'
+                : 'Synthetic customer account foundation (FE-010) — no real authentication, passwords, traveler PII, or browser storage.'}
+            </span>
+            <span className="font-semibold text-brand-700">
+              {isArabic ? 'معاينة تجريبية' : 'Synthetic Preview'}
+            </span>
+          </Container>
+        </div>
+      ) : null}
 
       <section className="bg-surface-band py-8 sm:py-12">
         <Container>

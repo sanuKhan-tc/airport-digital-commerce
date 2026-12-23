@@ -23,8 +23,8 @@ Branch: `feature/fe-010-customer-account-foundation`
 | --- | --- |
 | `npm run typecheck -w @airport/storefront` | Pass — 0 TypeScript errors |
 | `npm run build -w @airport/storefront` | Pass — `next build --webpack` compiled cleanly; all 6 `/account*` routes built as dynamic Pages Router routes |
-| `npm test` | Pass — 62/62 Node tests (including `scripts/account-foundation.test.mjs`) |
-| `node scripts/verify-account-browser.mjs` | Pass — Verified profile overview, login/register/recover previews, history filters & empty state, EN→AR/RTL language switching, `Cache-Control: private, no-store`, `noindex, nofollow`, zero password inputs, zero browser storage, and 390px mobile zero horizontal overflow |
+| `npm test` | Pass — 63/63 Node tests (including `scripts/account-foundation.test.mjs` covering both `mock` and fail-closed `live` modes) |
+| `node scripts/verify-account-browser.mjs` | Pass — Verified mock mode previews (profile overview, login/register/recover previews, history filters & empty state, EN→AR/RTL language switching) AND live mode (`ACCOUNT_ADAPTER_MODE=live`) fail-closed enforcement across all 6 routes without exposing mock UI or mock success, plus `Cache-Control: private, no-store`, `noindex, nofollow`, zero password inputs, zero browser storage, and 390px mobile zero horizontal overflow |
 | GitHub Actions CI (`.github/workflows/ci.yml`) | Runs `node scripts/verify-account-browser.mjs` after `npm run build`, reusing configured Chromium/`CHROME_PATH` and preserving all existing browser suites |
 
 ## Scope Boundaries Verified

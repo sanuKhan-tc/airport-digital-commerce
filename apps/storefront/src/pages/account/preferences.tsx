@@ -59,6 +59,7 @@ export default function AccountPreferencesPage({
     <AccountShell
       locale={locale}
       activeSection="preferences"
+      isMockData={!adapterError}
       breadcrumbLabel={isArabic ? 'تفضيلات اللغة' : 'Language Preferences'}
       pageTitle={
         isArabic

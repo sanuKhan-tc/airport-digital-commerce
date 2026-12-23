@@ -61,6 +61,7 @@ export default function AccountProfilePage({
     <AccountShell
       locale={locale}
       activeSection="profile"
+      isMockData={!adapterError}
       pageTitle={
         isArabic
           ? 'ملف العميل — مطار زايد الدولي (AUH)'

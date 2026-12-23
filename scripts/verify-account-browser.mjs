@@ -9,6 +9,7 @@ const repoRoot = fileURLToPath(new URL('..', import.meta.url));
 const nextBin = join(repoRoot, 'node_modules', 'next', 'dist', 'bin', 'next');
 const storefrontDir = join(repoRoot, 'apps', 'storefront');
 const PORT = 3113;
+const LIVE_PORT = 3114;
 const CDP_PORT = 9235;
 
 const BROWSER_CANDIDATES = [
@@ -128,6 +129,12 @@ async function run() {
 
   const server = spawn(process.execPath, [nextBin, 'start', '-p', String(PORT)], {
     cwd: storefrontDir,
+    env: { ...process.env, ACCOUNT_ADAPTER_MODE: 'mock' },
+    stdio: 'ignore',
+  });
+  const liveServer = spawn(process.execPath, [nextBin, 'start', '-p', String(LIVE_PORT)], {
+    cwd: storefrontDir,
+    env: { ...process.env, ACCOUNT_ADAPTER_MODE: 'live' },
     stdio: 'ignore',
   });
 
@@ -137,6 +144,7 @@ async function run() {
 
   try {
     const initialHttp = await waitForUrl(`http://127.0.0.1:${PORT}/account`, 20000);
+    await waitForUrl(`http://127.0.0.1:${LIVE_PORT}/account/login`, 20000);
     assert.ok(
       (initialHttp.headers.get('cache-control') || '').includes('no-store'),
       'Account routes must send Cache-Control: private, no-store',
@@ -295,13 +303,52 @@ async function run() {
     const finalStorage = await cdp.eval(`window.localStorage.length + window.sessionStorage.length`);
     assert.equal(finalStorage, 0, 'No browser storage may be written across any account route');
 
+    // 7. Live mode fail-closed enforcement (ACCOUNT_ADAPTER_MODE=live): no mock success exposed
+    await cdp.send('Emulation.clearDeviceMetricsOverride');
+    for (const { path, forbiddenTestId, forbiddenText } of [
+      { path: '/account/login', forbiddenTestId: 'login-preview-submit', forbiddenText: 'Sign-in preview only' },
+      { path: '/account/register', forbiddenTestId: 'register-preview-submit', forbiddenText: 'Registration preview only' },
+      { path: '/account/recover', forbiddenTestId: 'recover-preview-submit', forbiddenText: 'Password recovery preview only' },
+      { path: '/account', forbiddenTestId: 'account-profile-card', forbiddenText: 'Preview Passenger' },
+      { path: '/account/history', forbiddenTestId: 'account-history-item', forbiddenText: 'AUH-MOCK-' },
+      { path: '/account/preferences', forbiddenTestId: 'account-language-preferences', forbiddenText: 'Currently active' },
+    ]) {
+      const liveHttp = await fetch(`http://127.0.0.1:${LIVE_PORT}${path}`);
+      assert.ok(
+        (liveHttp.headers.get('cache-control') || '').includes('no-store'),
+        `Live mode ${path} must send Cache-Control: private, no-store`,
+      );
+      await cdp.send('Page.navigate', { url: `http://127.0.0.1:${LIVE_PORT}${path}` });
+      assert.equal(
+        await waitForCondition(`Boolean(document.querySelector('[role="alert"]'))`),
+        true,
+        `Live mode ${path} must render fail-closed error alert`,
+      );
+      const liveState = await cdp.eval(`(() => ({
+        robots: document.querySelector('meta[name="robots"]')?.getAttribute('content') || '',
+        hasForbiddenEl: Boolean(document.querySelector('[data-testid="${forbiddenTestId}"]')),
+        hasForbiddenText: document.body.innerText.includes('${forbiddenText}'),
+        hasMockBanner: Boolean(document.querySelector('[data-testid="account-synthetic-banner"]')),
+        alertText: document.querySelector('[role="alert"]')?.textContent || ''
+      }))()`);
+      assert.equal(liveState.robots, 'noindex, nofollow', `Live fail-closed ${path} must stay noindex, nofollow`);
+      assert.equal(liveState.hasForbiddenEl, false, `Live mode ${path} must not render mock UI (${forbiddenTestId})`);
+      assert.equal(liveState.hasForbiddenText, false, `Live mode ${path} must not expose mock content (${forbiddenText})`);
+      assert.equal(liveState.hasMockBanner, false, `Live mode ${path} must not display synthetic preview banner`);
+      assert.ok(
+        liveState.alertText.includes('Phase 5'),
+        `Live mode ${path} alert should reference pending Phase 5 identity approval`,
+      );
+    }
+
     console.log(
-      'ALL CUSTOMER ACCOUNT BROWSER CHECKS PASSED (FE-010: profile, login/register/recover previews, history filters/empty, language EN/AR RTL switch, no-store, noindex, zero storage/passwords, mobile 390px)',
+      'ALL CUSTOMER ACCOUNT BROWSER CHECKS PASSED (FE-010: mock mode previews + live mode fail-closed enforcement across all 6 routes, EN/AR RTL, no-store, noindex, zero storage/passwords, mobile 390px)',
     );
   } finally {
     cdp?.close();
     if (browser && !browser.killed) browser.kill();
     if (server && !server.killed) server.kill();
+    if (liveServer && !liveServer.killed) liveServer.kill();
     try {
       rmSync(userDataDir, { recursive: true, force: true });
     } catch {
