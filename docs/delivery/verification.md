@@ -127,7 +127,7 @@ The local WordPress core lives under `C:\xampp\htdocs\airport-commerce-test` and
 | Check | Result |
 | --- | --- |
 | PHP lint | Pass — all 15 plugin PHP files, PHP 8.2.12 |
-| `composer test` | Pass — 27 tests, 134 assertions; regression coverage checks accepted native fulfillment filters are passed to WooCommerce and unsupported values are rejected before querying |
+| `composer test` | Pass — 28 tests, 138 assertions; regression coverage checks accepted native fulfillment filters, per-order collection authorization, authorized-only totals, and rejection before unsupported queries |
 | `composer validate --strict` | Pass |
 | `composer audit --locked` | Pass — no advisories |
 | `composer standards` | Local Windows run blocked by CRLF line endings across tracked plugin PHP files; both new PHP source files pass targeted PHPCS. Hosted Linux CI remains the full WordPress-Extra standards check. |
@@ -137,4 +137,5 @@ The local WordPress core lives under `C:\xampp\htdocs\airport-commerce-test` and
 | `node scripts/verify-storefront-browser.mjs` | Pass — storefront browser regression checks |
 | `npm run package:plugin` | Pass — plugin release package created |
 | Fulfillment query support | Verified against installed WooCommerce 11.4.1 source — both `WC_Order_Data_Store_CPT` and `OrdersTableDataStore` translate `fulfillment_status` through WooCommerce `FulfillmentUtils`; native `wc_get_orders()` filtering is used. The current developer query reference does not list this argument, so compatibility outside the verified implementation remains gated by WooCommerce's fulfillment utility. |
+| Collection authorization | Verified by unit test — each candidate order is checked with `edit_shop_order`; unauthorized orders are omitted and excluded from `total` / `totalPages`. This requires scanning matching orders in 100-order batches to compute authorized totals. |
 | Live WordPress/WooCommerce order integration | Pending — unauthenticated XAMPP REST probe timed out without a response; no staging endpoint is configured. Live HPOS behavior still needs request verification. |

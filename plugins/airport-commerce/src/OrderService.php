@@ -9,12 +9,9 @@ final class OrderService {
 
 		$args = array(
 			'type'     => 'shop_order',
-			'limit'    => $per_page,
-			'page'     => $page,
-			'offset'   => ( $page - 1 ) * $per_page,
+			'limit'    => 100,
 			'orderby'  => 'date',
 			'order'    => 'DESC',
-			'paginate' => true,
 			'return'   => 'objects',
 		);
 		if ( '' !== $search ) {
@@ -27,16 +24,26 @@ final class OrderService {
 			$args['fulfillment_status'] = $fulfillment_status;
 		}
 
-		$result = wc_get_orders( $args );
-		if ( is_wp_error( $result ) ) {
-			return new \WP_Error( 'staff_orders_unavailable', __( 'Orders are temporarily unavailable.', 'airport-commerce' ), array( 'status' => 500 ) );
-		}
-		$orders = isset( $result->orders ) && is_array( $result->orders ) ? $result->orders : array();
-		$items  = array();
-		foreach ( $orders as $order ) {
-			$item = $this->order( $order );
-			if ( ! is_wp_error( $item ) ) {
-				$items[] = $item;
+		$items           = array();
+		$authorized      = 0;
+		$requested_start = ( $page - 1 ) * $per_page;
+		for ( $offset = 0; ; $offset += 100 ) {
+			$args['offset'] = $offset;
+			$result         = wc_get_orders( $args );
+			if ( is_wp_error( $result ) || ! is_array( $result ) ) {
+				return new \WP_Error( 'staff_orders_unavailable', __( 'Orders are temporarily unavailable.', 'airport-commerce' ), array( 'status' => 500 ) );
+			}
+			foreach ( $result as $order ) {
+				if ( ! is_a( $order, 'WC_Order' ) || 'shop_order' !== $order->get_type() || $order->get_id() < 1 || ! current_user_can( 'edit_shop_order', $order->get_id() ) ) {
+					continue;
+				}
+				if ( $authorized >= $requested_start && count( $items ) < $per_page ) {
+					$items[] = $this->order( $order );
+				}
+				++$authorized;
+			}
+			if ( count( $result ) < 100 ) {
+				break;
 			}
 		}
 
@@ -44,8 +51,8 @@ final class OrderService {
 			'items'      => $items,
 			'page'       => $page,
 			'perPage'    => $per_page,
-			'total'      => isset( $result->total ) ? (int) $result->total : count( $items ),
-			'totalPages' => isset( $result->max_num_pages ) ? (int) $result->max_num_pages : 1,
+			'total'      => $authorized,
+			'totalPages' => (int) ceil( $authorized / $per_page ),
 		);
 	}
 

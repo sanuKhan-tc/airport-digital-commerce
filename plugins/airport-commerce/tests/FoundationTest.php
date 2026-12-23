@@ -36,6 +36,7 @@ final class FoundationTest extends TestCase {
 		$GLOBALS['airport_test_order_result'] = null;
 		$GLOBALS['airport_test_order_query_error'] = false;
 		$GLOBALS['airport_test_order_args'] = array();
+		$GLOBALS['airport_test_order_query_calls'] = array();
 		$GLOBALS['airport_test_terms'] = array();
 		$GLOBALS['airport_test_taxonomies'] = array( 'product_cat', 'product_brand' );
 		$GLOBALS['wpdb']->columns = array();
@@ -265,7 +266,7 @@ final class FoundationTest extends TestCase {
 		);
 		$request = new class {
 			public function get_param( $name ) {
-				return array( 'page' => 2, 'per_page' => 10, 'search' => 'A-0091', 'status' => 'processing', 'fulfillment_status' => 'fulfilled' )[ $name ];
+				return array( 'page' => 1, 'per_page' => 10, 'search' => 'A-0091', 'status' => 'processing', 'fulfillment_status' => 'fulfilled' )[ $name ];
 			}
 		};
 
@@ -274,11 +275,11 @@ final class FoundationTest extends TestCase {
 		$result = $controller->orders( $request );
 
 		self::assertSame( 1, count( $result->data['items'] ) );
-		self::assertSame( 2, $result->data['page'] );
+		self::assertSame( 1, $result->data['page'] );
 		self::assertSame( 7, get_current_blog_id() );
 		self::assertSame( 'shop_order', $GLOBALS['airport_test_order_args']['type'] );
-		self::assertSame( 2, $GLOBALS['airport_test_order_args']['page'] );
-		self::assertSame( 10, $GLOBALS['airport_test_order_args']['limit'] );
+		self::assertSame( 100, $GLOBALS['airport_test_order_args']['limit'] );
+		self::assertSame( 0, $GLOBALS['airport_test_order_args']['offset'] );
 		self::assertSame( 'A-0091', $GLOBALS['airport_test_order_args']['s'] );
 		self::assertSame( array( 'wc-processing' ), $GLOBALS['airport_test_order_args']['status'] );
 		self::assertSame( 'fulfilled', $GLOBALS['airport_test_order_args']['fulfillment_status'] );
@@ -286,6 +287,26 @@ final class FoundationTest extends TestCase {
 		self::assertSame( 'private, no-store', $cached->headers['Cache-Control'] );
 		$GLOBALS['airport_test_site_id'] = 8;
 		self::assertSame( array(), $controller->orders( $request )->data['items'] );
+	}
+
+	public function test_order_collection_filters_unauthorized_orders_and_counts_only_authorized_records() {
+		$order_91 = new WC_Order();
+		$order_92 = new WC_Order();
+		$order_92->id = 92;
+		$order_93 = new WC_Order();
+		$order_93->id = 93;
+		$GLOBALS['airport_test_orders_by_site'][7] = array( 91 => $order_91, 92 => $order_92, 93 => $order_93 );
+		$GLOBALS['airport_test_capability_results']['edit_shop_order:92'] = false;
+		$request = new class {
+			public function get_param( $name ) { return array( 'page' => 2, 'per_page' => 1, 'search' => '', 'status' => '', 'fulfillment_status' => '' )[ $name ]; }
+		};
+
+		$result = ( new OrderController() )->orders( $request );
+
+		self::assertSame( 2, $result->data['total'] );
+		self::assertSame( 2, $result->data['totalPages'] );
+		self::assertSame( 93, $result->data['items'][0]['id'] );
+		self::assertSame( array( 'edit_shop_order', 93 ), end( $GLOBALS['airport_test_capability_calls'] ) );
 	}
 
 	public function test_order_contract_contains_minimal_line_items_and_no_customer_or_payment_data() {

@@ -111,10 +111,15 @@ function wc_get_product( $product_id ) { return $GLOBALS['airport_test_wc_produc
 function wc_get_products( $args ) { $GLOBALS['airport_test_wc_product_args'] = $args; $products = $GLOBALS['airport_test_wc_products_by_site'][ get_current_blog_id() ] ?? $GLOBALS['airport_test_wc_products']; return (object) array( 'products' => array_values( $products ), 'total' => count( $products ), 'max_num_pages' => 1 ); }
 function wc_get_orders( $args ) {
 	$GLOBALS['airport_test_order_args'] = $args;
+	$GLOBALS['airport_test_order_query_calls'][] = $args;
 	if ( $GLOBALS['airport_test_order_query_error'] ) {
 		throw new RuntimeException( 'Private database error.' );
 	}
-	return null !== $GLOBALS['airport_test_order_result'] ? $GLOBALS['airport_test_order_result'] : (object) array( 'orders' => array_values( $GLOBALS['airport_test_orders_by_site'][ get_current_blog_id() ] ?? array() ), 'total' => count( $GLOBALS['airport_test_orders_by_site'][ get_current_blog_id() ] ?? array() ), 'max_num_pages' => 1 );
+	if ( null !== $GLOBALS['airport_test_order_result'] ) {
+		return $GLOBALS['airport_test_order_result'];
+	}
+	$orders = array_values( $GLOBALS['airport_test_orders_by_site'][ get_current_blog_id() ] ?? array() );
+	return array_slice( $orders, $args['offset'] ?? 0, $args['limit'] );
 }
 function wc_get_order( $order_id ) { return $GLOBALS['airport_test_orders_by_site'][ get_current_blog_id() ][ $order_id ] ?? false; }
 function wc_get_order_statuses() { return array( 'wc-pending' => 'Pending', 'wc-processing' => 'Processing', 'wc-completed' => 'Completed', 'wc-cancelled' => 'Cancelled' ); }
