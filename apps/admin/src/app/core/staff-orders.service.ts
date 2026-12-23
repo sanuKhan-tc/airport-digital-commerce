@@ -19,7 +19,7 @@ interface RestBoundary {
 }
 
 /**
- * Read-only staff orders service prepared for Codex WP-003 endpoints:
+ * Read-only staff orders service aligned to Codex WP-003 (`docs/contracts/orders-v1.yaml`):
  *   GET /wp-json/airport-commerce/v1/staff/orders
  *   GET /wp-json/airport-commerce/v1/staff/orders/{order_id}
  *
@@ -55,12 +55,16 @@ export class StaffOrdersService {
 
     if (response.status === 401 || response.status === 403) {
       throw new OrderPermissionError(
-        'Staff order read access was denied by WordPress. Verify your order management capability.'
+        'Staff order read access was denied by WordPress. Verify manage_airport_staff and edit_shop_orders capabilities.'
       );
     }
 
     if (response.status === 404) {
       throw new OrderNotFoundError('Requested order was not found on this airport site.');
+    }
+
+    if (response.status === 400) {
+      throw new OrderFetchError('The orders query or filter parameter was rejected by WordPress.');
     }
 
     if (!response.ok) {
@@ -88,6 +92,9 @@ export class StaffOrdersService {
     }
     if (query.status && query.status !== 'all') {
       params.set('status', query.status);
+    }
+    if (query.fulfillmentStatus && query.fulfillmentStatus !== 'all') {
+      params.set('fulfillment_status', query.fulfillmentStatus);
     }
 
     const payload = await this.fetchProtectedJson(

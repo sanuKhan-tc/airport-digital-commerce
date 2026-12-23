@@ -32,7 +32,11 @@ import {
 import {
   MOCK_STAFF_ORDERS,
   OrderFetchError,
+  countOrderUnits,
+  formatFulfillmentStatusLabel,
+  formatOrderDate,
   formatOrderMoney,
+  formatOrderStatusLabel,
   parseOrderPage,
   parseStaffOrder,
   queryMockOrderPage,
@@ -273,14 +277,33 @@ test('orders adapter derives WP-003 orders base URL from data-session-url', () =
   assert.equal(resolveOrdersApiBase(null, null), null);
 });
 
-test('orders adapter validates WP-003 OrderPage and StaffOrder schemas and rejects invalid payloads', () => {
-  const sample = MOCK_STAFF_ORDERS[0];
-  const parsedOrder = parseStaffOrder(sample);
-  assert.equal(parsedOrder.id, sample.id);
-  assert.equal(formatOrderMoney(parsedOrder.totals.currency, parsedOrder.totals.total), 'AED 630.00');
+test('orders adapter validates exact WP-003 orders-v1.yaml fixtures including nullables and extension statuses', () => {
+  const minimalWp003Order = {
+    id: 501,
+    number: '501',
+    createdAt: null,
+    status: 'awaiting-pickup',
+    fulfillmentStatus: null,
+    currency: 'AED',
+    total: '199.50',
+    lineItems: [
+      { id: 11, productId: 42, name: 'Duty Free Oud', quantity: 2, total: '199.50' }
+    ]
+  };
+
+  const parsedOrder = parseStaffOrder(minimalWp003Order);
+  assert.equal(parsedOrder.id, 501);
+  assert.equal(parsedOrder.number, '501');
+  assert.equal(parsedOrder.createdAt, null);
+  assert.equal(parsedOrder.fulfillmentStatus, null);
+  assert.equal(formatOrderDate(parsedOrder.createdAt), '—');
+  assert.equal(formatOrderStatusLabel(parsedOrder.status), 'Awaiting Pickup');
+  assert.equal(formatFulfillmentStatusLabel(parsedOrder.fulfillmentStatus), 'Not tracked');
+  assert.equal(formatOrderMoney(parsedOrder.currency, parsedOrder.total), 'AED 199.50');
+  assert.equal(countOrderUnits(parsedOrder), 2);
 
   const parsedPage = parseOrderPage({
-    items: [sample],
+    items: [minimalWp003Order],
     page: 1,
     perPage: 20,
     total: 12,
@@ -293,14 +316,24 @@ test('orders adapter validates WP-003 OrderPage and StaffOrder schemas and rejec
   assert.throws(() => parseOrderPage({ items: [{}], page: 1, perPage: 5, total: 1, totalPages: 1 }), OrderFetchError);
 });
 
-test('orders mock query filters by status and search and excludes sensitive PII', () => {
-  const pendingPage = queryMockOrderPage({ page: 1, perPage: 5, search: '', status: 'pending' });
+test('orders mock query filters by status, fulfillment_status, and search and excludes sensitive PII', () => {
+  const pendingPage = queryMockOrderPage({ page: 1, perPage: 5, search: '', status: 'pending', fulfillmentStatus: 'all' });
   assert.ok(pendingPage.items.length >= 1);
   assert.ok(pendingPage.items.every((o) => o.status === 'pending'));
 
-  const bySku = queryMockOrderPage({ page: 1, perPage: 5, search: 'SHU-AUH-003-FAM', status: 'all' });
-  assert.equal(bySku.items.length, 1);
-  assert.equal(bySku.items[0].id, 2047);
+  const partialFulfillment = queryMockOrderPage({
+    page: 1,
+    perPage: 5,
+    search: '',
+    status: 'all',
+    fulfillmentStatus: 'partially_fulfilled'
+  });
+  assert.equal(partialFulfillment.items.length, 1);
+  assert.equal(partialFulfillment.items[0].id, 2047);
+
+  const byItemName = queryMockOrderPage({ page: 1, perPage: 5, search: 'Yas Island', status: 'all', fulfillmentStatus: 'all' });
+  assert.equal(byItemName.items.length, 1);
+  assert.equal(byItemName.items[0].id, 2047);
 
   const serialized = JSON.stringify(MOCK_STAFF_ORDERS).toLowerCase();
   assert.equal(serialized.includes('passport'), false);

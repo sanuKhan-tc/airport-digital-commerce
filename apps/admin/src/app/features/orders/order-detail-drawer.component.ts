@@ -10,9 +10,11 @@ import {
 } from '@angular/core';
 import type { BadgeTone } from '../../core/mock-data';
 import {
+  countOrderUnits,
+  formatFulfillmentStatusLabel,
   formatOrderDate,
   formatOrderMoney,
-  type OrderFulfillmentStatus,
+  formatOrderStatusLabel,
   type StaffOrder
 } from '../../core/orders.adapter';
 import { IconComponent } from '../../shared/components/icon/icon.component';
@@ -227,9 +229,14 @@ export type OrderDrawerStatus = 'closed' | 'loading' | 'ready' | 'not-found' | '
         <div class="drawer-header">
           <div>
             @if (order(); as item) {
-              <p class="order-eyebrow">Order #{{ item.id }} · Site #{{ item.airportSiteId }}</p>
-              <h2 id="order-drawer-title" class="drawer-title">{{ item.orderNumber }}</h2>
-              <p class="drawer-sub">{{ formatDate(item.createdAt) }} · {{ item.customerReference }}</p>
+              <p class="order-eyebrow">
+                Order #{{ item.id }}
+                @if (item.airportSiteId) {
+                  <span> · Site #{{ item.airportSiteId }}</span>
+                }
+              </p>
+              <h2 id="order-drawer-title" class="drawer-title">{{ item.number }}</h2>
+              <p class="drawer-sub">Created: {{ formatDate(item.createdAt) }}</p>
             } @else {
               <p class="order-eyebrow">Order Inspection</p>
               <h2 id="order-drawer-title" class="drawer-title">Order Details</h2>
@@ -262,7 +269,7 @@ export type OrderDrawerStatus = 'closed' | 'loading' | 'ready' | 'not-found' | '
             <admin-state-panel
               mode="forbidden"
               title="Permission unavailable"
-              [description]="errorMessage() || 'WordPress order read capability is required to inspect this order.'"
+              [description]="errorMessage() || 'WordPress manage_airport_staff and edit_shop_orders capabilities are required to inspect this order.'"
               actionLabel="Close"
               (action)="closed.emit()"
             />
@@ -277,32 +284,36 @@ export type OrderDrawerStatus = 'closed' | 'loading' | 'ready' | 'not-found' | '
           } @else if (order(); as item) {
             <div class="badge-row">
               <admin-status-badge
-                [label]="item.statusLabel"
+                [label]="statusLabel(item.status)"
                 [tone]="statusTone(item.status)"
                 [showDot]="true"
               />
-              <admin-status-badge [label]="item.totals.currency" tone="info" />
+              <admin-status-badge
+                [label]="'Fulfillment: ' + fulfillmentLabel(item.fulfillmentStatus)"
+                [tone]="fulfillmentTone(item.fulfillmentStatus)"
+              />
+              <admin-status-badge [label]="item.currency" tone="info" />
               <admin-status-badge [label]="sourceLabel()" tone="neutral" />
             </div>
 
-            <section aria-label="Order operational summary">
-              <h3 class="section-title">Fulfillment Summary</h3>
+            <section aria-label="Order summary">
+              <h3 class="section-title">Order Metadata (WP-003)</h3>
               <div class="meta-grid">
                 <div class="meta-card">
-                  <span class="meta-label">Order Reference</span>
-                  <span class="meta-value">{{ item.orderNumber }}</span>
+                  <span class="meta-label">Order Number</span>
+                  <span class="meta-value">{{ item.number }}</span>
                 </div>
                 <div class="meta-card">
-                  <span class="meta-label">Operational Reference</span>
-                  <span class="meta-value">{{ item.customerReference }}</span>
+                  <span class="meta-label">Order Status</span>
+                  <span class="meta-value">{{ statusLabel(item.status) }} ({{ item.status }})</span>
                 </div>
                 <div class="meta-card">
-                  <span class="meta-label">Fulfillment Channel</span>
-                  <span class="meta-value">{{ item.fulfillmentChannel || 'Not provided by endpoint' }}</span>
+                  <span class="meta-label">Fulfillment Status</span>
+                  <span class="meta-value">{{ fulfillmentLabel(item.fulfillmentStatus) }}</span>
                 </div>
                 <div class="meta-card">
-                  <span class="meta-label">Pickup Location Ref</span>
-                  <span class="meta-value">{{ item.pickupLocationId || 'Not provided by endpoint' }}</span>
+                  <span class="meta-label">Total Units</span>
+                  <span class="meta-value">{{ totalUnits(item) }}</span>
                 </div>
               </div>
             </section>
@@ -314,8 +325,7 @@ export type OrderDrawerStatus = 'closed' | 'loading' | 'ready' | 'not-found' | '
                   <tr>
                     <th scope="col">Item</th>
                     <th scope="col" class="num">Qty</th>
-                    <th scope="col" class="num">Unit</th>
-                    <th scope="col" class="num">Total</th>
+                    <th scope="col" class="num">Line Total</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -324,7 +334,10 @@ export type OrderDrawerStatus = 'closed' | 'loading' | 'ready' | 'not-found' | '
                       <td>
                         <strong>{{ li.name }}</strong>
                         <span class="item-sub">
-                          SKU: {{ li.sku || '—' }}
+                          Product #{{ li.productId }}
+                          @if (li.sku) {
+                            <span> · SKU: {{ li.sku }}</span>
+                          }
                           @if (li.categoryName) {
                             <span> · {{ li.categoryName }}</span>
                           }
@@ -334,32 +347,23 @@ export type OrderDrawerStatus = 'closed' | 'loading' | 'ready' | 'not-found' | '
                         </span>
                       </td>
                       <td class="num">{{ li.quantity }}</td>
-                      <td class="num">{{ formatMoney(item.totals.currency, li.unitPrice) }}</td>
-                      <td class="num"><strong>{{ formatMoney(item.totals.currency, li.lineTotal) }}</strong></td>
+                      <td class="num"><strong>{{ formatMoney(item.currency, li.total) }}</strong></td>
                     </tr>
                   }
                 </tbody>
               </table>
             </section>
 
-            <section aria-label="Authoritative order totals">
-              <h3 class="section-title">Authoritative Totals</h3>
+            <section aria-label="Authoritative order total">
+              <h3 class="section-title">Authoritative Total</h3>
               <div class="totals-box">
                 <div class="totals-row">
-                  <span>Subtotal</span>
-                  <span>{{ formatMoney(item.totals.currency, item.totals.subtotal) }}</span>
-                </div>
-                <div class="totals-row">
-                  <span>Discount</span>
-                  <span>{{ formatMoney(item.totals.currency, item.totals.discount) }}</span>
-                </div>
-                <div class="totals-row">
-                  <span>Tax</span>
-                  <span>{{ formatMoney(item.totals.currency, item.totals.tax) }}</span>
+                  <span>Order Currency</span>
+                  <span>{{ item.currency }}</span>
                 </div>
                 <div class="totals-row grand">
-                  <span>Total ({{ item.totals.currency }})</span>
-                  <span>{{ formatMoney(item.totals.currency, item.totals.total) }}</span>
+                  <span>Order Total</span>
+                  <span>{{ formatMoney(item.currency, item.total) }}</span>
                 </div>
               </div>
             </section>
@@ -367,7 +371,7 @@ export type OrderDrawerStatus = 'closed' | 'loading' | 'ready' | 'not-found' | '
             <div class="readonly-banner" role="note">
               <admin-icon name="shield" [size]="18" />
               <span>
-                <strong>Read-only order inspection:</strong> Status updates, refunds, and payment actions remain disabled until approved WP-003 write contracts are implemented.
+                <strong>Read-only order inspection:</strong> Customer contact data, payment metadata, status mutations, and refunds are intentionally omitted per WP-003 security boundaries.
               </span>
             </div>
           }
@@ -390,6 +394,9 @@ export class OrderDetailDrawerComponent {
 
   readonly formatDate = formatOrderDate;
   readonly formatMoney = formatOrderMoney;
+  readonly statusLabel = formatOrderStatusLabel;
+  readonly fulfillmentLabel = formatFulfillmentStatusLabel;
+  readonly totalUnits = countOrderUnits;
 
   constructor() {
     effect(() => {
@@ -431,7 +438,7 @@ export class OrderDetailDrawerComponent {
     }
   }
 
-  statusTone(status: OrderFulfillmentStatus): BadgeTone {
+  statusTone(status: string): BadgeTone {
     switch (status) {
       case 'completed':
         return 'success';
@@ -444,6 +451,21 @@ export class OrderDetailDrawerComponent {
       case 'refunded':
       case 'failed':
         return 'danger';
+      default:
+        return 'neutral';
+    }
+  }
+
+  fulfillmentTone(fulfillmentStatus: string | null): BadgeTone {
+    switch (fulfillmentStatus) {
+      case 'fulfilled':
+        return 'success';
+      case 'partially_fulfilled':
+        return 'info';
+      case 'unfulfilled':
+        return 'warning';
+      default:
+        return 'neutral';
     }
   }
 }

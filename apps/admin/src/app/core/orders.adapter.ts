@@ -1,55 +1,36 @@
 /**
- * Typed staff orders adapter prepared for Codex WP-003 OpenAPI contract.
- * Follows WP-002 REST conventions under `/wp-json/airport-commerce/v1/staff/orders`:
- *   - GET /staff/orders?page=&per_page=&search=&status=
+ * Typed staff orders adapter aligned to Codex WP-003 (`docs/contracts/orders-v1.yaml`).
+ * Endpoints under `/wp-json/airport-commerce/v1/staff/orders`:
+ *   - GET /staff/orders?page=&per_page=&search=&status=&fulfillment_status=
  *   - GET /staff/orders/{order_id}
  *
  * Strictly read-only: no status mutations, refunds, or payment actions.
- * Never includes passport numbers, payment tokens, or real passenger PII.
+ * Omits customer identity, contact/address data, payment metadata, and order notes.
  */
-
-export type OrderFulfillmentStatus =
-  | 'pending'
-  | 'processing'
-  | 'on-hold'
-  | 'completed'
-  | 'cancelled'
-  | 'refunded'
-  | 'failed';
-
-export interface OrderTotals {
-  readonly currency: string;
-  readonly subtotal: string;
-  readonly discount: string;
-  readonly tax: string;
-  readonly total: string;
-}
 
 export interface OrderLineItem {
   readonly id: number;
-  readonly productId: number | null;
-  readonly variationId: number | null;
+  readonly productId: number;
   readonly name: string;
-  readonly sku: string;
   readonly quantity: number;
-  readonly unitPrice: string;
-  readonly lineTotal: string;
+  readonly total: string;
+  /** Optional metadata if supplied by future contract extensions. */
+  readonly sku?: string | null;
   readonly categoryName?: string | null;
   readonly operationalOwner?: string | null;
-  readonly pickupLocationId?: string | null;
 }
 
 export interface StaffOrder {
   readonly id: number;
-  readonly orderNumber: string;
-  readonly airportSiteId: number;
-  readonly createdAt: string;
-  readonly status: OrderFulfillmentStatus;
-  readonly statusLabel: string;
-  readonly customerReference: string;
-  readonly totals: OrderTotals;
-  readonly itemCount: number;
+  readonly number: string;
+  readonly createdAt: string | null;
+  readonly status: string;
+  readonly fulfillmentStatus: string | null;
+  readonly currency: string;
+  readonly total: string;
   readonly lineItems: readonly OrderLineItem[];
+  /** Optional fields if supplied by future contract extensions. */
+  readonly airportSiteId?: number | null;
   readonly fulfillmentChannel?: string | null;
   readonly pickupLocationId?: string | null;
 }
@@ -67,6 +48,7 @@ export interface OrderPageQuery {
   readonly perPage: number;
   readonly search: string;
   readonly status: string;
+  readonly fulfillmentStatus: string;
 }
 
 export interface OrderPageResponse extends OrderPage {
@@ -75,7 +57,7 @@ export interface OrderPageResponse extends OrderPage {
 
 export class OrderPermissionError extends Error {
   constructor(
-    message = 'WordPress order read capability is required to view orders on this airport site.'
+    message = 'WordPress manage_airport_staff and edit_shop_orders capabilities are required to view orders on this airport site.'
   ) {
     super(message);
     this.name = 'OrderPermissionError';
@@ -95,16 +77,6 @@ export class OrderFetchError extends Error {
     this.name = 'OrderFetchError';
   }
 }
-
-const VALID_ORDER_STATUSES: ReadonlySet<string> = new Set([
-  'pending',
-  'processing',
-  'on-hold',
-  'completed',
-  'cancelled',
-  'refunded',
-  'failed'
-]);
 
 /**
  * Derives `/wp-json/airport-commerce/v1/staff/orders` from WordPress-injected
@@ -142,23 +114,35 @@ export function formatOrderMoney(currency: string, amount: string): string {
   return `${currency} ${trimmed}`;
 }
 
-export function formatOrderDate(isoDate: string): string {
+export function formatOrderDate(isoDate: string | null): string {
+  if (!isoDate) return '—';
   const parsed = Date.parse(isoDate);
   if (Number.isNaN(parsed)) {
     return isoDate;
   }
-  return new Intl.DateTimeFormat('en-GB', {
-    year: 'numeric',
-    month: 'short',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    hour12: false,
-    timeZone: 'UTC'
-  }).format(new Date(parsed)) + ' UTC';
+  return (
+    new Intl.DateTimeFormat('en-GB', {
+      year: 'numeric',
+      month: 'short',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit',
+      hour12: false,
+      timeZone: 'UTC'
+    }).format(new Date(parsed)) + ' UTC'
+  );
 }
 
-export function formatOrderStatusLabel(status: OrderFulfillmentStatus): string {
+function humanizeSlug(slug: string): string {
+  return slug
+    .replace(/^wc-/, '')
+    .split(/[-_]+/)
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ');
+}
+
+export function formatOrderStatusLabel(status: string): string {
   switch (status) {
     case 'pending':
       return 'Pending';
@@ -174,22 +158,33 @@ export function formatOrderStatusLabel(status: OrderFulfillmentStatus): string {
       return 'Refunded';
     case 'failed':
       return 'Failed';
+    default:
+      return humanizeSlug(status) || status;
   }
+}
+
+export function formatFulfillmentStatusLabel(fulfillmentStatus: string | null): string {
+  if (!fulfillmentStatus) return 'Not tracked';
+  switch (fulfillmentStatus) {
+    case 'fulfilled':
+      return 'Fulfilled';
+    case 'partially_fulfilled':
+      return 'Partially Fulfilled';
+    case 'unfulfilled':
+      return 'Unfulfilled';
+    case 'no_fulfillments':
+      return 'No Fulfillments';
+    default:
+      return humanizeSlug(fulfillmentStatus) || fulfillmentStatus;
+  }
+}
+
+export function countOrderUnits(order: StaffOrder): number {
+  return order.lineItems.reduce((sum, item) => sum + item.quantity, 0);
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
-
-function isValidTotals(value: unknown): value is OrderTotals {
-  if (!isRecord(value)) return false;
-  return (
-    typeof value['currency'] === 'string' &&
-    typeof value['subtotal'] === 'string' &&
-    typeof value['discount'] === 'string' &&
-    typeof value['tax'] === 'string' &&
-    typeof value['total'] === 'string'
-  );
 }
 
 function isValidLineItem(value: unknown): value is OrderLineItem {
@@ -197,63 +192,63 @@ function isValidLineItem(value: unknown): value is OrderLineItem {
   return (
     typeof value['id'] === 'number' &&
     Number.isInteger(value['id']) &&
-    (value['productId'] === null || typeof value['productId'] === 'number') &&
-    (value['variationId'] === null || typeof value['variationId'] === 'number') &&
+    typeof value['productId'] === 'number' &&
+    Number.isInteger(value['productId']) &&
     typeof value['name'] === 'string' &&
-    typeof value['sku'] === 'string' &&
     typeof value['quantity'] === 'number' &&
-    typeof value['unitPrice'] === 'string' &&
-    typeof value['lineTotal'] === 'string'
+    Number.isInteger(value['quantity']) &&
+    typeof value['total'] === 'string'
   );
 }
 
+/**
+ * Runtime validator strictly aligned to `docs/contracts/orders-v1.yaml` `Order` schema.
+ * Keeps optional fields optional and accepts any registered WooCommerce status or
+ * fulfillmentStatus string (or null fulfillmentStatus / null createdAt).
+ */
 export function parseStaffOrder(payload: unknown): StaffOrder {
   if (!isRecord(payload)) {
     throw new OrderFetchError('Invalid order response payload.');
   }
 
-  const status = payload['status'];
+  const createdAt = payload['createdAt'];
+  const fulfillmentStatus = payload['fulfillmentStatus'];
+
   const valid =
     typeof payload['id'] === 'number' &&
     Number.isInteger(payload['id']) &&
-    typeof payload['orderNumber'] === 'string' &&
-    typeof payload['airportSiteId'] === 'number' &&
-    Number.isInteger(payload['airportSiteId']) &&
-    typeof payload['createdAt'] === 'string' &&
-    typeof status === 'string' &&
-    VALID_ORDER_STATUSES.has(status) &&
-    typeof payload['customerReference'] === 'string' &&
-    isValidTotals(payload['totals']) &&
-    typeof payload['itemCount'] === 'number' &&
+    typeof payload['number'] === 'string' &&
+    (createdAt === null || typeof createdAt === 'string') &&
+    typeof payload['status'] === 'string' &&
+    (fulfillmentStatus === null || typeof fulfillmentStatus === 'string') &&
+    typeof payload['currency'] === 'string' &&
+    typeof payload['total'] === 'string' &&
     Array.isArray(payload['lineItems']) &&
     payload['lineItems'].every(isValidLineItem);
 
   if (!valid) {
-    throw new OrderFetchError('Order schema validation failed against WP-003 contract.');
+    throw new OrderFetchError('Order schema validation failed against WP-003 orders-v1.yaml contract.');
   }
-
-  const typedStatus = status as OrderFulfillmentStatus;
-  const statusLabel =
-    typeof payload['statusLabel'] === 'string' && payload['statusLabel'].trim().length > 0
-      ? payload['statusLabel']
-      : formatOrderStatusLabel(typedStatus);
 
   return {
     id: payload['id'] as number,
-    orderNumber: payload['orderNumber'] as string,
-    airportSiteId: payload['airportSiteId'] as number,
-    createdAt: payload['createdAt'] as string,
-    status: typedStatus,
-    statusLabel,
-    customerReference: payload['customerReference'] as string,
-    totals: payload['totals'] as OrderTotals,
-    itemCount: payload['itemCount'] as number,
+    number: payload['number'] as string,
+    createdAt: createdAt as string | null,
+    status: payload['status'] as string,
+    fulfillmentStatus: fulfillmentStatus as string | null,
+    currency: payload['currency'] as string,
+    total: payload['total'] as string,
     lineItems: (payload['lineItems'] as OrderLineItem[]).map((item) => ({
-      ...item,
+      id: item.id,
+      productId: item.productId,
+      name: item.name,
+      quantity: item.quantity,
+      total: item.total,
+      sku: typeof item.sku === 'string' ? item.sku : null,
       categoryName: typeof item.categoryName === 'string' ? item.categoryName : null,
-      operationalOwner: typeof item.operationalOwner === 'string' ? item.operationalOwner : null,
-      pickupLocationId: typeof item.pickupLocationId === 'string' ? item.pickupLocationId : null
+      operationalOwner: typeof item.operationalOwner === 'string' ? item.operationalOwner : null
     })),
+    airportSiteId: typeof payload['airportSiteId'] === 'number' ? payload['airportSiteId'] : null,
     fulfillmentChannel:
       typeof payload['fulfillmentChannel'] === 'string' ? payload['fulfillmentChannel'] : null,
     pickupLocationId:
@@ -261,6 +256,9 @@ export function parseStaffOrder(payload: unknown): StaffOrder {
   };
 }
 
+/**
+ * Runtime validator strictly aligned to `docs/contracts/orders-v1.yaml` `OrderPage` schema.
+ */
 export function parseOrderPage(payload: unknown): OrderPage {
   if (!isRecord(payload)) {
     throw new OrderFetchError('Invalid orders page response payload.');
@@ -273,7 +271,7 @@ export function parseOrderPage(payload: unknown): OrderPage {
     typeof payload['total'] !== 'number' ||
     typeof payload['totalPages'] !== 'number'
   ) {
-    throw new OrderFetchError('Orders page schema validation failed against WP-003 contract.');
+    throw new OrderFetchError('Orders page schema validation failed against WP-003 orders-v1.yaml contract.');
   }
 
   return {
@@ -286,258 +284,106 @@ export function parseOrderPage(payload: unknown): OrderPage {
 }
 
 /**
- * Clearly labeled synthetic mock orders aligned to retail & shuttle operations
- * and the proposed WP-003 OpenAPI schema. Zero real passenger or payment data.
+ * Clearly labeled synthetic mock orders conforming 100% to `docs/contracts/orders-v1.yaml`.
+ * Contains zero customer identity, contact/address, payment, or passport data.
  */
 export const MOCK_STAFF_ORDERS: readonly StaffOrder[] = [
   {
     id: 2048,
-    orderNumber: 'AUH-2026-2048',
-    airportSiteId: 1,
+    number: 'AUH-2026-2048',
     createdAt: '2026-12-22T12:18:00Z',
     status: 'pending',
-    statusLabel: 'Pending',
-    customerReference: 'Order Ref #PAX-4810',
-    fulfillmentChannel: 'Terminal A Pickup',
-    pickupLocationId: 'AUH-TA-DF-EAST-01',
-    totals: { currency: 'AED', subtotal: '625.00', discount: '25.00', tax: '30.00', total: '630.00' },
-    itemCount: 2,
+    fulfillmentStatus: 'unfulfilled',
+    currency: 'AED',
+    total: '625.00',
     lineItems: [
-      {
-        id: 9001,
-        productId: 1001,
-        variationId: 10012,
-        name: 'Signature Amber Oud Gift Set (100ml Gift Box)',
-        sku: 'DF-AUH-001-100ML',
-        quantity: 1,
-        unitPrice: '485.00',
-        lineTotal: '485.00',
-        categoryName: 'Duty Free',
-        operationalOwner: 'Terminal A Duty Free Ops',
-        pickupLocationId: 'AUH-TA-DF-EAST-01'
-      },
-      {
-        id: 9002,
-        productId: 1004,
-        variationId: 10041,
-        name: 'Artisan Emirati Dates Assortment Box (500g)',
-        sku: 'DF-AUH-019-500G',
-        quantity: 1,
-        unitPrice: '140.00',
-        lineTotal: '140.00',
-        categoryName: 'Duty Free',
-        operationalOwner: 'Terminal A Confectionery Desk',
-        pickupLocationId: 'AUH-TA-DF-CENT-03'
-      }
+      { id: 9001, productId: 1001, name: 'Signature Amber Oud Gift Set (100ml)', quantity: 1, total: '485.00' },
+      { id: 9002, productId: 1004, name: 'Artisan Emirati Dates Assortment Box (500g)', quantity: 1, total: '140.00' }
     ]
   },
   {
     id: 2047,
-    orderNumber: 'AUH-2026-2047',
-    airportSiteId: 1,
+    number: 'AUH-2026-2047',
     createdAt: '2026-12-22T11:54:00Z',
     status: 'processing',
-    statusLabel: 'Processing',
-    customerReference: 'Order Ref #PAX-4809',
-    fulfillmentChannel: 'Curbside West Dispatch',
-    pickupLocationId: 'AUH-CW-BAY-02',
-    totals: { currency: 'AED', subtotal: '540.00', discount: '0.00', tax: '27.00', total: '567.00' },
-    itemCount: 1,
+    fulfillmentStatus: 'partially_fulfilled',
+    currency: 'AED',
+    total: '540.00',
     lineItems: [
-      {
-        id: 9003,
-        productId: 1003,
-        variationId: 10032,
-        name: 'Express Curbside to Yas Island Transfer (Family 4-Seat)',
-        sku: 'SHU-AUH-003-FAM',
-        quantity: 1,
-        unitPrice: '540.00',
-        lineTotal: '540.00',
-        categoryName: 'Airport Shuttle',
-        operationalOwner: 'AUH Shuttle Dispatch Desk',
-        pickupLocationId: 'AUH-CW-BAY-02'
-      }
+      { id: 9003, productId: 1003, name: 'Express Curbside to Yas Island Transfer (Family 4-Seat)', quantity: 1, total: '540.00' }
     ]
   },
   {
     id: 2046,
-    orderNumber: 'AUH-2026-2046',
-    airportSiteId: 1,
+    number: 'AUH-2026-2046',
     createdAt: '2026-12-22T11:20:00Z',
     status: 'on-hold',
-    statusLabel: 'On Hold',
-    customerReference: 'Order Ref #PAX-4804',
-    fulfillmentChannel: 'Transfer Zone Kiosk',
-    pickupLocationId: 'AUH-TZ-TR-KIOSK-02',
-    totals: { currency: 'AED', subtotal: '395.00', discount: '0.00', tax: '19.75', total: '414.75' },
-    itemCount: 2,
+    fulfillmentStatus: 'unfulfilled',
+    currency: 'AED',
+    total: '395.00',
     lineItems: [
-      {
-        id: 9004,
-        productId: 1005,
-        variationId: 10051,
-        name: 'Universal Travel Power Adapter (GaN 65W · Matte Obsidian)',
-        sku: 'TRV-AUH-007-BLK',
-        quantity: 1,
-        unitPrice: '210.00',
-        lineTotal: '210.00',
-        categoryName: 'Travel Retail',
-        operationalOwner: 'Merchandising & Travel Retail Team',
-        pickupLocationId: 'AUH-TA-TR-GATE-B12'
-      },
-      {
-        id: 9005,
-        productId: 1006,
-        variationId: 10061,
-        name: 'Cabin Compression Travel Organizer Set (Deep Teal)',
-        sku: 'TRV-AUH-022-TEAL',
-        quantity: 1,
-        unitPrice: '185.00',
-        lineTotal: '185.00',
-        categoryName: 'Travel Retail',
-        operationalOwner: 'Merchandising & Travel Retail Team',
-        pickupLocationId: 'AUH-TZ-TR-KIOSK-02'
-      }
+      { id: 9004, productId: 1005, name: 'Universal Travel Power Adapter (GaN 65W)', quantity: 1, total: '210.00' },
+      { id: 9005, productId: 1006, name: 'Cabin Compression Travel Organizer Set', quantity: 1, total: '185.00' }
     ]
   },
   {
     id: 2045,
-    orderNumber: 'AUH-2026-2045',
-    airportSiteId: 1,
+    number: 'AUH-2026-2045',
     createdAt: '2026-12-22T10:42:00Z',
     status: 'completed',
-    statusLabel: 'Completed',
-    customerReference: 'Order Ref #PAX-4798',
-    fulfillmentChannel: 'Terminal A Pickup',
-    pickupLocationId: 'AUH-TZ-DF-SOUTH-01',
-    totals: { currency: 'AED', subtotal: '350.00', discount: '0.00', tax: '17.50', total: '367.50' },
-    itemCount: 2,
+    fulfillmentStatus: 'fulfilled',
+    currency: 'AED',
+    total: '350.00',
     lineItems: [
-      {
-        id: 9006,
-        productId: 1009,
-        variationId: 10092,
-        name: 'Spiced Cardamom Arabic Coffee Tin (500g Gift Tin)',
-        sku: 'DF-AUH-044-500G',
-        quantity: 2,
-        unitPrice: '175.00',
-        lineTotal: '350.00',
-        categoryName: 'Duty Free',
-        operationalOwner: 'Terminal A Confectionery Desk',
-        pickupLocationId: 'AUH-TZ-DF-SOUTH-01'
-      }
+      { id: 9006, productId: 1009, name: 'Spiced Cardamom Arabic Coffee Tin (500g)', quantity: 2, total: '350.00' }
     ]
   },
   {
     id: 2044,
-    orderNumber: 'AUH-2026-2044',
-    airportSiteId: 1,
+    number: 'AUH-2026-2044',
     createdAt: '2026-12-22T09:58:00Z',
     status: 'processing',
-    statusLabel: 'Processing',
-    customerReference: 'Order Ref #PAX-4791',
-    fulfillmentChannel: 'Curbside West Dispatch',
-    pickupLocationId: 'AUH-CW-BAY-04',
-    totals: { currency: 'AED', subtotal: '290.00', discount: '0.00', tax: '14.50', total: '304.50' },
-    itemCount: 2,
+    fulfillmentStatus: 'unfulfilled',
+    currency: 'AED',
+    total: '290.00',
     lineItems: [
-      {
-        id: 9007,
-        productId: 1002,
-        variationId: 10021,
-        name: 'Terminal A to Corniche Central Shuttle Pass (Single Seat)',
-        sku: 'SHU-AUH-002-STD',
-        quantity: 2,
-        unitPrice: '145.00',
-        lineTotal: '290.00',
-        categoryName: 'Airport Shuttle',
-        operationalOwner: 'AUH Shuttle Dispatch Desk',
-        pickupLocationId: 'AUH-CW-BAY-04'
-      }
+      { id: 9007, productId: 1002, name: 'Terminal A to Corniche Central Shuttle Pass', quantity: 2, total: '290.00' }
     ]
   },
   {
     id: 2043,
-    orderNumber: 'AUH-2026-2043',
-    airportSiteId: 1,
+    number: 'AUH-2026-2043',
     createdAt: '2026-12-22T09:15:00Z',
     status: 'completed',
-    statusLabel: 'Completed',
-    customerReference: 'Order Ref #PAX-4787',
-    fulfillmentChannel: 'Terminal A Pickup',
-    pickupLocationId: 'AUH-TA-DF-EAST-01',
-    totals: { currency: 'AED', subtotal: '320.00', discount: '0.00', tax: '16.00', total: '336.00' },
-    itemCount: 1,
+    fulfillmentStatus: 'fulfilled',
+    currency: 'AED',
+    total: '320.00',
     lineItems: [
-      {
-        id: 9008,
-        productId: 1001,
-        variationId: 10011,
-        name: 'Signature Amber Oud Gift Set (50ml Travel Edition)',
-        sku: 'DF-AUH-001-50ML',
-        quantity: 1,
-        unitPrice: '320.00',
-        lineTotal: '320.00',
-        categoryName: 'Duty Free',
-        operationalOwner: 'Terminal A Duty Free Ops',
-        pickupLocationId: 'AUH-TA-DF-EAST-01'
-      }
+      { id: 9008, productId: 1001, name: 'Signature Amber Oud Gift Set (50ml)', quantity: 1, total: '320.00' }
     ]
   },
   {
     id: 2042,
-    orderNumber: 'AUH-2026-2042',
-    airportSiteId: 1,
+    number: 'AUH-2026-2042',
     createdAt: '2026-12-22T08:30:00Z',
     status: 'cancelled',
-    statusLabel: 'Cancelled',
-    customerReference: 'Order Ref #PAX-4782',
-    fulfillmentChannel: 'Terminal A Pickup',
-    pickupLocationId: 'AUH-TA-TR-GATE-B12',
-    totals: { currency: 'AED', subtotal: '210.00', discount: '0.00', tax: '10.50', total: '220.50' },
-    itemCount: 1,
+    fulfillmentStatus: 'no_fulfillments',
+    currency: 'AED',
+    total: '210.00',
     lineItems: [
-      {
-        id: 9009,
-        productId: 1005,
-        variationId: 10052,
-        name: 'Universal Travel Power Adapter (GaN 65W · Desert Sand)',
-        sku: 'TRV-AUH-007-SND',
-        quantity: 1,
-        unitPrice: '210.00',
-        lineTotal: '210.00',
-        categoryName: 'Travel Retail',
-        operationalOwner: 'Merchandising & Travel Retail Team',
-        pickupLocationId: 'AUH-TA-TR-GATE-B12'
-      }
+      { id: 9009, productId: 1005, name: 'Universal Travel Power Adapter (GaN 65W)', quantity: 1, total: '210.00' }
     ]
   },
   {
     id: 2041,
-    orderNumber: 'AUH-2026-2041',
-    airportSiteId: 1,
+    number: 'AUH-2026-2041',
     createdAt: '2026-12-22T07:50:00Z',
     status: 'pending',
-    statusLabel: 'Pending',
-    customerReference: 'Order Ref #PAX-4775',
-    fulfillmentChannel: 'Curbside West Dispatch',
-    pickupLocationId: 'AUH-CW-BAY-04',
-    totals: { currency: 'AED', subtotal: '260.00', discount: '0.00', tax: '13.00', total: '273.00' },
-    itemCount: 1,
+    fulfillmentStatus: null,
+    currency: 'AED',
+    total: '260.00',
     lineItems: [
-      {
-        id: 9010,
-        productId: 1002,
-        variationId: 10022,
-        name: 'Terminal A to Corniche Central Shuttle Pass (Return Flexible)',
-        sku: 'SHU-AUH-002-RET',
-        quantity: 1,
-        unitPrice: '260.00',
-        lineTotal: '260.00',
-        categoryName: 'Airport Shuttle',
-        operationalOwner: 'AUH Shuttle Dispatch Desk',
-        pickupLocationId: 'AUH-CW-BAY-04'
-      }
+      { id: 9010, productId: 1002, name: 'Terminal A to Corniche Central Shuttle Pass (Return)', quantity: 1, total: '260.00' }
     ]
   }
 ];
@@ -546,24 +392,23 @@ export function queryMockOrderPage(query: OrderPageQuery): OrderPage {
   const safePerPage = Math.min(100, Math.max(1, Math.floor(query.perPage)));
   const search = query.search.trim().toLowerCase();
   const status = query.status.trim().toLowerCase();
+  const fulfillment = query.fulfillmentStatus.trim().toLowerCase();
 
   const matched = MOCK_STAFF_ORDERS.filter((order) => {
-    if (status && status !== 'all' && order.status !== status) {
+    if (status && status !== 'all' && order.status.toLowerCase() !== status) {
+      return false;
+    }
+    if (fulfillment && fulfillment !== 'all' && (order.fulfillmentStatus?.toLowerCase() ?? '') !== fulfillment) {
       return false;
     }
     if (!search) return true;
 
     return (
-      order.orderNumber.toLowerCase().includes(search) ||
+      order.number.toLowerCase().includes(search) ||
       String(order.id).includes(search) ||
-      order.customerReference.toLowerCase().includes(search) ||
-      order.statusLabel.toLowerCase().includes(search) ||
-      (order.fulfillmentChannel?.toLowerCase().includes(search) ?? false) ||
-      order.lineItems.some(
-        (li) =>
-          li.sku.toLowerCase().includes(search) ||
-          li.name.toLowerCase().includes(search)
-      )
+      order.status.toLowerCase().includes(search) ||
+      (order.fulfillmentStatus?.toLowerCase().includes(search) ?? false) ||
+      order.lineItems.some((li) => li.name.toLowerCase().includes(search))
     );
   });
 

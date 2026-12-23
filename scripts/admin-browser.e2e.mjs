@@ -659,57 +659,27 @@ test('order management filters, paginates, opens deep-linked detail drawer with 
 
   const order1 = {
     id: 3001,
-    orderNumber: 'AUH-2026-3001',
-    airportSiteId: 2,
+    number: 'AUH-2026-3001',
     createdAt: '2026-12-22T12:10:00Z',
     status: 'pending',
-    statusLabel: 'Pending',
-    customerReference: 'Order Ref #PAX-9001',
-    fulfillmentChannel: 'Terminal A Pickup',
-    pickupLocationId: 'AUH-TA-DF-EAST-01',
-    totals: { currency: 'AED', subtotal: '485.00', discount: '0.00', tax: '24.25', total: '509.25' },
-    itemCount: 1,
+    fulfillmentStatus: null,
+    currency: 'AED',
+    total: '509.25',
     lineItems: [
-      {
-        id: 7001,
-        productId: 1001,
-        variationId: 10012,
-        name: 'Signature Amber Oud Gift Set',
-        sku: 'DF-AUH-001-100ML',
-        quantity: 1,
-        unitPrice: '485.00',
-        lineTotal: '485.00',
-        categoryName: 'Duty Free',
-        operationalOwner: 'Terminal A Duty Free Ops'
-      }
+      { id: 7001, productId: 1001, name: 'Signature Amber Oud Gift Set', quantity: 1, total: '485.00' }
     ]
   };
 
   const order2 = {
     id: 3002,
-    orderNumber: 'AUH-2026-3002',
-    airportSiteId: 2,
+    number: 'AUH-2026-3002',
     createdAt: '2026-12-22T11:30:00Z',
     status: 'processing',
-    statusLabel: 'Processing',
-    customerReference: 'Order Ref #PAX-9002',
-    fulfillmentChannel: 'Curbside West Dispatch',
-    pickupLocationId: 'AUH-CW-BAY-02',
-    totals: { currency: 'USD', subtotal: '120.00', discount: '10.00', tax: '5.50', total: '115.50' },
-    itemCount: 2,
+    fulfillmentStatus: 'partially_fulfilled',
+    currency: 'USD',
+    total: '115.50',
     lineItems: [
-      {
-        id: 7002,
-        productId: 1003,
-        variationId: 10031,
-        name: 'Express Curbside to Yas Island Transfer',
-        sku: 'SHU-AUH-003-SOLO',
-        quantity: 2,
-        unitPrice: '60.00',
-        lineTotal: '120.00',
-        categoryName: 'Airport Shuttle',
-        operationalOwner: 'AUH Shuttle Dispatch Desk'
-      }
+      { id: 7002, productId: 1003, name: 'Express Curbside to Yas Island Transfer', quantity: 2, total: '120.00' }
     ]
   };
 
@@ -876,7 +846,8 @@ test('order management filters, paginates, opens deep-linked detail drawer with 
     assert.equal(drawerState.sidebarInert, true);
     assert.equal(drawerState.topNavInert, true);
     assert.equal(drawerState.pageStackInert, true);
-    assert.match(drawerState.text, /SHU-AUH-003-SOLO/);
+    assert.match(drawerState.text, /Express Curbside to Yas Island Transfer/);
+    assert.match(drawerState.text, /Partially Fulfilled/);
     assert.match(drawerState.text, /USD 115\.50/);
     assert.equal(drawerState.activeLabel, 'Close order details');
 

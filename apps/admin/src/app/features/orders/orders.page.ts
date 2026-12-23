@@ -16,9 +16,11 @@ import {
   OrderFetchError,
   OrderNotFoundError,
   OrderPermissionError,
+  countOrderUnits,
+  formatFulfillmentStatusLabel,
   formatOrderDate,
   formatOrderMoney,
-  type OrderFulfillmentStatus,
+  formatOrderStatusLabel,
   type StaffOrder
 } from '../../core/orders.adapter';
 import { StaffOrdersService } from '../../core/staff-orders.service';
@@ -127,7 +129,7 @@ interface StatusTabOption {
     >
       <admin-page-header
         heading="Staff Order Management"
-        subtitle="Read-only airport order queue with fulfillment status, line items, and authoritative totals."
+        subtitle="Read-only airport order queue aligned with the WP-003 WooCommerce REST contract."
         [mockBadge]="sourceBadgeLabel()"
       >
         <label class="sr-only" for="orders-state-preview">Orders view state preview</label>
@@ -154,7 +156,7 @@ interface StatusTabOption {
         <article class="summary-tile">
           <span class="summary-label">Total Matching Orders</span>
           <span class="summary-value">{{ totalItems() }}</span>
-          <span class="summary-hint">Page {{ currentPage() }} of {{ totalPages() }} · Site #{{ airportSiteId() }}</span>
+          <span class="summary-hint">Page {{ currentPage() }} of {{ totalPages() }}</span>
         </article>
         <article class="summary-tile">
           <span class="summary-label">Showing on Page</span>
@@ -169,11 +171,11 @@ interface StatusTabOption {
         <article class="summary-tile">
           <span class="summary-label">Completed (Page)</span>
           <span class="summary-value">{{ completedOnPage() }}</span>
-          <span class="summary-hint">Fulfilled airport orders</span>
+          <span class="summary-hint">Completed airport orders</span>
         </article>
       </section>
 
-      <div class="status-tabs" role="tablist" aria-label="Filter orders by fulfillment status">
+      <div class="status-tabs" role="tablist" aria-label="Filter orders by order status">
         @for (tab of statusTabs; track tab.value) {
           <button
             type="button"
@@ -190,7 +192,7 @@ interface StatusTabOption {
       <admin-search-filter-bar
         inputId="orders-search"
         ariaLabel="Search and filter orders"
-        searchPlaceholder="Search by order number, reference, or SKU"
+        searchPlaceholder="Search orders (server query)"
         [searchQuery]="searchQuery()"
         [filters]="filterConfigs()"
         [hasActiveFilters]="hasActiveFilters()"
@@ -211,14 +213,15 @@ interface StatusTabOption {
         forbiddenActionLabel="Re-verify order access"
         [errorMessage]="effectiveErrorMessage()"
         emptyTitle="No matching orders"
-        emptyDescription="No orders match the active fulfillment status, search query, or filters."
+        emptyDescription="No orders match the active order status, fulfillment status, or search query."
         emptyActionLabel="Reset filters"
         [cellTemplates]="{
-          orderNumber: orderNumberTpl,
+          number: numberTpl,
           createdAt: createdTpl,
-          itemCount: itemsTpl,
-          totals: totalsTpl,
+          lineItems: itemsTpl,
+          total: totalTpl,
           status: statusTpl,
+          fulfillmentStatus: fulfillmentTpl,
           id: actionTpl
         }"
         (sortChange)="sort.set($event)"
@@ -237,10 +240,10 @@ interface StatusTabOption {
         />
       </admin-data-table>
 
-      <ng-template #orderNumberTpl let-row>
+      <ng-template #numberTpl let-row>
         <div class="order-cell">
-          <span class="order-number">{{ row.orderNumber }}</span>
-          <span class="order-meta">#{{ row.id }} · {{ row.fulfillmentChannel || 'Airport Commerce' }}</span>
+          <span class="order-number">{{ row.number }}</span>
+          <span class="order-meta">Order #{{ row.id }}</span>
         </div>
       </ng-template>
 
@@ -250,20 +253,27 @@ interface StatusTabOption {
 
       <ng-template #itemsTpl let-row>
         <admin-status-badge
-          [label]="row.itemCount + (row.itemCount === 1 ? ' item' : ' items')"
+          [label]="totalUnits(row) + (totalUnits(row) === 1 ? ' unit' : ' units')"
           tone="neutral"
         />
       </ng-template>
 
-      <ng-template #totalsTpl let-row>
-        <strong>{{ formatMoney(row.totals.currency, row.totals.total) }}</strong>
+      <ng-template #totalTpl let-row>
+        <strong>{{ formatMoney(row.currency, row.total) }}</strong>
       </ng-template>
 
       <ng-template #statusTpl let-row>
         <admin-status-badge
-          [label]="row.statusLabel"
+          [label]="statusLabel(row.status)"
           [tone]="statusTone(row.status)"
           [showDot]="true"
+        />
+      </ng-template>
+
+      <ng-template #fulfillmentTpl let-row>
+        <admin-status-badge
+          [label]="fulfillmentLabel(row.fulfillmentStatus)"
+          [tone]="fulfillmentTone(row.fulfillmentStatus)"
         />
       </ng-template>
 
@@ -271,7 +281,7 @@ interface StatusTabOption {
         <button
           type="button"
           class="btn btn-secondary btn-sm"
-          [attr.aria-label]="'Inspect details for ' + row.orderNumber"
+          [attr.aria-label]="'Inspect details for ' + row.number"
           (click)="openOrder(row, $event)"
         >
           Inspect
@@ -313,7 +323,6 @@ export class OrdersPageComponent implements OnInit, OnDestroy {
 
   readonly pageItems = signal<readonly StaffOrder[]>([]);
   readonly dataSource = signal<'mock' | 'wordpress-rest'>('mock');
-  readonly airportSiteId = signal(1);
 
   readonly loading = signal(false);
   readonly errorMessage = signal('');
@@ -322,6 +331,7 @@ export class OrdersPageComponent implements OnInit, OnDestroy {
 
   readonly searchQuery = signal('');
   readonly statusFilter = signal('all');
+  readonly fulfillmentFilter = signal('all');
   readonly sort = signal<SortState>({ column: null, direction: null });
 
   readonly currentPage = signal(1);
@@ -336,14 +346,17 @@ export class OrdersPageComponent implements OnInit, OnDestroy {
 
   readonly formatDate = formatOrderDate;
   readonly formatMoney = formatOrderMoney;
+  readonly statusLabel = formatOrderStatusLabel;
+  readonly fulfillmentLabel = formatFulfillmentStatusLabel;
+  readonly totalUnits = countOrderUnits;
 
   readonly columns: readonly TableColumn<StaffOrder>[] = [
-    { key: 'orderNumber', header: 'Order Ref', sortable: true, emphasize: true },
+    { key: 'number', header: 'Order Number', sortable: true, emphasize: true },
     { key: 'createdAt', header: 'Date', sortable: true },
-    { key: 'customerReference', header: 'Reference', sortable: true },
-    { key: 'itemCount', header: 'Line Items', sortable: true },
-    { key: 'totals', header: 'Total', align: 'end' },
-    { key: 'status', header: 'Fulfillment Status', sortable: true },
+    { key: 'lineItems', header: 'Line Items' },
+    { key: 'total', header: 'Total', sortable: true, align: 'end' },
+    { key: 'status', header: 'Order Status', sortable: true },
+    { key: 'fulfillmentStatus', header: 'Fulfillment', sortable: true },
     { key: 'id', header: 'Details', align: 'end' }
   ];
 
@@ -356,10 +369,10 @@ export class OrdersPageComponent implements OnInit, OnDestroy {
   readonly filterConfigs = computed<readonly FilterConfig[]>(() => [
     {
       id: 'status',
-      label: 'Filter by fulfillment status',
+      label: 'Filter by order status',
       value: this.statusFilter(),
       options: [
-        { label: 'All statuses', value: 'all' },
+        { label: 'All order statuses', value: 'all' },
         { label: 'Pending', value: 'pending' },
         { label: 'Processing', value: 'processing' },
         { label: 'On Hold', value: 'on-hold' },
@@ -368,11 +381,26 @@ export class OrdersPageComponent implements OnInit, OnDestroy {
         { label: 'Refunded', value: 'refunded' },
         { label: 'Failed', value: 'failed' }
       ]
+    },
+    {
+      id: 'fulfillment',
+      label: 'Filter by fulfillment status',
+      value: this.fulfillmentFilter(),
+      options: [
+        { label: 'All fulfillments', value: 'all' },
+        { label: 'Fulfilled', value: 'fulfilled' },
+        { label: 'Partially Fulfilled', value: 'partially_fulfilled' },
+        { label: 'Unfulfilled', value: 'unfulfilled' },
+        { label: 'No Fulfillments', value: 'no_fulfillments' }
+      ]
     }
   ]);
 
   readonly hasActiveFilters = computed(
-    () => this.searchQuery().trim().length > 0 || this.statusFilter() !== 'all'
+    () =>
+      this.searchQuery().trim().length > 0 ||
+      this.statusFilter() !== 'all' ||
+      this.fulfillmentFilter() !== 'all'
   );
 
   readonly sortedRows = computed(() => sortItems(this.pageItems(), this.sort()));
@@ -392,7 +420,7 @@ export class OrdersPageComponent implements OnInit, OnDestroy {
 
   readonly effectiveForbiddenMessage = computed(() => {
     if (this.previewState() === 'forbidden') {
-      return 'WordPress order read capability is required to view orders on this airport site.';
+      return 'WordPress manage_airport_staff and edit_shop_orders capabilities are required to view orders on this airport site.';
     }
     return this.forbiddenMessage();
   });
@@ -449,7 +477,8 @@ export class OrdersPageComponent implements OnInit, OnDestroy {
         page: this.currentPage(),
         perPage: this.pageSize(),
         search: this.searchQuery(),
-        status: this.statusFilter()
+        status: this.statusFilter(),
+        fulfillmentStatus: this.fulfillmentFilter()
       });
 
       if (reqId !== this.listRequestCounter) return;
@@ -460,9 +489,6 @@ export class OrdersPageComponent implements OnInit, OnDestroy {
       this.totalItems.set(result.total);
       this.totalPages.set(result.totalPages);
       this.dataSource.set(result.source);
-      if (result.items.length > 0) {
-        this.airportSiteId.set(result.items[0].airportSiteId);
-      }
     } catch (error: unknown) {
       if (reqId !== this.listRequestCounter) return;
       this.pageItems.set([]);
@@ -552,6 +578,10 @@ export class OrdersPageComponent implements OnInit, OnDestroy {
       this.statusFilter.set(change.value);
       this.currentPage.set(1);
       void this.reloadOrders();
+    } else if (change.id === 'fulfillment') {
+      this.fulfillmentFilter.set(change.value);
+      this.currentPage.set(1);
+      void this.reloadOrders();
     }
   }
 
@@ -570,6 +600,7 @@ export class OrdersPageComponent implements OnInit, OnDestroy {
     this.previewState.set('live');
     this.searchQuery.set('');
     this.statusFilter.set('all');
+    this.fulfillmentFilter.set('all');
     this.sort.set({ column: null, direction: null });
     this.currentPage.set(1);
     void this.reloadOrders();
@@ -599,7 +630,7 @@ export class OrdersPageComponent implements OnInit, OnDestroy {
     }
   }
 
-  statusTone(status: OrderFulfillmentStatus): BadgeTone {
+  statusTone(status: string): BadgeTone {
     switch (status) {
       case 'completed':
         return 'success';
@@ -612,6 +643,21 @@ export class OrdersPageComponent implements OnInit, OnDestroy {
       case 'refunded':
       case 'failed':
         return 'danger';
+      default:
+        return 'neutral';
+    }
+  }
+
+  fulfillmentTone(fulfillmentStatus: string | null): BadgeTone {
+    switch (fulfillmentStatus) {
+      case 'fulfilled':
+        return 'success';
+      case 'partially_fulfilled':
+        return 'info';
+      case 'unfulfilled':
+        return 'warning';
+      default:
+        return 'neutral';
     }
   }
 }
