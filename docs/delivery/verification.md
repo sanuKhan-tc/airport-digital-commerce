@@ -115,6 +115,10 @@ Detailed verification evidence and required backend contract are recorded in [ad
 
 Detailed verification evidence and pending backend contract are recorded in [adm-006-category-fulfillment.md](adm-006-category-fulfillment.md).
 
+## ADM-007 — Dashboard Reporting Foundation (`feature/adm-007-dashboard-reporting`)
+
+Detailed verification evidence and pending backend contract are recorded in [adm-007-dashboard-reporting.md](adm-007-dashboard-reporting.md).
+
 ## FE-001 — Storefront Design System and Homepage (`feature/fe-001-storefront-homepage`)
 
 | Check | Result |
