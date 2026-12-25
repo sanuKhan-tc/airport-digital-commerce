@@ -85,3 +85,5 @@ jobs:
         run: node scripts/verify-commerce-quality-browser.mjs
       - name: Run FE-013 integration foundation browser regression tests
         run: node scripts/verify-integration-foundation-browser.mjs
+      - name: Run FE-014 live catalog adapter browser regression tests
+        run: node scripts/verify-live-catalog-prep-browser.mjs

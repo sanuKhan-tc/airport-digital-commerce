@@ -12,6 +12,7 @@ import {
   type CatalogQuery,
   type StockStatus,
 } from './catalog-adapter.ts'
+import { LivePublicCatalogAdapter } from './live-catalog-adapter.ts'
 
 export type CatalogAdapterMode = 'mock' | 'live'
 
@@ -323,49 +324,17 @@ export class MockPublicCatalogAdapter implements PublicCatalogAdapter {
 
 /**
  * Live WPGraphQL / WooGraphQL adapter placeholder.
- * Fails closed without inventing GraphQL queries or field names until WPGraphQL and
- * WooGraphQL are installed on a target environment and their schema is introspected
- * into `apps/storefront/possibleTypes.json` and reviewed in `docs/contracts/`.
+ * Extends LivePublicCatalogAdapter with unverified schema evidence so it fails closed
+ * without inventing GraphQL queries or field names until OPS-005 installs WPGraphQL
+ * and WooGraphQL on a target environment and introspects `apps/storefront/possibleTypes.json`.
  */
-export class PendingGraphQLCatalogAdapter implements PublicCatalogAdapter {
-  readonly mode = 'live' as const
-
-  private failClosed<T>(): Promise<CatalogResult<T>> {
-    return Promise.resolve({
-      ok: false,
-      source: 'live',
-      isMockData: false,
-      error: {
-        code: 'SCHEMA_NOT_VERIFIED',
-        message:
-          'Live WPGraphQL/WooGraphQL public catalog integration is pending installed plugin versions and verified schema introspection.',
-        retryable: false,
-      },
+export class PendingGraphQLCatalogAdapter extends LivePublicCatalogAdapter {
+  constructor(airportSiteId = Number(process.env.AIRPORT_SITE_ID) || 1) {
+    super({
+      airportSiteId,
+      schemaEvidence: { possibleTypes: {}, verifiedByOps005: false },
+      transport: null,
     })
-  }
-
-  listProducts(): Promise<CatalogResult<AuthoritativeCatalogPage>> {
-    return this.failClosed()
-  }
-
-  getProductBySlug(): Promise<CatalogResult<AuthoritativeCatalogProduct | null>> {
-    return this.failClosed()
-  }
-
-  listCategories(): Promise<CatalogResult<(CatalogCategoryMeta & { count: number })[]>> {
-    return this.failClosed()
-  }
-
-  listBrands(): Promise<CatalogResult<CatalogTerm[]>> {
-    return this.failClosed()
-  }
-
-  getRelatedProducts(): Promise<CatalogResult<AuthoritativeCatalogProduct[]>> {
-    return this.failClosed()
-  }
-
-  listProductSlugs(): Promise<CatalogResult<string[]>> {
-    return this.failClosed()
   }
 }
 
@@ -378,7 +347,9 @@ export function createPublicCatalogAdapter(
   mockOptions?: MockCatalogAdapterOptions,
 ): PublicCatalogAdapter {
   if (mode === 'live') {
-    return new PendingGraphQLCatalogAdapter()
+    const airportSiteId = Number(process.env.AIRPORT_SITE_ID) || 1
+    // Fails closed with SCHEMA_NOT_VERIFIED until OPS-005 provides verified WPGraphQL/WooGraphQL schema evidence.
+    return new PendingGraphQLCatalogAdapter(airportSiteId)
   }
   return new MockPublicCatalogAdapter(mockOptions)
 }
