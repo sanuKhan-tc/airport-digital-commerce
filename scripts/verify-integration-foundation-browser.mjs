@@ -154,8 +154,8 @@ async function run() {
     assert.ok(statusCc.includes('private') && statusCc.includes('no-store'));
     assert.equal(statusRobots, 'noindex, nofollow');
     const statusJson = await statusRes.json();
-    assert.equal(statusJson.allLiveContractsDisabled, true);
-    assert.equal(statusJson.contracts.length, 5);
+    assert.deepEqual(statusJson, { liveAvailable: false });
+    assert.doesNotMatch(JSON.stringify(statusJson), /contractRef|contractVersion|blocker|provider|passport/i);
 
     const postRes = await fetch(`http://127.0.0.1:${MOCK_PORT}/api/storefront/integration-status`, {
       method: 'POST',
@@ -166,10 +166,8 @@ async function run() {
     await waitForUrl(`http://127.0.0.1:${LIVE_PORT}/api/storefront/integration-status`);
     const liveStatusRes = await fetch(`http://127.0.0.1:${LIVE_PORT}/api/storefront/integration-status`);
     const liveStatusJson = await liveStatusRes.json();
-    assert.equal(liveStatusJson.activeModes.catalog, 'live');
-    assert.equal(liveStatusJson.activeModes.cart, 'live');
-    assert.equal(liveStatusJson.activeModes.checkout, 'live');
-    assert.equal(liveStatusJson.activeModes.account, 'live');
+    assert.deepEqual(liveStatusJson, { liveAvailable: false });
+    assert.doesNotMatch(JSON.stringify(liveStatusJson), /contractRef|contractVersion|blocker|provider|passport/i);
 
     for (const protectedRoute of ['/cart', '/checkout', '/account']) {
       const r = await fetch(`http://127.0.0.1:${LIVE_PORT}${protectedRoute}`);

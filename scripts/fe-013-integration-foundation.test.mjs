@@ -34,6 +34,43 @@ test('FE-013 runtime validators strictly enforce booking-v1, cart-v1, checkout-v
   assert.equal(isPrivateNoStoreHeader('public, max-age=60'), false)
   assert.equal(isPrivateNoStoreHeader(null), false)
 
+  assert.ok(validateBookingAvailabilityV1({
+    airportSiteId: 1,
+    serviceType: 'shuttle',
+    serviceRef: 'route-1',
+    startsAt: '2026-12-24T08:45:00+04:00',
+    capacity: { remainingSeats: 1 },
+    price: { amount: '20.00', currency: 'AED', quotedAt: '2026-12-23T12:00:00Z' },
+    expiresAt: '2026-12-23T12:15:00Z',
+  }))
+  assert.equal(validateBookingAvailabilityV1({
+    airportSiteId: 1,
+    serviceType: 'shuttle',
+    serviceRef: 'route-1',
+    startsAt: '2026-12-24',
+    capacity: { remainingSeats: 1 },
+    price: { amount: '20.00', currency: 'AED', quotedAt: '2026-12-23T12:00:00Z' },
+    expiresAt: '2026-12-23T12:15:00Z',
+  }), null)
+  assert.equal(validateBookingAvailabilityV1({
+    airportSiteId: 1,
+    serviceType: 'shuttle',
+    serviceRef: 'route-1',
+    startsAt: '2026-12-24T08:45:00',
+    capacity: { remainingSeats: 1 },
+    price: { amount: '20.00', currency: 'AED', quotedAt: '2026-12-23T12:00:00Z' },
+    expiresAt: '2026-12-23T12:15:00Z',
+  }), null)
+  assert.equal(validateBookingAvailabilityV1({
+    airportSiteId: 1,
+    serviceType: 'shuttle',
+    serviceRef: 'route-1',
+    startsAt: '2026-02-31T08:45:00Z',
+    capacity: { remainingSeats: 1 },
+    price: { amount: '20.00', currency: 'AED', quotedAt: '2026-12-23T12:00:00Z' },
+    expiresAt: '2026-12-23T12:15:00Z',
+  }), null)
+
   const validAvail = validateBookingAvailabilityV1({
     airportSiteId: 1,
     serviceType: 'shuttle',
@@ -142,6 +179,23 @@ test('FE-013 server transport enforces private no-store, safe error mapping, tim
   assert.equal(conflictRes.ok, false)
   assert.equal(conflictRes.error.code, 'CONFLICT')
   assert.equal(conflictRes.error.retryable, false)
+
+  const upstreamFailure = await executeServerContractRequest({
+    url: 'https://example.invalid/checkout/v1/attempts',
+    validate: validateCheckoutSummaryV1,
+    fetchImpl: async () =>
+      new Response(JSON.stringify({
+        code: 'provider_error',
+        message: 'secret=upstream-token passenger=passenger@example.invalid',
+      }), {
+        status: 503,
+        headers: { 'content-type': 'application/json', 'cache-control': 'private, no-store' },
+      }),
+  })
+  assert.equal(upstreamFailure.ok, false)
+  assert.equal(upstreamFailure.error.code, 'UNAVAILABLE')
+  assert.equal(upstreamFailure.error.message, 'The service is temporarily unavailable.')
+  assert.doesNotMatch(upstreamFailure.error.message, /upstream-token|passenger@example\.invalid/)
 
   // 4. Invalid Idempotency-Key rejected client-side before network
   const badKeyRes = await checkoutClient.createAttempt({ idempotencyKey: 'short' })

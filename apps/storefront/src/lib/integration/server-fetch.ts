@@ -1,7 +1,6 @@
 import {
   isPrivateNoStoreHeader,
   isValidIdempotencyKey,
-  parseContractSafeError,
   type IntegrationErrorCode,
   type IntegrationResult,
 } from './storefront-contracts.ts'
@@ -21,13 +20,27 @@ export type ServerContractRequest<T> = {
   fetchImpl?: typeof fetch
 }
 
-function mapHttpStatusToErrorCode(status: number): { code: IntegrationErrorCode; retryable: boolean } {
-  if (status === 400) return { code: 'INVALID_REQUEST', retryable: false }
-  if (status === 401 || status === 403) return { code: 'UNAUTHORIZED', retryable: false }
-  if (status === 404) return { code: 'NOT_FOUND', retryable: false }
-  if (status === 409) return { code: 'CONFLICT', retryable: false }
-  if (status === 503 || status >= 500) return { code: 'UNAVAILABLE', retryable: true }
-  return { code: 'UNAVAILABLE', retryable: true }
+function mapHttpStatusToError(status: number): {
+  code: IntegrationErrorCode
+  retryable: boolean
+  message: string
+} {
+  if (status === 400) {
+    return { code: 'INVALID_REQUEST', retryable: false, message: 'The request was invalid.' }
+  }
+  if (status === 401 || status === 403) {
+    return { code: 'UNAUTHORIZED', retryable: false, message: 'You are not authorized to perform this request.' }
+  }
+  if (status === 404) {
+    return { code: 'NOT_FOUND', retryable: false, message: 'The requested resource was not found.' }
+  }
+  if (status === 409) {
+    return { code: 'CONFLICT', retryable: false, message: 'The request conflicts with the current state.' }
+  }
+  if (status === 503 || status >= 500) {
+    return { code: 'UNAVAILABLE', retryable: true, message: 'The service is temporarily unavailable.' }
+  }
+  return { code: 'UNAVAILABLE', retryable: true, message: 'The backend request failed.' }
 }
 
 /**
@@ -152,15 +165,14 @@ export async function executeServerContractRequest<T>(
     }
 
     if (!response.ok) {
-      const safeErr = parseContractSafeError(jsonPayload)
-      const mapped = mapHttpStatusToErrorCode(response.status)
+      const mapped = mapHttpStatusToError(response.status)
       return {
         ok: false,
         source: 'live',
         isMockData: false,
         error: {
           code: mapped.code,
-          message: safeErr?.message ?? `Backend contract request failed with HTTP ${response.status}.`,
+          message: mapped.message,
           retryable: mapped.retryable,
           httpStatus: response.status,
         },

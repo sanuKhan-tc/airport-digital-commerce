@@ -14,7 +14,7 @@
   - Unifies `catalog`, `shuttle`, `lounge`, `loungeSelection`, `cart`, `checkout`, `account`, plus contract-bound `bookingV1`, `cartV1`, and `checkoutV1` clients.
   - Preserves mock mode for local development; fails closed across all domains when live mode is requested without approved contracts or verified GraphQL schema.
 - **Integration Readiness Endpoint (`apps/storefront/src/pages/api/storefront/integration-status.ts`):**
-  - Read-only `GET`-only Pages Router API endpoint emitting `Cache-Control: private, no-store` and `X-Robots-Tag: noindex, nofollow`, returning sanitized contract readiness status without secrets or PII.
+  - Read-only `GET`-only Pages Router API endpoint emitting `Cache-Control: private, no-store` and `X-Robots-Tag: noindex, nofollow`; its anonymous response exposes only `{ "liveAvailable": false }`, not internal contract blockers or provider details.
 
 ## Phase 3–8 Backend & Approval Blockers (Live Integration Pending)
 

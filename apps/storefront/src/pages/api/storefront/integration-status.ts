@@ -1,12 +1,7 @@
 import type { NextApiRequest, NextApiResponse } from 'next'
-import {
-  getIntegrationReadinessReport,
-  type IntegrationReadinessReport,
-} from '@/lib/integration/storefront-integration-registry'
-
 export default function handler(
   req: NextApiRequest,
-  res: NextApiResponse<IntegrationReadinessReport | { code: string; message: string }>,
+  res: NextApiResponse<{ liveAvailable: false } | { code: string; message: string }>,
 ) {
   res.setHeader('Cache-Control', 'private, no-store')
   res.setHeader('X-Robots-Tag', 'noindex, nofollow')
@@ -19,5 +14,5 @@ export default function handler(
     })
   }
 
-  return res.status(200).json(getIntegrationReadinessReport())
+  return res.status(200).json({ liveAvailable: false })
 }

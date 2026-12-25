@@ -103,11 +103,6 @@ export type CheckoutSummaryV1 = {
   status: 'pending'
 }
 
-export type ContractSafeErrorV1 = {
-  code: string
-  message: string
-}
-
 export type DomainContractStatus = {
   domain: IntegrationDomain
   contractRef: string
@@ -168,6 +163,7 @@ export const STOREFRONT_CONTRACT_REGISTRY: readonly DomainContractStatus[] = [
 const AMOUNT_REGEX = /^[0-9]+(\.[0-9]+)?$/
 const CURRENCY_REGEX = /^[A-Z]{3}$/
 const IDEMPOTENCY_KEY_REGEX = /^[A-Za-z0-9._~-]{16,128}$/
+const ISO_DATETIME_REGEX = /^(\d{4})-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])T([01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -178,7 +174,29 @@ function isNonEmptyString(value: unknown): value is string {
 }
 
 function isIsoDateTime(value: unknown): value is string {
-  return typeof value === 'string' && value.length >= 10 && !Number.isNaN(Date.parse(value))
+  if (typeof value !== 'string') return false
+  const match = value.match(ISO_DATETIME_REGEX)
+  if (!match) return false
+
+  const year = Number(match[1])
+  const month = Number(match[2])
+  const day = Number(match[3])
+  const daysInMonth = [
+    31,
+    year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0) ? 29 : 28,
+    31,
+    30,
+    31,
+    30,
+    31,
+    31,
+    30,
+    31,
+    30,
+    31,
+  ][month - 1]
+
+  return day <= daysInMonth && !Number.isNaN(Date.parse(value))
 }
 
 function isPositiveInt(value: unknown): value is number {
@@ -328,16 +346,5 @@ export function validateCheckoutSummaryV1(input: unknown): CheckoutSummaryV1 | n
     currency: input.currency,
     total: input.total,
     status: 'pending',
-  }
-}
-
-export function parseContractSafeError(input: unknown): ContractSafeErrorV1 | null {
-  if (!isRecord(input)) return null
-  if (!isNonEmptyString(input.code) || !isNonEmptyString(input.message)) {
-    return null
-  }
-  return {
-    code: input.code.trim(),
-    message: input.message.trim(),
   }
 }
