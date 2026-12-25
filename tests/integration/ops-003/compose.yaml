@@ -1,0 +1,64 @@
+services:
+  database:
+    image: mariadb:11.4
+    environment:
+      MARIADB_DATABASE: wordpress
+      MARIADB_USER: wordpress
+      MARIADB_PASSWORD: ${OPS003_DB_PASSWORD:?OPS003_DB_PASSWORD is required}
+      MARIADB_ROOT_PASSWORD: ${OPS003_DB_PASSWORD:?OPS003_DB_PASSWORD is required}
+    healthcheck:
+      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      interval: 2s
+      timeout: 2s
+      retries: 30
+    volumes:
+      - database:/var/lib/mysql
+
+  wordpress:
+    image: wordpress:7.2-php8.2-apache
+    depends_on:
+      database:
+        condition: service_healthy
+    ports:
+      - "127.0.0.1:${OPS003_PORT:-8183}:80"
+    environment:
+      WORDPRESS_DB_HOST: database:3306
+      WORDPRESS_DB_NAME: wordpress
+      WORDPRESS_DB_USER: wordpress
+      WORDPRESS_DB_PASSWORD: ${OPS003_DB_PASSWORD:?OPS003_DB_PASSWORD is required}
+      WORDPRESS_CONFIG_EXTRA: |
+        define( 'WP_ALLOW_MULTISITE', true );
+        define( 'WP_ENVIRONMENT_TYPE', 'local' );
+        define( 'WP_DEBUG', true );
+        define( 'WP_DEBUG_DISPLAY', false );
+    volumes:
+      - wordpress:/var/www/html
+      - ../../../plugins/airport-commerce:/var/www/html/wp-content/plugins/airport-commerce:ro
+      - ./mu-plugins:/var/www/html/wp-content/mu-plugins:ro
+      - ./:/opt/ops003:ro
+      - ./php.ini:/usr/local/etc/php/conf.d/zz-ops003.ini:ro
+
+  cli:
+    image: wordpress:cli-php8.2
+    user: "0:0"
+    depends_on:
+      database:
+        condition: service_healthy
+    environment:
+      WORDPRESS_DB_HOST: database:3306
+      WORDPRESS_DB_NAME: wordpress
+      WORDPRESS_DB_USER: wordpress
+      WORDPRESS_DB_PASSWORD: ${OPS003_DB_PASSWORD:?OPS003_DB_PASSWORD is required}
+      OPS003_LIMITED_PASSWORD: ${OPS003_LIMITED_PASSWORD:?OPS003_LIMITED_PASSWORD is required}
+      OPS003_ADMIN_LOGIN: ops003-admin
+      OPS003_NONCE_COOKIE: ${OPS003_NONCE_COOKIE:-}
+    volumes:
+      - wordpress:/var/www/html
+      - ../../../plugins/airport-commerce:/var/www/html/wp-content/plugins/airport-commerce:ro
+      - ./:/opt/ops003:ro
+      - ./php.ini:/usr/local/etc/php/conf.d/zz-ops003.ini:ro
+    working_dir: /var/www/html
+
+volumes:
+  database:
+  wordpress:

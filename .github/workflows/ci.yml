@@ -35,6 +35,8 @@ jobs:
       - run: npm run check
       - run: npm run build
       - run: npm run package:plugin
+      - name: Run disposable WordPress and WooCommerce integration checks
+        run: npm run test:wordpress:integration
       - name: Ensure Chromium is available
         run: |
           CHROME_BIN="$(command -v google-chrome || command -v google-chrome-stable || command -v chromium || command -v chromium-browser || true)"
@@ -81,3 +83,5 @@ jobs:
         run: node scripts/verify-commerce-journey-browser.mjs
       - name: Run FE-012 commerce journey quality browser regression tests
         run: node scripts/verify-commerce-quality-browser.mjs
+      - name: Run FE-013 integration foundation browser regression tests
+        run: node scripts/verify-integration-foundation-browser.mjs
