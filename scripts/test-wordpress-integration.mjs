@@ -4,6 +4,8 @@ import { randomBytes } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { writeFile } from 'node:fs/promises';
+import { introspectSchema, queryProductSkus, requiredPluginVersions } from './graphql-schema.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const composeFile = path.join(root, 'tests/integration/ops-003/compose.yaml');
@@ -18,6 +20,7 @@ const env = {
 	OPS003_LIMITED_PASSWORD: randomBytes(24).toString('base64url'),
 };
 const failures = [];
+const graphqlVersions = process.env.OPS005_GRAPHQL_SCHEMA_VERIFY === '1' ? requiredPluginVersions(process.env) : null;
 let passed = 0;
 
 function run(command, args, { capture = false, timeout = 180_000, extraEnv = {} } = {}) {
@@ -141,6 +144,18 @@ try {
 		'--skip-email',
 	);
 	await wp('plugin', 'install', 'woocommerce', '--version=11.4.1', '--activate-network');
+	if (graphqlVersions) {
+		for (const [slug, version] of [
+			['wp-graphql', graphqlVersions.wpgraphql],
+			['faustwp', graphqlVersions.faustwp],
+			['wp-graphql-woocommerce', graphqlVersions.woographql],
+		]) {
+			await wp('plugin', 'install', slug, `--version=${version}`, '--activate-network');
+			const installedVersion = lastLine(await siteWpOutput(baseUrl, 'plugin', 'get', slug, '--field=version'));
+			assert.equal(installedVersion, version, `${slug} installed version`);
+		}
+		console.log(`INFO OPS-005 plugin versions: WPGraphQL ${graphqlVersions.wpgraphql}, FaustWP ${graphqlVersions.faustwp}, WooGraphQL ${graphqlVersions.woographql}`);
+	}
 	const availablePlugins = cleanOutput(await siteWpOutput(baseUrl, 'plugin', 'list', '--field=name'));
 	console.log(`INFO available plugin slugs: ${availablePlugins.replace(/\r?\n/g, ', ')}`);
 	await siteWp(baseUrl, 'eval', 'require_once ABSPATH . "wp-admin/includes/plugin.php"; $result = activate_plugin("airport-commerce/airport-commerce.php", "", true); if (is_wp_error($result)) { WP_CLI::error($result->get_error_message()); }');
@@ -171,6 +186,36 @@ try {
 		gapId = Number(lastLine(await siteWpOutput(childUrl, 'post', 'create', '--post_type=page', '--post_status=draft', '--post_title=OPS-003 Synthetic ID Gap', '--porcelain')));
 	}
 	const child = parseSeed(await siteWpOutput(childUrl, 'eval-file', '/opt/ops003/seed.php'));
+	if (graphqlVersions) {
+		await check('GraphQL schema exposes catalog capabilities on isolated main and child site endpoints', async () => {
+			const sites = [];
+			const skusBySite = [];
+			for (const [label, sitePath] of [['main', '/graphql'], ['airport-test', '/airport-test/graphql']]) {
+				const endpoint = new URL(sitePath, `${baseUrl}/`).toString();
+				const schema = await introspectSchema(endpoint);
+				for (const capability of ['products', 'categories', 'prices', 'inventory', 'pagination']) {
+					assert.equal(schema.capabilities[capability], true, `${label} schema capability: ${capability}`);
+				}
+				const skus = await queryProductSkus(endpoint, schema);
+				skusBySite.push(skus);
+				console.log(`INFO ${label} brand query: ${schema.capabilities.brands ? 'exposed by schema' : 'not exposed by schema'}`);
+				sites.push({ path: sitePath, syntheticProductCount: skus.length, ...schema });
+			}
+			assert.ok(skusBySite[0].includes(main.productSku), 'main GraphQL endpoint returns its synthetic product');
+			assert.ok(!skusBySite[0].includes(child.productSku), 'main GraphQL endpoint excludes the child-site synthetic product');
+			assert.ok(skusBySite[1].includes(child.productSku), 'child GraphQL endpoint returns its synthetic product');
+			assert.ok(!skusBySite[1].includes(main.productSku), 'child GraphQL endpoint excludes the main-site synthetic product');
+			const evidence = {
+				format: 'ops-005-schema-summary-v1',
+				wordpress: '7.2',
+				woocommerce: '11.4.1',
+				plugins: { wpgraphql: graphqlVersions.wpgraphql, faustwp: graphqlVersions.faustwp, woographql: graphqlVersions.woographql },
+				sites,
+			};
+			if (process.env.OPS005_EVIDENCE_PATH) await writeFile(process.env.OPS005_EVIDENCE_PATH, `${JSON.stringify(evidence, null, 2)}\n`, { flag: 'wx' });
+			console.log(`OPS-005 sanitized schema evidence: ${JSON.stringify(evidence)}`);
+		});
+	}
 
 	await check('WordPress, WooCommerce and Multisite install in isolated containers', async () => {
 		assert.equal(lastLine(await wpOutput('core', 'version')), '7.2');
@@ -279,12 +324,14 @@ try {
 		assert.equal(asset.status, 200);
 		assert.match(asset.headers.get('content-type') ?? '', /javascript/i);
 	});
-	await check('no GraphQL plugins or schema are installed by the harness', async () => {
-		for (const slug of ['wp-graphql', 'wp-graphql-woocommerce']) {
-			const installed = await wp('plugin', 'is-installed', slug).then(() => true, () => false);
-			assert.equal(installed, false, slug);
-		}
-	});
+	if (!graphqlVersions) {
+		await check('no GraphQL plugins or schema are installed by the OPS-003 harness', async () => {
+			for (const slug of ['wp-graphql', 'wp-graphql-woocommerce', 'faustwp']) {
+				const installed = await wp('plugin', 'is-installed', slug).then(() => true, () => false);
+				assert.equal(installed, false, slug);
+			}
+		});
+	}
 } finally {
 	await compose('down', '--volumes', '--remove-orphans').catch((error) => {
 		failures.push('dispose isolated Docker volumes');

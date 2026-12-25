@@ -12,6 +12,8 @@ Accordingly, `apps/storefront/src/lib/adapters/public-catalog.ts` implements:
 - `MockPublicCatalogAdapter` (`CATALOG_ADAPTER_MODE=mock`, default for local development and CI; keeps pages `noindex, nofollow`).
 - `PendingGraphQLCatalogAdapter` (`CATALOG_ADAPTER_MODE=live`), which **fails closed** with typed error code `SCHEMA_NOT_VERIFIED` without issuing invented GraphQL queries.
 
+OPS-005 adds a version-pinned disposable schema harness. It records field/type/argument signatures from the returned schema before constructing a synthetic product isolation probe from the exact introspected product connection, pagination argument, node shape and SKU field. The only fixed request is GraphQL's standard introspection query. Live catalog operations remain gated until the actual output is reviewed and approved.
+
 ## Required Public Catalog Capabilities & Domain Fields
 
 Once WPGraphQL and WooGraphQL are installed on a target WordPress Multisite child site and introspected, the live `GraphQLPublicCatalogAdapter` (using Apollo Client 3 + FaustWP) will implement `PublicCatalogAdapter` with the following server-authoritative fields:

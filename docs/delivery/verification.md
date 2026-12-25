@@ -351,6 +351,26 @@ Local `composer validate --strict`, `composer audit --locked` and `composer test
 | GraphQL schema unavailable in the disposable environment | API/platform owner | If GraphQL is selected, provide an authorized disposable site with the approved plugins and version; introspect and capture sanitized schema before writing operations. |
 | Provider, identity, cart persistence, checkout and payment approvals | Operations, identity, security, Finance and provider owners | Approve contracts and provide disposable provider sandboxes before enabling Phase B–E integrations. |
 
+## OPS-005 — GraphQL schema verification
+
+**Result: HARNESS READY; actual GraphQL schema NOT VERIFIED.** PR #38 (OPS-003) and PR #39 (OPS-004) are merged: [#38](https://github.com/sanuKhan-tc/airport-digital-commerce/pull/38) at `e30abea2fbaa9382d74f228554bc3163d063b2be`, [#39](https://github.com/sanuKhan-tc/airport-digital-commerce/pull/39) at `efe4e37e74e68381211c8af34e6fe148d1cd454b`.
+
+OPS-005 adds an optional version-pinned mode to the OPS-003 disposable Multisite harness. Exact WPGraphQL, FaustWP WordPress plugin and WooGraphQL versions must be supplied together; incomplete or non-exact values fail before Docker starts. If configured, WP-CLI installs and verifies those versions only in the disposable stack. The runner introspects the root and synthetic child-site GraphQL endpoints and can write a sanitized, filtered schema evidence file outside the repository. Its synthetic isolation probe is built at runtime only from the introspected product collection, pagination argument, connection shape and SKU field; no fixed catalog operation or unverified external field name is committed.
+
+| Check | Result |
+| --- | --- |
+| PR #38 and #39 merged status | PASS — confirmed through GitHub PR metadata and current base commit. |
+| OPS-005 harness and synthetic unit coverage | PASS — schema summarizer and exact-version preflight tests pass locally and run through `npm run check`. |
+| Existing disposable WordPress/WooCommerce integration | PASS — `npm run test:wordpress:integration` passed 13 checks after Composer autoload and Angular assets were built. |
+| Repository validation | `composer validate --strict`, `composer audit --locked`, `composer test` (35 tests / 183 assertions), `npm run check` (93 tests), `npm run build`, and `npm run package:plugin` passed. Local Windows `composer standards` reports pre-existing CRLF errors across tracked PHP files; Linux GitHub Validate remains the authoritative full standards check. `npm ci` reports four existing moderate npm advisories. |
+| OPS-005 plugin-version preflight | BLOCKED as expected — schema mode stopped before Docker because no approved exact versions are recorded. |
+| Approved GraphQL plugin versions | NOT VERIFIED — no approved version matrix was found. Public versions listed in the task note are candidates only. |
+| Actual product, category, brand, price, inventory and pagination schema | NOT VERIFIED — no plugin versions were installed; see [OPS-005 harness instructions and blocker](ops-005-graphql-schema-verification.md). |
+| GraphQL data isolation across child sites | NOT VERIFIED — the harness will query only introspected product collection/SKU fields after versions are approved. OPS-003's REST/data isolation evidence does not claim GraphQL data isolation. |
+| Shared staging / production | NOT RUN. |
+
+Blocker owner: Platform/API owner must approve plugin versions and source/license channel, including compatibility of WooGraphQL with the WordPress 7.2 / WooCommerce 11.4.1 disposable baseline. The existing `@faustwp/core` 4.1.2 pin is a separate JavaScript dependency. Codex's next action after approval is to run the isolated schema capture and attach sanitized evidence.
+
 `composer test`: 35 tests / 183 assertions; `composer validate --strict` and `composer audit --locked` pass. Targeted PHPCS for new checkout classes passes; full local standards remains blocked by tracked CRLF line endings in existing plugin files. `npm run check`: pass, 70 tests; `npm run build`: pass for Next.js and Angular. These are deterministic domain tests, not authenticated WordPress/provider integration evidence.
 
 ## FE-008 — Mixed Cart Preview (`feature/fe-008-mixed-cart`)
