@@ -362,6 +362,7 @@ OPS-005 adds an optional version-pinned mode to the OPS-003 disposable Multisite
 | PR #38 and #39 merged status | PASS — confirmed through GitHub PR metadata and current base commit. |
 | OPS-005 harness and synthetic unit coverage | PASS — schema summarizer and exact-version preflight tests pass locally and run through `npm run check`. |
 | Existing disposable WordPress/WooCommerce integration | PASS — `npm run test:wordpress:integration` passed 13 checks after Composer autoload and Angular assets were built. |
+| Hosted GitHub Actions Validate | PASS — [PR #41 run 51773414136](https://github.com/sanuKhan-tc/airport-digital-commerce/actions/runs/51773414136), 3m23s. |
 | Repository validation | `composer validate --strict`, `composer audit --locked`, `composer test` (35 tests / 183 assertions), `npm run check` (93 tests), `npm run build`, and `npm run package:plugin` passed. Local Windows `composer standards` reports pre-existing CRLF errors across tracked PHP files; Linux GitHub Validate remains the authoritative full standards check. `npm ci` reports four existing moderate npm advisories. |
 | OPS-005 plugin-version preflight | BLOCKED as expected — schema mode stopped before Docker because no approved exact versions are recorded. |
 | Approved GraphQL plugin versions | NOT VERIFIED — no approved version matrix was found. Public versions listed in the task note are candidates only. |
