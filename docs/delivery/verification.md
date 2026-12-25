@@ -326,3 +326,7 @@ See task-specific verification record in [fe-011-commerce-journey.md](fe-011-com
 ## FE-012 — Commerce Journey Quality (`feature/fe-012-commerce-quality`)
 
 See audit findings and verification record in [fe-012-commerce-quality.md](fe-012-commerce-quality.md).
+
+## FE-013 — Storefront Integration Foundation (`feature/fe-013-integration-foundation`)
+
+See audit, contract foundation, and Phase 3–8 blockers in [fe-013-integration-foundation.md](fe-013-integration-foundation.md).
