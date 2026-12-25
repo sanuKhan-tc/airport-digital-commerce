@@ -28,6 +28,7 @@ $product->set_regular_price( '12.50' );
 $product->set_price( '12.50' );
 $product->set_manage_stock( true );
 $product->set_stock_quantity( 17 );
+$product->set_sku( 'OPS003-SITE-' . $site_id . '-PRODUCT' );
 $product->set_category_ids( array( $term_id ) );
 $product_id = $product->save();
 
@@ -90,6 +91,7 @@ echo wp_json_encode(
 	array(
 		'siteId'        => $site_id,
 		'productId'     => (int) $product_id,
+		'productSku'    => 'OPS003-SITE-' . $site_id . '-PRODUCT',
 		'variableId'    => (int) $variable_id,
 		'orderId'       => (int) $order_id,
 		'categoryId'    => $term_id,
