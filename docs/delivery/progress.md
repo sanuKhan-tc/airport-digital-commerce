@@ -41,6 +41,7 @@
 | WP-003 Staff Order Read API | Implemented; live WooCommerce/HPOS verification pending | Merged [PR #13](https://github.com/sanuKhan-tc/airport-digital-commerce/pull/13); protected HPOS-aware WooCommerce CRUD read endpoints, per-order authorization, and [verification evidence](verification.md#wp-003--staff-order-read-api) |
 | OPS-001 WordPress Integration Verification | In progress — partial local evidence; authenticated checks blocked | [OPS-001 verification](verification.md#ops-001--wordpress-integration-verification): local XAMPP environment discovered, read-only multisite/GraphQL inspection and anonymous REST/cache probes recorded; authorized session, synthetic CRUD/order fixtures, HPOS and disposable upgrade checks remain pending |
 | OPS-002 Integration Verification | In progress — domain tests pass; live checks blocked by unresponsive local WordPress | [OPS-002 verification](verification.md#ops-002--integration-verification): local WordPress/WooCommerce versions reconfirmed from the separate test install; HTTP and CLI bootstrap timed out, so no authenticated or write checks were attempted |
+| OPS-003 Disposable Multisite Integration Harness | Implemented; [PR #38](https://github.com/sanuKhan-tc/airport-digital-commerce/pull/38) open for review | `test/ops-003-disposable-multisite-harness`: isolated Docker integration suite passed 13 checks locally and in hosted Validate; see [verification](verification.md#ops-003--disposable-multisite-integration-harness) |
 | WP-004 Booking Contract Foundation | In progress; provider and Operations decisions pending | Draft [booking-v1](../contracts/booking-v1.yaml); no live routes, payment or booking mutations enabled |
 | WP-005 Airport Cart Session Foundation | In progress; session provider decisions pending | Draft [cart-v1](../contracts/cart-v1.yaml), server-scoped domain models and validation tests; no live session/cart endpoints |
 | WP-006 Checkout Contract Foundation | In progress; identity, provider and security decisions pending | Draft [checkout-v1](../contracts/checkout-v1.yaml), isolated checkout attempt validation and PHPUnit coverage; no live checkout/payment routes |
@@ -49,6 +50,8 @@
 ## Verification log
 
 Record command, environment, result and PR or CI link for each change. Initial local validation results are recorded in docs/delivery/verification.md.
+
+Dependency-ordered remaining backend work and owners are listed in [backend-backlog.md](backend-backlog.md).
 
 ## Update procedure
 

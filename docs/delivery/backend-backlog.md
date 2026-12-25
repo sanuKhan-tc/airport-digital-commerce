@@ -1,0 +1,17 @@
+# Backend backlog
+
+This backlog orders backend work by dependency. It tracks approved scope and concrete gates; it does not authorize live behavior where a contract or provider decision is missing.
+
+| Order | Work | Depends on | Status / gate | Owner and next action |
+| --- | --- | --- | --- | --- |
+| 1 | OPS-003 disposable WordPress/WooCommerce multisite verification | WP-001–003 | Harness passes 13 checks locally and in hosted Validate; [PR #38](https://github.com/sanuKhan-tc/airport-digital-commerce/pull/38) awaits Human + Codex review | Review the evidence and merge only through the normal human review process. |
+| 2 | OPS-004 repeatable environment matrix and deployment compatibility checks | OPS-003 | Needed only if supported WP/PHP/WooCommerce matrix expands beyond the verified disposable versions | Platform + Codex: identify supported production matrix and provide test images. |
+| 3 | WP-004 shuttle/lounge availability and hold adapters | Approved booking contract | Blocked: provider API, availability/capacity, expiry, cancellation, timezone, fare and idempotency semantics need Operations/provider approval | Operations/provider: approve contract and sandbox; Codex: implement ports and fail-closed adapters. |
+| 4 | WP-005 server-managed airport cart persistence | WP-004, WP-005 contract | Blocked: trusted airport resolution, customer session identity, cookie/CSRF, storage/expiry and concurrency policy need platform/security approval | Identity/platform/security: decide session and persistence controls; Codex: implement storage and tests. |
+| 5 | WP-006 checkout orchestration and WooCommerce order creation | WP-004–005, WP-006/007 contracts | Blocked: tax/fee/discount rules, payment provider, callback verification, reconciliation ownership and customer identity | Finance/provider/identity/security: approve contract and sandbox; Codex: implement order orchestration with payments disabled until approved. |
+| 6 | Customer identity and account APIs | Identity/session and privacy approval | Blocked: independent customer auth, recovery, retention and profile scope are not approved | Identity/privacy/security: approve flows, rate limits, cookies and retention; Codex: implement isolated APIs. |
+| 7 | Staff users and roles APIs | Reviewed Angular contract and role matrix | Preview only; blocked on least-privilege role definitions and assignment/approval workflow | Operations/security + Gemini: review contract and role matrix; Codex: implement protected APIs and audit events. |
+| 8 | Fulfillment, reporting, transactions, promotions and shuttle operations APIs | Reviewed Angular contracts plus status/commercial policies | Preview-only surfaces exist; no authoritative write/status policy is approved | Operations/Finance + Gemini: approve API and state contracts; Codex: implement read/write slices with audit and site isolation. |
+| 9 | WP Engine deployment readiness | Supported environment matrix, approved app config | Documentation preparation may proceed; release remains gated on host access, secrets, backups, monitoring, rollback and staging authorization | Platform/operations: provide environment and runbook inputs; Codex: validate deployment package and rollback on authorized staging. |
+
+All integration work must retain child-site isolation, object-level authorization, server-authoritative values, privacy-safe logs and synthetic fixtures. No production deployment or settings changes are included.
