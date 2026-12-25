@@ -376,3 +376,7 @@ See audit findings and verification record in [fe-012-commerce-quality.md](fe-01
 ## FE-013 — Storefront Integration Foundation (`feature/fe-013-integration-foundation`)
 
 See audit, contract foundation, and Phase 3–8 blockers in [fe-013-integration-foundation.md](fe-013-integration-foundation.md).
+
+## FE-014 — Live Catalog Adapter Preparation (`feature/fe-014-live-catalog-adapter`)
+
+See schema-gated live catalog adapter, synthetic fixture verification, and OPS-005 dependency in [fe-014-live-catalog-adapter.md](fe-014-live-catalog-adapter.md).
