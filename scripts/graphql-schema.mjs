@@ -6,7 +6,6 @@ const PLUGIN_VERSION_KEYS = ['OPS005_WPGRAPHQL_VERSION', 'OPS005_FAUSTWP_VERSION
 
 export function requiredPluginVersions(env) {
 	const configured = PLUGIN_VERSION_KEYS.map((key) => [key, env[key]?.trim() ?? '']);
-	if (configured.every(([, value]) => !value)) return null;
 	const missing = configured.filter(([, value]) => !value).map(([key]) => key);
 	if (missing.length) throw new Error(`Set all three pinned plugin versions before schema verification: ${missing.join(', ')}.`);
 	for (const [key, value] of configured) {

@@ -38,8 +38,8 @@ function schemaFixture() {
 	};
 }
 
-test('requires all exact plugin versions or none for normal OPS-003 runs', () => {
-	assert.equal(requiredPluginVersions({}), null);
+test('requires all exact plugin versions when the GraphQL integration path calls the parser', () => {
+	assert.throws(() => requiredPluginVersions({ OPS005_GRAPHQL_SCHEMA_VERIFY: '1' }), /Set all three pinned plugin versions before schema verification/);
 	assert.deepEqual(requiredPluginVersions({
 		OPS005_WPGRAPHQL_VERSION: '2.32.0',
 		OPS005_FAUSTWP_VERSION: '1.9.1',
