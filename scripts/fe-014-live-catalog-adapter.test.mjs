@@ -13,6 +13,8 @@ import {
   mapVerifiedCatalogRecordToProduct,
   parseAuthoritativePriceAmount,
   sanitizeCatalogImageUrl,
+  validateCatalogBrands,
+  validateCatalogCategories,
 } from '../apps/storefront/src/lib/adapters/live-catalog-mapper.ts';
 
 const repoRoot = fileURLToPath(new URL('..', import.meta.url));
@@ -103,12 +105,13 @@ function createSyntheticTransport(overrides = {}) {
         page,
         pageSize,
         totalPages: Math.max(1, Math.ceil(filtered.length / pageSize)),
-        availableBrands: [{ slug: 'synthetic-maison', name: 'Synthetic Maison', count: 2 }],
+        availableBrands: [{ id: 'brand-syn-maison', slug: 'synthetic-maison', name: 'Synthetic Maison', count: 2 }],
         categories: [
           {
             id: 'fragrance',
             label: locale === 'ar' ? 'العطور' : 'Fragrance',
             description: 'Synthetic fragrance category',
+            image: '/assets/products/montblanc.png',
             count: 2,
           },
         ],
@@ -125,12 +128,13 @@ function createSyntheticTransport(overrides = {}) {
           id: 'fragrance',
           label: locale === 'ar' ? 'العطور' : 'Fragrance',
           description: 'Synthetic fragrance category',
+          image: '/assets/products/montblanc.png',
           count: 2,
         },
       ];
     },
     async fetchBrands() {
-      return [{ slug: 'synthetic-maison', name: 'Synthetic Maison', count: 2 }];
+      return [{ id: 'brand-syn-maison', slug: 'synthetic-maison', name: 'Synthetic Maison', count: 2 }];
     },
     async fetchRelatedProducts() {
       return [secondRecord];
@@ -349,6 +353,160 @@ test('FE-014: timeout and AbortSignal cancellation classify errors safely and ab
   assert.equal(cancelled.ok, false);
   assert.equal(cancelled.error.code, 'UNAVAILABLE');
   assert.equal(transportSignalAborted, true, 'External abort must propagate to inner transport');
+});
+
+test('FE-014: P2 regression — rejects unsupported stock statuses, invalid inventory, malformed prices, and invalid pagination/taxonomy metadata', async () => {
+  // 1. Unsupported WooCommerce stock statuses must NOT fall through to in_stock
+  assert.equal(mapStockStatusFromWoo('discontinued', 10, true), null);
+  assert.equal(mapStockStatusFromWoo('', 10, true), null);
+  assert.equal(mapStockStatusFromWoo('IN_STOCK', 10, true), null);
+  assert.equal(mapStockStatusFromWoo(null, 10, true), null);
+  assert.equal(mapStockStatusFromWoo(undefined, 10, true), null);
+
+  // 2. Invalid inventory values must be rejected
+  assert.equal(mapStockStatusFromWoo('instock', -1, true), null);
+  assert.equal(mapStockStatusFromWoo('instock', 2.5, true), null);
+  assert.equal(mapStockStatusFromWoo('instock', Number.NaN, true), null);
+  assert.equal(mapStockStatusFromWoo('instock', '5', true), null);
+  assert.equal(mapStockStatusFromWoo('instock', 5, 'yes'), null);
+
+  assert.equal(
+    mapVerifiedCatalogRecordToProduct(
+      createSyntheticProductRecord({ wooStockStatus: 'unknown_status' }),
+      2,
+    ),
+    null,
+  );
+  assert.equal(
+    mapVerifiedCatalogRecordToProduct(
+      createSyntheticProductRecord({ stockQuantity: -3 }),
+      2,
+    ),
+    null,
+  );
+  assert.equal(
+    mapVerifiedCatalogRecordToProduct(
+      createSyntheticProductRecord({ stockQuantity: 1.25 }),
+      2,
+    ),
+    null,
+  );
+
+  // 3. Whitespace-only and malformed decimal price strings must NOT become 0
+  assert.equal(parseAuthoritativePriceAmount(''), null);
+  assert.equal(parseAuthoritativePriceAmount('   '), null);
+  assert.equal(parseAuthoritativePriceAmount('\t\n'), null);
+  assert.equal(parseAuthoritativePriceAmount('-10.00'), null);
+  assert.equal(parseAuthoritativePriceAmount('12.34abc'), null);
+  assert.equal(parseAuthoritativePriceAmount('1e5'), null);
+  assert.equal(parseAuthoritativePriceAmount('0x10'), null);
+  assert.equal(parseAuthoritativePriceAmount('.50'), null);
+  assert.equal(parseAuthoritativePriceAmount('50.'), null);
+  assert.equal(parseAuthoritativePriceAmount(true), null);
+  assert.equal(parseAuthoritativePriceAmount('0'), 0);
+  assert.equal(parseAuthoritativePriceAmount(' 420.50 '), 420.5);
+
+  assert.equal(
+    mapVerifiedCatalogRecordToProduct(
+      createSyntheticProductRecord({ currentPrice: '   ' }),
+      2,
+    ),
+    null,
+  );
+  assert.equal(
+    mapVerifiedCatalogRecordToProduct(
+      createSyntheticProductRecord({ salePrice: '   ' }),
+      2,
+    ),
+    null,
+  );
+
+  // 4. Invalid pagination metadata must fail closed
+  const validPage = {
+    airportSiteId: 2,
+    locale: 'en',
+    items: [createSyntheticProductRecord()],
+    totalItems: 1,
+    page: 1,
+    pageSize: 12,
+    totalPages: 1,
+    availableBrands: [{ id: 'brand-syn-maison', slug: 'synthetic-maison', name: 'Synthetic Maison', count: 1 }],
+    categories: [
+      {
+        id: 'fragrance',
+        label: 'Fragrance',
+        description: 'Synthetic fragrance category',
+        image: '/assets/products/montblanc.png',
+        count: 1,
+      },
+    ],
+  };
+  assert.ok(mapVerifiedCatalogPage(validPage, 2));
+  assert.equal(mapVerifiedCatalogPage({ ...validPage, page: 0 }, 2), null);
+  assert.equal(mapVerifiedCatalogPage({ ...validPage, pageSize: 0 }, 2), null);
+  assert.equal(mapVerifiedCatalogPage({ ...validPage, totalItems: -1 }, 2), null);
+  assert.equal(mapVerifiedCatalogPage({ ...validPage, totalPages: 0 }, 2), null);
+  assert.equal(mapVerifiedCatalogPage({ ...validPage, page: 2, totalPages: 1 }, 2), null);
+  assert.equal(mapVerifiedCatalogPage({ ...validPage, totalItems: 25, pageSize: 12, totalPages: 1 }, 2), null);
+  assert.equal(mapVerifiedCatalogPage({ ...validPage, totalItems: 0 }, 2), null);
+  assert.equal(mapVerifiedCatalogPage({ ...validPage, locale: 'fr' }, 2), null);
+
+  // 5. Invalid taxonomy metadata must fail closed in page mapping and adapter calls
+  assert.equal(validateCatalogBrands('not-an-array'), null);
+  assert.equal(validateCatalogBrands([{ id: '   ', slug: 'brand', name: 'Brand', count: 1 }]), null);
+  assert.equal(validateCatalogBrands([{ id: 'b1', slug: '  ', name: 'Brand', count: 1 }]), null);
+  assert.equal(validateCatalogBrands([{ id: 'b1', slug: 'brand', name: 'Brand', count: -1 }]), null);
+  assert.equal(validateCatalogBrands([{ id: 'b1', slug: 'brand', name: 'Brand', count: 1.5 }]), null);
+
+  assert.equal(validateCatalogCategories('not-an-array'), null);
+  assert.equal(
+    validateCatalogCategories([
+      { id: 'unknown-cat', label: 'Other', description: '', image: '/assets/products/montblanc.png', count: 1 },
+    ]),
+    null,
+  );
+  assert.equal(
+    validateCatalogCategories([
+      { id: 'fragrance', label: 'Fragrance', description: '', image: 'javascript:alert(1)', count: 1 },
+    ]),
+    null,
+  );
+  assert.equal(
+    validateCatalogCategories([
+      { id: 'fragrance', label: 'Fragrance', description: '', image: '/assets/products/montblanc.png', count: -2 },
+    ]),
+    null,
+  );
+
+  assert.equal(
+    mapVerifiedCatalogPage({ ...validPage, availableBrands: [{ slug: '', name: 'Bad', count: 1 }] }, 2),
+    null,
+  );
+  assert.equal(
+    mapVerifiedCatalogPage({ ...validPage, categories: 'invalid' }, 2),
+    null,
+  );
+
+  const malformedTaxonomyAdapter = new LivePublicCatalogAdapter({
+    airportSiteId: 2,
+    schemaEvidence: SYNTHETIC_OPS_005_SCHEMA_FIXTURE,
+    transport: createSyntheticTransport({
+      async fetchCategories() {
+        return [{ id: 'invalid', label: 'Bad', description: '', image: '/assets/products/montblanc.png', count: 1 }];
+      },
+      async fetchBrands() {
+        return [{ slug: 'brand', name: '   ', count: 1 }];
+      },
+    }),
+  });
+
+  const badCats = await malformedTaxonomyAdapter.listCategories('en');
+  assert.equal(badCats.ok, false);
+  assert.equal(badCats.error.code, 'INVALID_RESPONSE');
+
+  const badBrands = await malformedTaxonomyAdapter.listBrands('en');
+  assert.equal(badBrands.ok, false);
+  assert.equal(badBrands.error.code, 'INVALID_RESPONSE');
 });
 
 test('FE-014: architectural guardrails — zero invented GraphQL queries, no App Router or browser storage', () => {

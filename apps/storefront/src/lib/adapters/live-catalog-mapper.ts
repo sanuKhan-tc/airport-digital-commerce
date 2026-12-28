@@ -72,6 +72,10 @@ export type VerifiedSchemaEvidence = {
 
 const SAFE_IMAGE_URL_REGEX = /^(?:\/assets\/|https:\/\/)/i
 const ISO_CURRENCY_REGEX = /^[A-Z]{3}$/
+const DECIMAL_PRICE_REGEX = /^\d+(?:\.\d+)?$/
+const SUPPORTED_WOO_STOCK_STATUSES = new Set(['instock', 'outofstock', 'onbackorder'])
+const SUPPORTED_CATEGORY_IDS = new Set<CatalogCategoryId>(['fragrance', 'alcohol'])
+const SUPPORTED_LOCALES = new Set<Locale>(['en', 'ar'])
 
 export function isVerifiedCatalogSchemaEvidence(
   evidence: VerifiedSchemaEvidence | null | undefined,
@@ -85,19 +89,37 @@ export function isVerifiedCatalogSchemaEvidence(
   )
 }
 
-export function parseAuthoritativePriceAmount(value: string | number | null | undefined): number | null {
-  if (value === null || value === undefined || value === '') return null
-  const num = typeof value === 'number' ? value : Number(String(value).trim())
-  if (!Number.isFinite(num) || num < 0) return null
-  return Math.round(num * 100) / 100
+export function parseAuthoritativePriceAmount(value: unknown): number | null {
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value) || value < 0) return null
+    return Math.round(value * 100) / 100
+  }
+  if (typeof value === 'string') {
+    const trimmed = value.trim()
+    if (!DECIMAL_PRICE_REGEX.test(trimmed)) return null
+    const num = Number(trimmed)
+    if (!Number.isFinite(num) || num < 0) return null
+    return Math.round(num * 100) / 100
+  }
+  return null
+}
+
+function isValidInventoryQuantity(value: unknown): value is number | null {
+  if (value === null) return true
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0
 }
 
 export function mapStockStatusFromWoo(
-  wooStatus: 'instock' | 'outofstock' | 'onbackorder',
-  stockQuantity: number | null,
-  manageStock: boolean,
+  wooStatus: unknown,
+  stockQuantity: unknown,
+  manageStock: unknown,
   lowStockThreshold = 5,
-): StockStatus {
+): StockStatus | null {
+  if (typeof wooStatus !== 'string' || !SUPPORTED_WOO_STOCK_STATUSES.has(wooStatus)) return null
+  if (typeof manageStock !== 'boolean') return null
+  if (!isValidInventoryQuantity(stockQuantity)) return null
+  if (!Number.isInteger(lowStockThreshold) || lowStockThreshold < 0) return null
+
   if (wooStatus === 'outofstock') return 'out_of_stock'
   if (wooStatus === 'onbackorder') return 'low_stock'
   if (manageStock && stockQuantity !== null) {
@@ -115,6 +137,70 @@ export function sanitizeCatalogImageUrl(url: string | null | undefined): string 
   return trimmed
 }
 
+export function validateCatalogBrands(raw: unknown): CatalogTerm[] | null {
+  if (!Array.isArray(raw)) return null
+  const validated: CatalogTerm[] = []
+  for (const entry of raw) {
+    if (!entry || typeof entry !== 'object') return null
+    const candidate = entry as Record<string, unknown>
+    if (typeof candidate.id !== 'string' || !candidate.id.trim()) return null
+    if (typeof candidate.slug !== 'string' || !candidate.slug.trim()) return null
+    if (typeof candidate.name !== 'string' || !candidate.name.trim()) return null
+    if (
+      typeof candidate.count !== 'number' ||
+      !Number.isInteger(candidate.count) ||
+      candidate.count < 0
+    ) {
+      return null
+    }
+    validated.push({
+      id: candidate.id.trim(),
+      slug: candidate.slug.trim(),
+      name: candidate.name.trim(),
+      count: candidate.count,
+    })
+  }
+  return validated
+}
+
+export function validateCatalogCategories(
+  raw: unknown,
+): (CatalogCategoryMeta & { count: number })[] | null {
+  if (!Array.isArray(raw)) return null
+  const validated: (CatalogCategoryMeta & { count: number })[] = []
+  for (const entry of raw) {
+    if (!entry || typeof entry !== 'object') return null
+    const candidate = entry as Record<string, unknown>
+    if (
+      typeof candidate.id !== 'string' ||
+      !SUPPORTED_CATEGORY_IDS.has(candidate.id as CatalogCategoryId)
+    ) {
+      return null
+    }
+    if (typeof candidate.label !== 'string' || !candidate.label.trim()) return null
+    if (typeof candidate.description !== 'string') return null
+    const safeImage = sanitizeCatalogImageUrl(
+      typeof candidate.image === 'string' ? candidate.image : null,
+    )
+    if (!safeImage) return null
+    if (
+      typeof candidate.count !== 'number' ||
+      !Number.isInteger(candidate.count) ||
+      candidate.count < 0
+    ) {
+      return null
+    }
+    validated.push({
+      id: candidate.id as CatalogCategoryId,
+      label: candidate.label.trim(),
+      description: candidate.description,
+      image: safeImage,
+      count: candidate.count,
+    })
+  }
+  return validated
+}
+
 export function mapVerifiedCatalogRecordToProduct(
   record: VerifiedCatalogProductRecord,
   expectedAirportSiteId: number,
@@ -127,12 +213,22 @@ export function mapVerifiedCatalogRecordToProduct(
     return null
   }
   if (!record.id?.trim() || !record.slug?.trim() || !record.name?.trim()) return null
-  if (!ISO_CURRENCY_REGEX.test(record.currency)) return null
+  if (!SUPPORTED_CATEGORY_IDS.has(record.category)) return null
+  if (typeof record.categoryLabel !== 'string' || !record.categoryLabel.trim()) return null
+  if (typeof record.currency !== 'string' || !ISO_CURRENCY_REGEX.test(record.currency)) return null
+  if (typeof record.manageStock !== 'boolean' || typeof record.purchasable !== 'boolean') {
+    return null
+  }
 
   const current = parseAuthoritativePriceAmount(record.currentPrice)
   const regular = parseAuthoritativePriceAmount(record.regularPrice)
-  const sale = parseAuthoritativePriceAmount(record.salePrice ?? null)
   if (current === null || regular === null) return null
+
+  let sale: number | null = null
+  if (record.salePrice !== null && record.salePrice !== undefined) {
+    sale = parseAuthoritativePriceAmount(record.salePrice)
+    if (sale === null) return null
+  }
 
   const primaryImage = sanitizeCatalogImageUrl(record.image)
   if (!primaryImage) return null
@@ -147,6 +243,7 @@ export function mapVerifiedCatalogRecordToProduct(
     record.stockQuantity,
     record.manageStock,
   )
+  if (!stockStatus) return null
 
   const priceSnapshot: CatalogPriceSnapshot = {
     currency: record.currency,
@@ -195,8 +292,48 @@ export function mapVerifiedCatalogPage(
   payload: VerifiedCatalogPagePayload,
   expectedAirportSiteId: number,
 ): AuthoritativeCatalogPage | null {
-  if (!payload || payload.airportSiteId !== expectedAirportSiteId) return null
+  if (!payload || typeof payload !== 'object') return null
+  if (payload.airportSiteId !== expectedAirportSiteId) return null
+  if (!SUPPORTED_LOCALES.has(payload.locale)) return null
   if (!Array.isArray(payload.items)) return null
+
+  if (
+    typeof payload.totalItems !== 'number' ||
+    !Number.isInteger(payload.totalItems) ||
+    payload.totalItems < 0
+  ) {
+    return null
+  }
+  if (typeof payload.page !== 'number' || !Number.isInteger(payload.page) || payload.page < 1) {
+    return null
+  }
+  if (
+    typeof payload.pageSize !== 'number' ||
+    !Number.isInteger(payload.pageSize) ||
+    payload.pageSize < 1
+  ) {
+    return null
+  }
+  if (
+    typeof payload.totalPages !== 'number' ||
+    !Number.isInteger(payload.totalPages) ||
+    payload.totalPages < 1
+  ) {
+    return null
+  }
+  if (payload.items.length > payload.pageSize || payload.items.length > payload.totalItems) {
+    return null
+  }
+  const expectedTotalPages = Math.max(1, Math.ceil(payload.totalItems / payload.pageSize))
+  if (payload.totalPages !== expectedTotalPages || payload.page > payload.totalPages) {
+    return null
+  }
+
+  const availableBrands = validateCatalogBrands(payload.availableBrands)
+  if (!availableBrands) return null
+
+  const categories = validateCatalogCategories(payload.categories)
+  if (!categories) return null
 
   const mappedItems: AuthoritativeCatalogProduct[] = []
   for (const raw of payload.items) {
@@ -216,13 +353,7 @@ export function mapVerifiedCatalogPage(
     page: payload.page,
     pageSize: payload.pageSize,
     totalPages: payload.totalPages,
-    availableBrands: Array.isArray(payload.availableBrands)
-      ? payload.availableBrands.map((b) => ({
-          slug: b.slug,
-          name: b.name,
-          count: b.count,
-        }))
-      : [],
-    categories: Array.isArray(payload.categories) ? payload.categories : [],
+    availableBrands,
+    categories,
   }
 }

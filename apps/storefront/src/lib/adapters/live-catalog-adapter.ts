@@ -15,6 +15,8 @@ import {
   isVerifiedCatalogSchemaEvidence,
   mapVerifiedCatalogPage,
   mapVerifiedCatalogRecordToProduct,
+  validateCatalogBrands,
+  validateCatalogCategories,
   type VerifiedCatalogPagePayload,
   type VerifiedCatalogProductRecord,
   type VerifiedSchemaEvidence,
@@ -225,7 +227,16 @@ export class LivePublicCatalogAdapter implements PublicCatalogAdapter {
     locale: Locale,
     options?: CatalogRequestOptions,
   ): Promise<CatalogResult<(CatalogCategoryMeta & { count: number })[]>> {
-    return this.run((transport, signal) => transport.fetchCategories(locale, this.airportSiteId, signal), options)
+    return this.run(async (transport, signal) => {
+      const raw = await transport.fetchCategories(locale, this.airportSiteId, signal)
+      const validated = validateCatalogCategories(raw)
+      if (!validated) {
+        throw Object.assign(new Error('Invalid catalog categories metadata'), {
+          code: 'INVALID_RESPONSE' as const,
+        })
+      }
+      return validated
+    }, options)
   }
 
   listBrands(
@@ -233,8 +244,14 @@ export class LivePublicCatalogAdapter implements PublicCatalogAdapter {
     options?: CatalogRequestOptions,
   ): Promise<CatalogResult<CatalogTerm[]>> {
     return this.run(async (transport, signal) => {
-      const brands = await transport.fetchBrands(locale, this.airportSiteId, signal)
-      return Array.isArray(brands) ? brands : []
+      const raw = await transport.fetchBrands(locale, this.airportSiteId, signal)
+      const validated = validateCatalogBrands(raw)
+      if (!validated) {
+        throw Object.assign(new Error('Invalid catalog brands metadata'), {
+          code: 'INVALID_RESPONSE' as const,
+        })
+      }
+      return validated
     }, options)
   }
 
